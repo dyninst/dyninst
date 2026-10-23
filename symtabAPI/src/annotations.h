@@ -49,5 +49,4 @@ using namespace Dyninst;
 using namespace Dyninst::SymtabAPI;
 using namespace std;
 
-extern AnnotationClass<dyn_hash_map<Address, Symbol *> > IdToSymAnno;
 #endif
