@@ -46,7 +46,6 @@
 using namespace Dyninst;
 using namespace Dyninst::SymtabAPI;
 
-AnnotationClass<BPatch_field> FieldUpPtrAnno("FieldUpPtrAnno", NULL);
 //static int findIntrensicType(const char *name);
 
 // This is the ID that is decremented for each type a user defines. It is
@@ -286,10 +285,6 @@ Dyninst::SymtabAPI::dataClass BPatch_type::convertToSymtabType(BPatch_dataClass 
 BPatch_field::BPatch_field(Dyninst::SymtabAPI::Field *fld_, BPatch_dataClass typeDescriptor, int value_, int size_) :
     typeDes(typeDescriptor), value(value_), size(size_), fld(fld_)
 {
-	if (!fld_->addAnnotation(this, FieldUpPtrAnno))
-	{
-		fprintf(stderr, "%s[%d]: failed to add field list anno here\n", FILE__, __LINE__);
-	}
 }
 
 void BPatch_field::copy(BPatch_field &oField) 
@@ -465,7 +460,17 @@ void BPatch_localVar::fixupUnknown(BPatch_module *module) {
  *************************************************************************/
 
 BPatch_cblock::BPatch_cblock(CBlock *cBlk_) : cBlk(cBlk_) {
-//TODO construct components here
+	for (auto *f : *cBlk->getComponents())
+	{
+		assert(f);
+		fieldList.push_back(new BPatch_field(f));
+	}
+}
+
+BPatch_cblock::~BPatch_cblock()
+{
+	for (auto *bpf : fieldList)
+		delete bpf;
 }
 
 void BPatch_cblock::fixupUnknowns(BPatch_module *module) {
@@ -474,30 +479,7 @@ void BPatch_cblock::fixupUnknowns(BPatch_module *module) {
 
 BPatch_Vector<BPatch_field *> *BPatch_cblock::getComponents()
 {
-	BPatch_Vector<BPatch_field *> *components = new BPatch_Vector<BPatch_field *>;
-	auto vars = cBlk->getComponents();
-
-	if (!vars)
-		return NULL;
-
-	for (unsigned i=0; i<vars->size();i++)
-	{
-		Field *f = (*vars)[i];
-		assert(f);
-		BPatch_field *bpf = NULL;
-
-		if (!f->getAnnotation(bpf, FieldUpPtrAnno))
-		{
-			fprintf(stderr, "%s[%d]:  no up ptr anno here\n", FILE__, __LINE__);
-		}
-		else
-		{
-			assert (bpf);
-			components->push_back(bpf);
-		}
-	}
-
-	return components;
+	return &fieldList;
 }
 
 BPatch_Vector<BPatch_function *> *BPatch_cblock::getFunctions()

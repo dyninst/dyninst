@@ -221,7 +221,7 @@ class DYNINST_EXPORT BPatch_field {
 #define DYNINST_CLASS_NAME BPatch_cblock
 class DYNINST_EXPORT BPatch_cblock {
 private:
-  // the list of fields
+  // the fields of cBlk, owned by this cblock
   BPatch_Vector<BPatch_field *> fieldList;
 
   // which functions use this list
@@ -233,6 +233,9 @@ private:
 public:
   BPatch_cblock(Dyninst::SymtabAPI::CBlock *cBlk_);
   BPatch_cblock() {}
+  ~BPatch_cblock();
+  BPatch_cblock(const BPatch_cblock &) = delete;
+  BPatch_cblock &operator=(const BPatch_cblock &) = delete;
   
   BPatch_Vector<BPatch_field *> * getComponents();
   BPatch_Vector<BPatch_function *> * getFunctions();
