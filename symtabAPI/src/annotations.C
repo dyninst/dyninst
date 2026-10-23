@@ -33,4 +33,3 @@
 #include "annotations.h"
 #include "Annotatable.h"
 
-AnnotationClass<std::vector<Type *> > UserTypesAnno("UserTypesAnno");
