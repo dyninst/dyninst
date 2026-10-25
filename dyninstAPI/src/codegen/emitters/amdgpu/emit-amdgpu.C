@@ -591,6 +591,18 @@ void EmitterAmdgpu::emitAtomicSub(Register baseAddrReg, Register src0, codeGen &
            (baseAddrReg >> 1), /* offset = */ 0, gen);
 }
 
+// SOP2 source operand codes of the inline constants 0 and 1.
+static constexpr uint32_t inlineConstant0 = 128;
+static constexpr uint32_t inlineConstant1 = 129;
+
+void EmitterAmdgpu::emitSccSave(Register sgpr, codeGen &gen) {
+  rawSop2(toOpCode(AmdgpuOp::S_CSELECT_B32), sgpr, inlineConstant1, inlineConstant0, gen);
+}
+
+void EmitterAmdgpu::emitSccRestore(Register sgpr, codeGen &gen) {
+  rawSop2(toOpCode(AmdgpuOp::S_AND_B32), sgpr, sgpr, inlineConstant1, gen);
+}
+
 // ===== end EmitterAmdgpu (arch-common) implementation =====
 
 // Install the instrumented object's arch-correct emitter on `gen` and hand it back. setAddrSpace routes
