@@ -998,6 +998,34 @@ bool BoundFact::ConditionalJumpBound(Instruction insn, EdgeTypeEnum type) {
 }
 
 
+// The two registers a riscv64 conditional branch compares. The expansion of
+// each of them compares them through a ^ b: beq and bne test it for zero, and
+// the less-than forms of blt, bge, bltu and bgeu use it beside a - b. So the
+// first xor whose children are both leaves has the registers, in order. A
+// constant there can only be x0.
+static bool FindRiscv64BranchOperands(AST::Ptr ast, AST::Ptr &a, AST::Ptr &b) {
+    if (ast->getID() != AST::V_RoseAST) return false;
+    RoseAST::Ptr root = boost::static_pointer_cast<RoseAST>(ast);
+    auto operand = [](AST::Ptr p) -> AST::Ptr {
+        if (p->getID() == AST::V_ConstantAST) return ConstantAST::create(Constant(0));
+        if (p->getID() == AST::V_VariableAST) return p;
+        return AST::Ptr();
+    };
+    if (root->val().op == ROSEOperation::xorOp && root->numChildren() == 2) {
+        AST::Ptr l = operand(root->child(0));
+        AST::Ptr r = operand(root->child(1));
+        if (l && r) {
+            a = l;
+            b = r;
+            return true;
+        }
+    }
+    for (unsigned i = 0; i < root->numChildren(); ++i) {
+        if (FindRiscv64BranchOperands(root->child(i), a, b)) return true;
+    }
+    return false;
+}
+
 void BoundFact::SetPredicate(Assignment::Ptr assign,std::pair<AST::Ptr, bool> expandRet ) {   
     Instruction insn = assign->insn();
     entryID id = insn.getOperation().getID();
@@ -1074,221 +1102,23 @@ void BoundFact::SetPredicate(Assignment::Ptr assign,std::pair<AST::Ptr, bool> ex
 	    pred.valid = false;
 	    break;
 	}
-    // RISC-V does not use flag registers for conditional jump.
-    // Every branch instruction explicitly compares two registers, so there is no hidden state
-    // Thus, we handle predicates explicitly for RISC-V
-    case riscv64_op_beq: {
-        // EQZERO?(XOR(a,b))
-        RoseAST::Ptr childAST = boost::static_pointer_cast<RoseAST>(simplifiedAST->child(0));
-
-        // Handle e1
-        if (childAST->child(0)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e1 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(0)->getID() == AST::V_VariableAST) {
-                pred.e1 = boost::static_pointer_cast<VariableAST>(childAST->child(0));
-        }
-        else {
-            parsing_printf("\t\t The first operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        // Handle e2
-        if (childAST->child(1)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e2 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(1)->getID() == AST::V_VariableAST) {
-            pred.e2 = boost::static_pointer_cast<VariableAST>(childAST->child(1));
-        }
-        else {
-            parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        pred.id = id;
-        pred.valid = true;
-        return;
-    }
-    case riscv64_op_bne: {
-        // INVERT(EQZERO?(XOR(a,b)))
-        RoseAST::Ptr childAST = boost::static_pointer_cast<RoseAST>(simplifiedAST->child(0)->child(0));
-
-        // Handle e1
-        if (childAST->child(0)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e1 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(0)->getID() == AST::V_VariableAST) {
-            pred.e1 = boost::static_pointer_cast<VariableAST>(childAST->child(0));
-        }
-        else {
-            parsing_printf("\t\t The first operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        // Handle e2
-        if (childAST->child(1)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e2 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(1)->getID() == AST::V_VariableAST) {
-            pred.e2 = boost::static_pointer_cast<VariableAST>(childAST->child(1));
-        }
-        else {
-            parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        pred.id = id;
-        pred.valid = true;
-        return;
-    }
-    case riscv64_op_blt: {
-        // OR(AND(a,INVERT(b)),AND(INVERT(XOR(a,b)),ADD(a,NEGATE(b))))
-        RoseAST::Ptr childAST = boost::static_pointer_cast<RoseAST>(simplifiedAST->child(1)->child(0)->child(0));
-
-        // Handle e1
-        if (childAST->child(0)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e1 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(0)->getID() == AST::V_VariableAST) {
-            pred.e1 = boost::static_pointer_cast<VariableAST>(childAST->child(0));
-        }
-        else {
-            parsing_printf("\t\t The first operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        // Handle e2
-        if (childAST->child(1)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e2 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(1)->getID() == AST::V_VariableAST) {
-            pred.e2 = boost::static_pointer_cast<VariableAST>(childAST->child(1));
-        }
-        else {
-            parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        pred.id = id;
-        pred.valid = true;
-        return;
-    }
-    case riscv64_op_bge: {
-        // INVERT(OR(AND(a,INVERT(b)),AND(INVERT(XOR(a,b)),ADD(a,NEGATE(b)))))
-        RoseAST::Ptr childAST = boost::static_pointer_cast<RoseAST>(simplifiedAST->child(0)->child(1)->child(0)->child(0));
-
-        // Handle e1
-        if (childAST->child(0)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e1 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(0)->getID() == AST::V_VariableAST) {
-            pred.e1 = boost::static_pointer_cast<VariableAST>(childAST->child(0));
-        }
-        else {
-            parsing_printf("\t\t The first operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        // Handle e2
-        if (childAST->child(1)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e2 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(1)->getID() == AST::V_VariableAST) {
-            pred.e2 = boost::static_pointer_cast<VariableAST>(childAST->child(1));
-        }
-        else {
-            parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        pred.id = id;
-        pred.valid = true;
-        return;
-    }
-    case riscv64_op_bltu: {
-        // ADD(a,NEGATE(b))
-        RoseAST::Ptr childAST = boost::static_pointer_cast<RoseAST>(simplifiedAST);
-
-        // Handle e1
-        if (childAST->child(0)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e1 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(0)->getID() == AST::V_VariableAST) {
-            pred.e1 = boost::static_pointer_cast<VariableAST>(childAST->child(0));
-        }
-        else {
-            parsing_printf("\t\t The first operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-
-        // Handle e2
-        if (childAST->child(1)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e2 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(1)->getID() == AST::V_RoseAST) {
-            RoseAST::Ptr negateAST = boost::static_pointer_cast<RoseAST>(childAST->child(1));
-            if (negateAST->child(0)->getID() == AST::V_VariableAST) {
-                pred.e2 = boost::static_pointer_cast<VariableAST>(negateAST->child(0));
-            }
-            else {
-                parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-                return;
-            }
-        }
-        else {
-            parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
-        pred.id = id;
-        pred.valid = true;
-        return;
-    }
+    case riscv64_op_beq:
+    case riscv64_op_bne:
+    case riscv64_op_blt:
+    case riscv64_op_bge:
+    case riscv64_op_bltu:
     case riscv64_op_bgeu: {
-        // INVERT(ADD(a,NEGATE(b)))
-        RoseAST::Ptr childAST = boost::static_pointer_cast<RoseAST>(simplifiedAST->child(0));
-
-        // Handle e1
-        if (childAST->child(0)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e1 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(0)->getID() == AST::V_VariableAST) {
-            pred.e1 = boost::static_pointer_cast<VariableAST>(childAST->child(0));
-        }
-        else {
-            parsing_printf("\t\t The first operand is neither constant nor a variable, do not handle this case\n");
+        // RISC-V does not use flag registers for conditional jump.
+        // Every branch instruction explicitly compares two registers, so there is no hidden state
+        // Thus, we handle predicates explicitly for RISC-V
+        AST::Ptr e1, e2;
+        if (!FindRiscv64BranchOperands(simplifiedAST, e1, e2)) {
+            parsing_printf("\t\t The operands are not both constants or variables, do not handle this case\n");
+            pred.valid = false;
             return;
         }
-
-        // Handle e2
-        if (childAST->child(1)->getID() == AST::V_ConstantAST) {
-            // The only possibility is that the register is x0
-            pred.e2 = ConstantAST::create(Constant(0));
-        }
-        else if (childAST->child(1)->getID() == AST::V_RoseAST) {
-            RoseAST::Ptr negateAST = boost::static_pointer_cast<RoseAST>(childAST->child(1));
-            if (negateAST->child(0)->getID() == AST::V_VariableAST) {
-                pred.e2 = boost::static_pointer_cast<VariableAST>(negateAST->child(0));
-            }
-            else {
-                parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-                return;
-            }
-        }
-        else {
-            parsing_printf("\t\t The second operand is neither constant nor a variable, do not handle this case\n");
-            return;
-        }
+        pred.e1 = e1;
+        pred.e2 = e2;
         pred.id = id;
         pred.valid = true;
         return;
