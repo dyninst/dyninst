@@ -2059,12 +2059,9 @@ std::unordered_map<Address, std::string> *image::getPltFuncs()
    if (pltFuncs)
       return pltFuncs;
 
-   // From the linkage table rather than from the binding table it is built
-   // from.  The two are the same except where a second PLT exists -- Intel
-   // CET puts the stubs calls go through in .plt.sec, and the linkage table
-   // names those while the binding table names the lazy entries the
-   // relocations belong to.  Reading the binding table here left this map
-   // and the one ParseAPI uses disagreeing about the same address.
+   // The linkage table, which ParseAPI uses too.  Where Intel CET adds a
+   // second PLT in .plt.sec, it names the stubs calls go to; the binding
+   // table names the .plt entries the relocations belong to instead.
    const std::map<Address, std::string> &linkage = cs_->linkage();
    if (linkage.empty())
       return NULL;
