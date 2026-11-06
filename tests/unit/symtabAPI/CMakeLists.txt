@@ -36,3 +36,10 @@ dyninst_add_test(
   SOURCE_FILES plt_stub_got_slot.cpp
   DEPS symtabAPI
 )
+
+dyninst_add_test(
+  symtabAPI_riscv_extensions
+  TYPE unit
+  SOURCE_FILES riscv_extensions.cpp
+  DEPS symtabAPI
+)
