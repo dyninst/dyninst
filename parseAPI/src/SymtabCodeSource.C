@@ -49,6 +49,7 @@
 #include "registers/x86_regs.h"
 
 #include "Object.h"
+#include "plt_stubs.h"
 
 using namespace std;
 using namespace Dyninst;
@@ -623,41 +624,6 @@ SymtabCodeSource::init_hints(RegionMap &rmap, hint_filt * filt)
     }
 }
 
-// The GOT slot that an indirect jump such as `jmp *disp(%rip)` reads its
-// target from, or 0 when insn is not such a jump.  pc is the address of insn.
-// In 32-bit position independent code the slot is relative to %ebx, which
-// holds the GOT; got_base is 0 when the GOT could not be found, and such a
-// jump then gives 0 rather than a slot named from a guess.
-static Dyninst::Address plt_jump_slot(const InstructionAPI::Instruction &insn,
-                                      Dyninst::Address pc,
-                                      Dyninst::Address got_base)
-{
-    using namespace InstructionAPI;
-    if (insn.getCategory() != c_BranchInsn)  {
-        return 0;
-    }
-    auto slot = boost::dynamic_pointer_cast<Dereference>(insn.getControlFlowTarget());
-    if (!slot)  {
-        return 0;
-    }
-    Expression::Ptr addr{slot->getSubexpressions().front()};
-
-    Dyninst::Architecture arch{insn.getArch()};
-    // A PC-relative operand counts from the next instruction.
-    RegisterAST ip{Dyninst::MachRegister::getPC(arch)};
-    addr->bind(&ip, Result(s64, pc + insn.size()));
-    if (arch == Dyninst::Arch_x86 && got_base != 0)  {
-        RegisterAST ebx{Dyninst::x86::ebx};
-        addr->bind(&ebx, Result(s64, got_base));
-    }
-    Result value{addr->eval()};
-    if (!value.defined)  {
-        return 0;
-    }
-    auto a = value.convert<Dyninst::Address>();
-    return arch == Dyninst::Arch_x86 ? (a & 0xffffffff) : a;
-}
-
 void
 SymtabCodeSource::init_linkage()
 {
@@ -702,7 +668,7 @@ SymtabCodeSource::init_linkage()
     // GOT slot it jumps through only relative to that register.  The symbol is
     // what the ABI defines; the sections are what it is in practice, for an
     // object stripped of the symbol.
-    Address got_base{0};
+    Address got_base{ADDRESS_INVALID};
     if (getArch() == Arch_x86)  {
         std::vector<SymtabAPI::Symbol *> gots;
         SymtabAPI::Region *got{nullptr};
@@ -741,13 +707,15 @@ SymtabCodeSource::init_linkage()
         for (size_t off = 0; off < plt_sec->getMemSize(); off += plt_entry_size) {
             Address stub{plt_sec->getMemOffset() + off};
             InstructionAPI::InstructionDecoder dec{buffer + off, plt_entry_size, getArch()};
-            Address rel_addr{0};
+            Address rel_addr{ADDRESS_INVALID};
             Address pc{stub};
-            for (auto i = dec.decode(); i.isValid() && rel_addr == 0; i = dec.decode())  {
-                rel_addr = plt_jump_slot(i, pc, got_base);
+            for (auto i = dec.decode(); i.isValid() && rel_addr == ADDRESS_INVALID; i = dec.decode())  {
+                rel_addr = SymtabAPI::plt_stub_got_slot(
+                    static_cast<const unsigned char *>(i.ptr()), i.size(), pc, getArch(),
+                    got_base);
                 pc += i.size();
             }
-            if (rel_addr == 0)  {
+            if (rel_addr == ADDRESS_INVALID)  {
                 continue;
             }
 
@@ -783,8 +751,10 @@ SymtabCodeSource::init_linkage()
     unsigned long decoded = 0;
     while (decoded < plt_got->getMemSize()) {
         InstructionAPI::Instruction i = dec.decode();
-        Address rel_addr{plt_jump_slot(i, plt_got->getMemOffset() + decoded, got_base)};
-        if (rel_addr != 0 &&
+        Address rel_addr{SymtabAPI::plt_stub_got_slot(
+            static_cast<const unsigned char *>(i.ptr()), i.size(),
+            plt_got->getMemOffset() + decoded, getArch(), got_base)};
+        if (rel_addr != ADDRESS_INVALID &&
             rel_addr_to_name.find(rel_addr) != rel_addr_to_name.end())  {
             _linkage[plt_got->getMemOffset() + decoded] = rel_addr_to_name[rel_addr];
         }
