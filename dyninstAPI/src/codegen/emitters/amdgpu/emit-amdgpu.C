@@ -408,13 +408,6 @@ bool EmitterAmdgpu::emitMoveRegToReg(registerSlot * /* src */, registerSlot * /*
   return false;
 }
 
-Register EmitterAmdgpu::emitCall(opCode /* op */, codeGen & /* gen */,
-                                       const std::vector<Dyninst::DyninstAPI::codeGenASTPtr> & /* operands */,
-                                       func_instance * /* callee */) {
-  assert(!"emitCall not implemented yet");
-  return 0;
-}
-
 void EmitterAmdgpu::emitGetRetVal(Register /* dest */, bool /* addr_of */,
                                         codeGen & /* gen */) {
   assert(!"emitGetRetVal not implemented yet");
@@ -493,12 +486,6 @@ bool EmitterAmdgpu::emitPop(codeGen &, Register) {
 
 bool EmitterAmdgpu::emitAdjustStackPointer(int /* index */, codeGen & /* gen */) {
   assert(!"emitAdjustStackPointer not implemented yet");
-  return false;
-}
-
-bool EmitterAmdgpu::clobberAllFuncCall(registerSpace * /* rs */,
-                                             func_instance * /* callee */) {
-  assert(!"clobberAllFuncCall not implemented yet");
   return false;
 }
 
@@ -591,6 +578,50 @@ void EmitterAmdgpu::emitAtomicSub(Register baseAddrReg, Register src0, codeGen &
            (baseAddrReg >> 1), /* offset = */ 0, gen);
 }
 
+// M0 is the SOP1 SDST operand code for the M0 special register; identical across the gfx9 gens.
+// src0 = 0xFF selects a trailing 32-bit literal (the assembler's convention).
+static constexpr unsigned AMDGPU_M0_OPERAND = 124;
+// Inline-constant operand codes: 128 encodes integer 0, 129 encodes integer 1.
+static constexpr unsigned AMDGPU_INLINE_0 = 128;
+static constexpr unsigned AMDGPU_INLINE_1 = 129;
+
+void EmitterAmdgpu::emitTTraceData(uint32_t marker, codeGen &gen) {
+  // s_mov_b32 m0, <marker>
+  rawSop1(toOpCode(AmdgpuOp::S_MOV_B32), /* dest = */ AMDGPU_M0_OPERAND, /* src0 = */ 0xFF,
+           /* hasLiteral = */ true, marker, gen);
+  // s_ttracedata  (streams M0 into the SQTT/ATT trace)
+  rawSopP(toOpCode(AmdgpuOp::S_TTRACEDATA), /* simm16 = */ 0, gen);
+}
+
+void EmitterAmdgpu::emitTTraceDataReg(Register srcOperand, codeGen &gen) {
+  // s_mov_b32 m0, <srcOperand>   (srcOperand is already an SGPR operand code)
+  rawSop1(toOpCode(AmdgpuOp::S_MOV_B32), /* dest = */ AMDGPU_M0_OPERAND, /* src0 = */ srcOperand,
+           /* hasLiteral = */ false, /* literal = */ 0, gen);
+  // s_ttracedata
+  rawSopP(toOpCode(AmdgpuOp::S_TTRACEDATA), /* simm16 = */ 0, gen);
+}
+
+void EmitterAmdgpu::emitSccSave(Register saveReg, codeGen &gen) {
+  // s_cselect_b32 saveReg, 1, 0  ->  saveReg = SCC ? 1 : 0  (SSRC0 = 1, SSRC1 = 0)
+  rawSop2(toOpCode(AmdgpuOp::S_CSELECT_B32), /* dest = */ saveReg,
+           /* ssrc0 = */ AMDGPU_INLINE_1, /* ssrc1 = */ AMDGPU_INLINE_0, gen);
+}
+
+void EmitterAmdgpu::emitSccRestore(Register saveReg, codeGen &gen) {
+  // s_and_b32 saveReg, saveReg, 1  ->  sets SCC = saveReg & 1  (SSRC0 = saveReg, SSRC1 = 1)
+  rawSop2(toOpCode(AmdgpuOp::S_AND_B32), /* dest = */ saveReg,
+           /* ssrc0 = */ saveReg, /* ssrc1 = */ AMDGPU_INLINE_1, gen);
+}
+
+void EmitterAmdgpu::emitGetpcRelocated(Register sdst, uint32_t lo, uint32_t hi, codeGen &gen) {
+  // s_getpc_b64 sdst            (sdst gets the address of the following instruction)
+  rawSop1(toOpCode(AmdgpuOp::S_GETPC_B64), /* dest = */ sdst, /* src0 = */ 0,
+           /* hasLiteral = */ false, /* literal = */ 0, gen);
+  // s_add_u32  sdst,   sdst,   lo
+  rawSop2WithSrc1Literal(toOpCode(AmdgpuOp::S_ADD_U32), /* dest = */ sdst, /* src0 = */ sdst, lo, gen);
+  // s_addc_u32 sdst+1, sdst+1, hi   (carry from the low add)
+  rawSop2WithSrc1Literal(toOpCode(AmdgpuOp::S_ADDC_U32), /* dest = */ sdst + 1, /* src0 = */ sdst + 1, hi, gen);
+}
 // ===== end EmitterAmdgpu (arch-common) implementation =====
 
 // Install the instrumented object's arch-correct emitter on `gen` and hand it back. setAddrSpace routes
@@ -604,5 +635,13 @@ EmitterAmdgpu* getAmdgpuEmitter(codeGen& gen, Dyninst::PatchAPI::Point* point) {
   gen.setAddrSpace(obj->proc());
   auto *emitter = dynamic_cast<EmitterAmdgpu *>(gen.emitter());
   assert(emitter && "AMDGPU snippet: expected an EmitterAmdgpu");
+  return emitter;
+}
+
+// No-point variant: `gen` is already bound to the instrumented AMDGPU address space (relocation-widget
+// apply, baseTramp emission), so its per-gen EmitterAmdgpu is already installed -- just recover it.
+EmitterAmdgpu* getAmdgpuEmitter(codeGen& gen) {
+  auto *emitter = dynamic_cast<EmitterAmdgpu *>(gen.emitter());
+  assert(emitter && "AMDGPU snippet: expected an EmitterAmdgpu (gen not bound to an AMDGPU addr space?)");
   return emitter;
 }

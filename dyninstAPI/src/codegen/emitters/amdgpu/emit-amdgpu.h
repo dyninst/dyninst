@@ -41,6 +41,7 @@
 
 #include "Architecture.h"
 #include "dyninstAPI/src/emitter.h"
+#include "function_cache.h"
 
 class codeGen;
 
@@ -52,20 +53,27 @@ class baseTramp;
 // formats. This list makes the AmdgpuOp enum and each generation's opcode table (emit-amdgpu-gens.C),
 // whose values are the generated amdgpu_<gen>::op::<format>::<mnemonic> constants. A generation whose
 // generated header lacks one of these opcodes fails to compile.
-#define DYNINST_AMDGPU_OPS(X)                                                                     \
-  X(ENC_SOP1, S_MOV_B32) X(ENC_SOP1, S_GETPC_B64) X(ENC_SOP1, S_SETPC_B64) X(ENC_SOP2, S_ADD_I32) \
-  X(ENC_SOP2, S_SUB_I32) X(ENC_SOP2, S_MUL_I32) X(ENC_SOP2, S_AND_B32) X(ENC_SOP2, S_OR_B32)      \
-  X(ENC_SOP2, S_XOR_B32) X(ENC_SOP2, S_ADD_U32) X(ENC_SOP2, S_ADDC_U32) X(ENC_SOPK, S_ADDK_I32)   \
-  X(ENC_SOPK, S_MULK_I32) X(ENC_SOPK, S_CMPK_LT_I32) X(ENC_SOPK, S_CMPK_LE_I32)                   \
-  X(ENC_SOPK, S_CMPK_GT_I32) X(ENC_SOPK, S_CMPK_GE_I32) X(ENC_SOPK, S_CMPK_EQ_I32)                \
-  X(ENC_SOPK, S_CMPK_LG_I32) X(ENC_SOPK, S_CMPK_EQ_U32) X(ENC_SOPC, S_CMP_LT_I32)                 \
-  X(ENC_SOPC, S_CMP_LE_I32) X(ENC_SOPC, S_CMP_GT_I32) X(ENC_SOPC, S_CMP_GE_I32)                   \
-  X(ENC_SOPC, S_CMP_EQ_I32) X(ENC_SOPC, S_CMP_LG_I32) X(ENC_SMEM, S_LOAD_DWORD)                   \
-  X(ENC_SMEM, S_LOAD_DWORDX2) X(ENC_SMEM, S_LOAD_DWORDX4) X(ENC_SMEM, S_LOAD_DWORDX8)             \
-  X(ENC_SMEM, S_LOAD_DWORDX16) X(ENC_SMEM, S_STORE_DWORD) X(ENC_SMEM, S_STORE_DWORDX2)            \
-  X(ENC_SMEM, S_STORE_DWORDX4) X(ENC_SMEM, S_DCACHE_WB) X(ENC_SMEM, S_ATOMIC_ADD)                 \
-  X(ENC_SMEM, S_ATOMIC_SUB) X(ENC_SOPP, S_WAITCNT) X(ENC_SOPP, S_NOP) X(ENC_SOPP, S_ENDPGM)       \
-  X(ENC_SOPP, S_BRANCH) X(ENC_SOPP, S_CBRANCH_SCC0) X(ENC_SOPP, S_CBRANCH_SCC1)
+#define DYNINST_AMDGPU_OPS(X)                                                                              \
+  X(ENC_SOP1, S_MOV_B32) X(ENC_SOP1, S_GETPC_B64) X(ENC_SOP1, S_SETPC_B64) X(ENC_SOP1, S_SWAPPC_B64)      \
+  X(ENC_SOP2, S_ADD_I32) X(ENC_SOP2, S_SUB_I32) X(ENC_SOP2, S_MUL_I32) X(ENC_SOP2, S_AND_B32)             \
+  X(ENC_SOP2, S_OR_B32) X(ENC_SOP2, S_XOR_B32) X(ENC_SOP2, S_ADD_U32) X(ENC_SOP2, S_ADDC_U32)             \
+  X(ENC_SOP2, S_CSELECT_B32)                                                                               \
+  X(ENC_SOPK, S_ADDK_I32) X(ENC_SOPK, S_MULK_I32) X(ENC_SOPK, S_CMPK_LT_I32) X(ENC_SOPK, S_CMPK_LE_I32)   \
+  X(ENC_SOPK, S_CMPK_GT_I32) X(ENC_SOPK, S_CMPK_GE_I32) X(ENC_SOPK, S_CMPK_EQ_I32)                         \
+  X(ENC_SOPK, S_CMPK_LG_I32) X(ENC_SOPK, S_CMPK_EQ_U32) X(ENC_SOPK, S_GETREG_B32)                         \
+  X(ENC_SOPC, S_CMP_LT_I32) X(ENC_SOPC, S_CMP_LE_I32) X(ENC_SOPC, S_CMP_GT_I32) X(ENC_SOPC, S_CMP_GE_I32) \
+  X(ENC_SOPC, S_CMP_EQ_I32) X(ENC_SOPC, S_CMP_LG_I32)                                                     \
+  X(ENC_SMEM, S_LOAD_DWORD) X(ENC_SMEM, S_LOAD_DWORDX2) X(ENC_SMEM, S_LOAD_DWORDX4)                        \
+  X(ENC_SMEM, S_LOAD_DWORDX8) X(ENC_SMEM, S_LOAD_DWORDX16) X(ENC_SMEM, S_STORE_DWORD)                      \
+  X(ENC_SMEM, S_STORE_DWORDX2) X(ENC_SMEM, S_STORE_DWORDX4) X(ENC_SMEM, S_DCACHE_WB)                       \
+  X(ENC_SMEM, S_ATOMIC_ADD) X(ENC_SMEM, S_ATOMIC_SUB)                                                     \
+  X(ENC_SOPP, S_WAITCNT) X(ENC_SOPP, S_NOP) X(ENC_SOPP, S_ENDPGM) X(ENC_SOPP, S_BRANCH)                   \
+  X(ENC_SOPP, S_CBRANCH_SCC0) X(ENC_SOPP, S_CBRANCH_SCC1) X(ENC_SOPP, S_TTRACEDATA)                       \
+  X(ENC_SOP2, S_LSHR_B32)                                                                                  \
+  X(ENC_VOP1, V_MOV_B32) X(ENC_VOP1, V_READFIRSTLANE_B32)                                                  \
+  X(ENC_VOP2, V_ADD_CO_U32) X(ENC_VOP2, V_ADDC_CO_U32)                                                     \
+  X(ENC_VOP3, V_LSHL_OR_B32) X(ENC_VOP3, V_READLANE_B32) X(ENC_VOP3, V_WRITELANE_B32)                      \
+  X(ENC_FLAT_GLBL, GLOBAL_LOAD_DWORD) X(ENC_FLAT_GLBL, GLOBAL_STORE_DWORD)
 
 // An opcode, independent of the generation. The emitter names opcodes through this enum, and
 // toOpCode() gives the instrumented generation's value. Each enumerator is the bare mnemonic.
@@ -275,10 +283,29 @@ public:
 
   void emitAtomicSub(Register baseAddrReg, Register src0, codeGen &gen);
 
+  // ---- named snippet/trampoline sequences (gen-neutral; used by instrumentation) ----
+  // Stream a 32-bit marker into the SQTT/ATT thread trace: `s_mov_b32 m0, <marker>; s_ttracedata`.
+  // M0 must be dead across this sequence (it is clobbered).
+  void emitTTraceData(uint32_t marker, codeGen &gen);
+  // Stream a live register's value into the trace: `s_mov_b32 m0, <srcOperand>; s_ttracedata`.
+  // srcOperand is a raw SGPR operand code (SOP1 SSRC0 field).
+  void emitTTraceDataReg(Register srcOperand, codeGen &gen);
+  // Save SCC into an SGPR: `s_cselect_b32 saveReg, 1, 0` (saveReg = SCC ? 1 : 0).
+  // saveReg is a raw SGPR operand code.
+  void emitSccSave(Register saveReg, codeGen &gen);
+  // Restore SCC from a saved SGPR: `s_and_b32 saveReg, saveReg, 1` (sets SCC = saveReg & 1).
+  // saveReg is a raw SGPR operand code.
+  void emitSccRestore(Register saveReg, codeGen &gen);
+  // Emit a relocation-fixed PC load: `s_getpc_b64 sdst; s_add_u32 sdst, sdst, lo;
+  // s_addc_u32 sdst+1, sdst+1, hi`. sdst is a raw SGPR-pair base operand code; lo/hi are the
+  // 64-bit correction split applied after layout. See PCWidget-amdgpu.
+  void emitGetpcRelocated(Register sdst, uint32_t lo, uint32_t hi, codeGen &gen);
 
-protected:
+public:
   // The instruction packers and opcode values of one generation, which emit-amdgpu-gens.C supplies
-  // from that generation's generated tables. Operands are raw operand codes.
+  // from that generation's generated tables. Operands are raw operand codes. Public because the call
+  // and scratch emitters (amdgpu-emitcall-gfx908.C, amdgpu-scratch-abi-gfx908.C) pack instructions
+  // through them.
   virtual void rawSop1(unsigned opcode, Dyninst::Register dest, Dyninst::Register src0, bool hasLiteral,
                        uint32_t literal, codeGen &gen) = 0;
   virtual void rawSop2(unsigned opcode, Dyninst::Register dest, Dyninst::Register ssrc0,
@@ -289,12 +316,24 @@ protected:
   virtual void rawSopC(unsigned opcode, Dyninst::Register ssrc0, Dyninst::Register ssrc1, codeGen &gen) = 0;
   virtual void rawSopP(unsigned opcode, int16_t simm16, codeGen &gen) = 0;
   virtual void rawSmem(unsigned opcode, uint64_t sdata, uint64_t sbase, uint64_t offset, codeGen &gen) = 0;
+  // Vector and flat (global or scratch) packers.
+  virtual void rawVop1Reg(unsigned opcode, uint32_t vdst, uint32_t src0, codeGen &gen) = 0;
+  virtual void rawVop1Imm(unsigned opcode, uint32_t vdst, uint32_t literal, codeGen &gen) = 0;
+  virtual void rawVop2(unsigned opcode, uint32_t vdst, uint32_t vsrc1, uint32_t src0, codeGen &gen) = 0;
+  virtual void rawVop3a(unsigned opcode, uint32_t vdst, uint32_t src0, uint32_t src1, uint32_t src2,
+                        codeGen &gen) = 0;
+  virtual void rawFlatGlobal(unsigned opcode, uint32_t vdst, uint32_t addr, uint32_t data,
+                             uint32_t saddr, int32_t offset, codeGen &gen, bool glc, uint32_t seg) = 0;
   // The generation's value of `op`. (Not named opcode, which the emit* bodies use for their parameters.)
   virtual uint16_t toOpCode(AmdgpuOp op) const = 0;
 
-private:
+  // Public for the call emitter, which resolves an external callee's address.
   Address getInterModuleFuncAddr(func_instance *func, codeGen& gen) /* override */;
   Address getInterModuleVarAddr(const image_variable *var, codeGen& gen) /* override */;
+
+private:
+  // Callees clobberAllFuncCall has analyzed; the analysis can be expensive.
+  Dyninst::DyninstAPI::function_cache clobbered_functions;
 };
 
 // The emitter of AMDGPU generation `arch`, or null if none is built for it (emit-amdgpu-gens.C).
@@ -306,5 +345,9 @@ EmitterAmdgpu *amdgpuEmitter(Dyninst::Architecture arch);
 // gen-neutral base interface (emitLoadRelative, emitScalarDataCacheWriteback, ...).
 EmitterAmdgpu* getAmdgpuEmitter(codeGen& gen, Dyninst::PatchAPI::Point* point);
 
+// Same, for call sites that have no PatchAPI point but whose `gen` is already bound to the
+// instrumented AMDGPU address space (e.g. relocation-widget apply, baseTramp emission): the per-gen
+// emitter has already been installed on `gen` via setAddrSpace, so just recover it.
+EmitterAmdgpu* getAmdgpuEmitter(codeGen& gen);
 
 #endif
