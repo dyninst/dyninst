@@ -408,13 +408,6 @@ bool EmitterAmdgpu::emitMoveRegToReg(registerSlot * /* src */, registerSlot * /*
   return false;
 }
 
-Register EmitterAmdgpu::emitCall(opCode /* op */, codeGen & /* gen */,
-                                       const std::vector<Dyninst::DyninstAPI::codeGenASTPtr> & /* operands */,
-                                       func_instance * /* callee */) {
-  assert(!"emitCall not implemented yet");
-  return 0;
-}
-
 void EmitterAmdgpu::emitGetRetVal(Register /* dest */, bool /* addr_of */,
                                         codeGen & /* gen */) {
   assert(!"emitGetRetVal not implemented yet");
@@ -605,6 +598,26 @@ void EmitterAmdgpu::emitSccSave(Register sgpr, codeGen &gen) {
 
 void EmitterAmdgpu::emitSccRestore(Register sgpr, codeGen &gen) {
   rawSop2(toOpCode(AmdgpuOp::S_AND_B32), sgpr, sgpr, inlineConstant1, gen);
+}
+
+// M0 is the SOP1 SDST operand code for the M0 special register; identical across the gfx9 gens.
+// src0 = 0xFF selects a trailing 32-bit literal (the assembler's convention).
+static constexpr unsigned AMDGPU_M0_OPERAND = 124;
+
+void EmitterAmdgpu::emitTTraceData(uint32_t marker, codeGen &gen) {
+  // s_mov_b32 m0, <marker>
+  rawSop1(toOpCode(AmdgpuOp::S_MOV_B32), /* dest = */ AMDGPU_M0_OPERAND, /* src0 = */ 0xFF,
+           /* hasLiteral = */ true, marker, gen);
+  // s_ttracedata  (streams M0 into the SQTT/ATT trace)
+  rawSopP(toOpCode(AmdgpuOp::S_TTRACEDATA), /* simm16 = */ 0, gen);
+}
+
+void EmitterAmdgpu::emitTTraceDataReg(Register srcOperand, codeGen &gen) {
+  // s_mov_b32 m0, <srcOperand>   (srcOperand is already an SGPR operand code)
+  rawSop1(toOpCode(AmdgpuOp::S_MOV_B32), /* dest = */ AMDGPU_M0_OPERAND, /* src0 = */ srcOperand,
+           /* hasLiteral = */ false, /* literal = */ 0, gen);
+  // s_ttracedata
+  rawSopP(toOpCode(AmdgpuOp::S_TTRACEDATA), /* simm16 = */ 0, gen);
 }
 
 // ===== end EmitterAmdgpu (arch-common) implementation =====

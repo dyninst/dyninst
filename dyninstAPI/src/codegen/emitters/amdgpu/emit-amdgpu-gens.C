@@ -71,6 +71,11 @@
     static constexpr Format sopc() { return detail::ENC_SOPC; }                  \
     static constexpr Format sopp() { return detail::ENC_SOPP; }                  \
     static constexpr Format smem() { return detail::ENC_SMEM; }                  \
+    static constexpr Format vop1() { return detail::ENC_VOP1; }                  \
+    static constexpr Format vop2() { return detail::ENC_VOP2; }                  \
+    static constexpr Format vop3() { return detail::ENC_VOP3; }                  \
+    static constexpr Format flat_glbl() { return detail::ENC_FLAT_GLBL; }        \
+    static constexpr Format flat_scratch() { return detail::ENC_FLAT_SCRATCH; }  \
     static constexpr Field sdst() { return detail::SDST; }                       \
     static constexpr Field ssrc0() { return detail::SSRC0; }                     \
     static constexpr Field ssrc1() { return detail::SSRC1; }                     \
@@ -79,6 +84,15 @@
     static constexpr Field sbase() { return detail::SBASE; }                     \
     static constexpr Field offset() { return detail::OFFSET; }                   \
     static constexpr Field imm() { return detail::IMM; }                         \
+    static constexpr Field vdst() { return detail::VDST; }                       \
+    static constexpr Field src0() { return detail::SRC0; }                       \
+    static constexpr Field vsrc1() { return detail::VSRC1; }                     \
+    static constexpr Field src1() { return detail::SRC1; }                       \
+    static constexpr Field src2() { return detail::SRC2; }                       \
+    static constexpr Field glc() { return detail::GLC; }                         \
+    static constexpr Field addr() { return detail::ADDR; }                       \
+    static constexpr Field data() { return detail::DATA; }                       \
+    static constexpr Field saddr() { return detail::SADDR; }                     \
     static uint16_t op(AmdgpuOp o) {                                             \
       static const uint16_t ops[] = {DYNINST_AMDGPU_OPS(DYNINST_AMDGPU_GEN_OP)}; \
       return ops[static_cast<std::size_t>(o)];                                   \
@@ -112,7 +126,7 @@ class EmitterAmdgpuGen final : public EmitterAmdgpu {
 
   static void put32(uint32_t word, codeGen &gen) { gen.copy(&word, sizeof word); }
 
-protected:
+public:
   void rawSop1(unsigned opcode, Register dest, Register src0, bool hasLiteral, uint32_t literal,
                codeGen &gen) override {
     uint64_t const word = pack(T::sop1(), opcode, {{T::sdst(), dest}, {T::ssrc0(), src0}});
@@ -161,6 +175,41 @@ protected:
         pack(T::smem(), opcode,
              {{T::sdata(), static_cast<uint32_t>(sdata)}, {T::sbase(), static_cast<uint32_t>(sbase << 1)},
               {T::offset(), static_cast<uint32_t>(offset)}, {T::imm(), imm}});
+    gen.copy(&word, sizeof word);
+  }
+
+  void rawVop1Reg(unsigned opcode, uint32_t vdst, uint32_t src0, codeGen &gen) override {
+    uint64_t const word = pack(T::vop1(), opcode, {{T::vdst(), vdst}, {T::src0(), src0}});
+    put32(static_cast<uint32_t>(word), gen);
+  }
+
+  void rawVop1Imm(unsigned opcode, uint32_t vdst, uint32_t literal, codeGen &gen) override {
+    uint64_t const word = pack(T::vop1(), opcode, {{T::vdst(), vdst}, {T::src0(), LITERAL_OPERAND}});
+    put32(static_cast<uint32_t>(word), gen);
+    put32(literal, gen);
+  }
+
+  void rawVop2(unsigned opcode, uint32_t vdst, uint32_t vsrc1, uint32_t src0, codeGen &gen) override {
+    uint64_t const word = pack(T::vop2(), opcode, {{T::vdst(), vdst}, {T::vsrc1(), vsrc1}, {T::src0(), src0}});
+    put32(static_cast<uint32_t>(word), gen);
+  }
+
+  // VOP3a is a 64-bit encoding with three 9-bit source operand codes.
+  void rawVop3a(unsigned opcode, uint32_t vdst, uint32_t src0, uint32_t src1, uint32_t src2,
+                codeGen &gen) override {
+    uint64_t const word = pack(T::vop3(), opcode,
+                               {{T::vdst(), vdst}, {T::src0(), src0}, {T::src1(), src1}, {T::src2(), src2}});
+    gen.copy(&word, sizeof word);
+  }
+
+  // `seg` selects global (2) or scratch (1) addressing. `offset` is the 13-bit signed field.
+  void rawFlatGlobal(unsigned opcode, uint32_t vdst, uint32_t addr, uint32_t data, uint32_t saddr,
+                     int32_t offset, codeGen &gen, bool glc, uint32_t seg) override {
+    typename T::Format const fmt = (seg == 1) ? T::flat_scratch() : T::flat_glbl();
+    uint64_t const word =
+        pack(fmt, opcode,
+             {{T::offset(), static_cast<uint32_t>(offset) & 0x1fffu}, {T::glc(), glc ? 1u : 0u},
+              {T::addr(), addr}, {T::data(), data}, {T::saddr(), saddr}, {T::vdst(), vdst}});
     gen.copy(&word, sizeof word);
   }
 
