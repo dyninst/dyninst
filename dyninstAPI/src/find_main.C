@@ -264,6 +264,19 @@ namespace Dyninst { namespace DyninstAPI {
         auto *sym = make_elf_func(linkedFile, reg, "_fini", loc);
         linkedFile->addSymbol(sym);
       }
+
+      {
+        // _DYNAMIC always labels .dynamic
+        st::Region *region{};
+        if(linkedFile->findRegion(region, ".dynamic")) {
+          std::vector<st::Symbol *> syms{};
+          if(!linkedFile->findSymbol(syms, "_DYNAMIC")) {
+            const auto loc = linkedFile->getElfDynamicOffset();
+            auto *sym = make_elf_obj(linkedFile, region, "_DYNAMIC", loc);
+            linkedFile->addSymbol(sym);
+          }
+        }
+      }
     }
   }
 
