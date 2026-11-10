@@ -235,6 +235,35 @@ namespace Dyninst { namespace DyninstAPI {
       if(!linkedFile->findFunctionsByName(funcs, "_start")) {
         linkedFile->addSymbol(make_elf_func(linkedFile, entry_region, "_start", entry_address));
       }
+
+      auto _find_reg = [&](std::string const &name) -> st::Region * {
+        st::Region *reg{};
+        if(linkedFile->findRegion(reg, "." + name)) {
+          if(!linkedFile->findFunctionsByName(funcs, "_" + name)) {
+            return reg;
+          }
+        }
+        return nullptr;
+      };
+      if(auto *reg = _find_reg("init")) {
+        // If there is a dynamic section (.dynamic) _and_ a DT_INIT entry, use it.
+        // Otherwise, use the location of .init
+        const auto dyn_loc = linkedFile->getInitOffset();
+        const auto sec_loc = reg->getMemOffset();
+        const auto loc = (dyn_loc != Dyninst::ADDR_NULL) ? dyn_loc : sec_loc;
+        auto *sym = make_elf_func(linkedFile, reg, "_init", loc);
+        linkedFile->addSymbol(sym);
+      }
+
+      if(auto *reg = _find_reg("fini")) {
+        // If there is a dynamic section (.dynamic) _and_ a DT_FINI entry, use it.
+        // Otherwise, use the location of .fini
+        const auto dyn_loc = linkedFile->getFiniOffset();
+        const auto sec_loc = reg->getMemOffset();
+        const auto loc = (dyn_loc != Dyninst::ADDR_NULL) ? dyn_loc : sec_loc;
+        auto *sym = make_elf_func(linkedFile, reg, "_fini", loc);
+        linkedFile->addSymbol(sym);
+      }
     }
   }
 
