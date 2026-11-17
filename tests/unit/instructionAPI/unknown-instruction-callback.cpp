@@ -6,6 +6,7 @@
 #include "registers/aarch64_regs.h"
 #include "registers/x86_64_regs.h"
 
+#include <cstddef>
 #include <cstdlib>
 #include <iostream>
 #include <set>
@@ -56,15 +57,17 @@ namespace {
     return bad;
   }
 
-  // vmovaps %ymm0,0xe0(%rsp), which InstructionAPI cannot decode, and a ret.
-  unsigned char const vmovaps_ret[]{0xc5, 0xfc, 0x29, 0x84, 0x24, 0xe0, 0x00, 0x00, 0x00, 0xc3};
+  // vpslld $4,(%rax),%xmm1 (VEX), which is not an instruction because the form takes only a
+  // register operand, so InstructionAPI does not decode it; and a ret.
+  unsigned char const invalid_ret[]{0xc5, 0xf1, 0x72, 0x30, 0x04, 0xc3};
+  constexpr std::size_t invalid_size{sizeof(invalid_ret) - 1};
 
   ia::Instruction user_callback(ia::InstructionDecoder::buffer b)
   {
-    if (b.end - b.start < 9 || b.start[0] != 0xc5)  {
+    if (static_cast<std::size_t>(b.end - b.start) < invalid_size || b.start[0] != 0xc5)  {
       return ia::Instruction{};
     }
-    return ia::Instruction{ia::Operation{e_undecoded, "vmovaps", Dyninst::Arch_x86_64}, 9, b.start,
+    return ia::Instruction{ia::Operation{e_undecoded, "invalid", Dyninst::Arch_x86_64}, invalid_size, b.start,
                            Dyninst::Arch_x86_64};
   }
 }
@@ -91,15 +94,15 @@ int main()
   auto const saved = ia::InstructionDecoder::unknown_instruction::unregister_callback();
   ia::InstructionDecoder::unknown_instruction::register_callback(user_callback);
   {
-    ia::InstructionDecoder dec{vmovaps_ret, sizeof(vmovaps_ret), Dyninst::Arch_x86_64};
+    ia::InstructionDecoder dec{invalid_ret, sizeof(invalid_ret), Dyninst::Arch_x86_64};
     ia::Instruction const first{dec.decode()};
     ia::Instruction const second{dec.decode()};
-    if (first.getOperation().getID() != e_undecoded || first.size() != 9 || second.size() != 1)  {
+    if (first.getOperation().getID() != e_undecoded || first.size() != invalid_size || second.size() != 1)  {
       std::cerr << "decode() did not step over the callback's instruction to the ret\n";
       ++bad;
     }
-    ia::Instruction const at{dec.decode(vmovaps_ret)};
-    if (at.getOperation().getID() != e_undecoded || at.size() != 9)  {
+    ia::Instruction const at{dec.decode(invalid_ret)};
+    if (at.getOperation().getID() != e_undecoded || at.size() != invalid_size)  {
       std::cerr << "decode(const unsigned char*) did not use the callback\n";
       ++bad;
     }
