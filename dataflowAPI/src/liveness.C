@@ -70,7 +70,7 @@ namespace {
 // The architecture analyzed when only an address width is given: the one
 // Dyninst generates code for.
 static Architecture codegenArch(int width) {
-#if defined(DYNINST_CODEGEN_ARCH_AMDGPU_GFX908)
+#if defined(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9_CODEGEN)
     (void)width;
     return Arch_amdgpu_gfx908;
 #elif defined(DYNINST_CODEGEN_ARCH_I386)
