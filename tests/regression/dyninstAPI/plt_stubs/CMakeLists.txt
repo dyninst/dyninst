@@ -3,7 +3,7 @@ include_guard(GLOBAL)
 dyninst_add_test_executable(
   plt_stubs_image
   SOURCE_FILES plt_stubs_image.cpp
-  DEPS dyninstAPI
+  DEPS dyninstAPI plt_expectations
 )
 
 # Unlike the symtabAPI and parseAPI tests over these binaries, this one goes

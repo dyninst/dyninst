@@ -2,7 +2,11 @@ include_guard(GLOBAL)
 
 # None of these is built for the host: SymtabAPI reads any architecture, and
 # the bugs they cover were all invisible to a runner of a single one.
-dyninst_add_test_executable(plt_stubs SOURCE_FILES plt_stubs.cpp DEPS symtabAPI)
+dyninst_add_test_executable(
+  plt_stubs
+  SOURCE_FILES plt_stubs.cpp
+  DEPS symtabAPI plt_expectations
+)
 
 set(
   _binaries
