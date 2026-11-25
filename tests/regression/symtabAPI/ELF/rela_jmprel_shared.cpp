@@ -23,6 +23,7 @@
 #include <gelf.h>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -30,6 +31,31 @@
 namespace st = Dyninst::SymtabAPI;
 
 namespace {
+
+// Closes a file descriptor when it goes out of scope.
+class FileDescriptor
+{
+public:
+  explicit FileDescriptor(int fd) : fd_{fd} {}
+  ~FileDescriptor()
+  {
+    if (fd_ >= 0)  {
+      close(fd_);
+    }
+  }
+  FileDescriptor(FileDescriptor const &) = delete;
+  FileDescriptor &operator=(FileDescriptor const &) = delete;
+  int get() const { return fd_; }
+
+private:
+  int fd_;
+};
+
+// Calls elf_end on an Elf handle when it goes out of scope.
+struct ElfEnd {
+  void operator()(Elf *elf) const { elf_end(elf); }
+};
+using ElfHandle = std::unique_ptr<Elf, ElfEnd>;
 
 struct RelaSection {
   std::string name;
@@ -43,24 +69,24 @@ bool read_elf(char const *path, std::map<GElf_Sxword, GElf_Xword> &tags,
               std::map<GElf_Addr, RelaSection> &relas,
               std::map<std::string, GElf_Addr> &addrs)
 {
-  int fd{open(path, O_RDONLY)};
-  if (fd < 0)  {
+  FileDescriptor fd{open(path, O_RDONLY)};
+  if (fd.get() < 0)  {
     std::cerr << "Unable to open '" << path << "'\n";
     return false;
   }
   elf_version(EV_CURRENT);
-  Elf *elf{elf_begin(fd, ELF_C_READ, nullptr)};
+  ElfHandle elf{elf_begin(fd.get(), ELF_C_READ, nullptr)};
   size_t shstrndx{};
-  if (!elf || elf_getshdrstrndx(elf, &shstrndx) != 0)  {
+  if (!elf || elf_getshdrstrndx(elf.get(), &shstrndx) != 0)  {
     std::cerr << "'" << path << "' is not a readable ELF file\n";
-    close(fd);
     return false;
   }
-  for (Elf_Scn *scn = elf_nextscn(elf, nullptr); scn; scn = elf_nextscn(elf, scn))  {
+  for (Elf_Scn *scn = elf_nextscn(elf.get(), nullptr); scn;
+       scn = elf_nextscn(elf.get(), scn))  {
     GElf_Shdr shdr{};
     gelf_getshdr(scn, &shdr);
     Elf_Data *data{elf_getdata(scn, nullptr)};
-    addrs[elf_strptr(elf, shstrndx, shdr.sh_name)] = shdr.sh_addr;
+    addrs[elf_strptr(elf.get(), shstrndx, shdr.sh_name)] = shdr.sh_addr;
     if (shdr.sh_type == SHT_DYNAMIC && data)  {
       size_t n{shdr.sh_size / shdr.sh_entsize};
       for (size_t i = 0; i < n; i++)  {
@@ -72,7 +98,7 @@ bool read_elf(char const *path, std::map<GElf_Sxword, GElf_Xword> &tags,
       }
     }  else if (shdr.sh_type == SHT_RELA && (shdr.sh_flags & SHF_ALLOC) && data)  {
       RelaSection &r = relas[shdr.sh_addr];
-      r.name = elf_strptr(elf, shstrndx, shdr.sh_name);
+      r.name = elf_strptr(elf.get(), shstrndx, shdr.sh_name);
       r.size = shdr.sh_size;
       size_t n{shdr.sh_size / shdr.sh_entsize};
       for (size_t i = 0; i < n; i++)  {
@@ -82,8 +108,6 @@ bool read_elf(char const *path, std::map<GElf_Sxword, GElf_Xword> &tags,
       }
     }
   }
-  elf_end(elf);
-  close(fd);
   return true;
 }
 
