@@ -76,17 +76,38 @@ bool read_elf(char const *path, std::map<GElf_Sxword, GElf_Xword> &tags,
   }
   elf_version(EV_CURRENT);
   ElfHandle elf{elf_begin(fd.get(), ELF_C_READ, nullptr)};
+  if (!elf || elf_kind(elf.get()) != ELF_K_ELF)  {
+    std::cerr << "'" << path << "' is not an ELF file\n";
+    return false;
+  }
   size_t shstrndx{};
-  if (!elf || elf_getshdrstrndx(elf.get(), &shstrndx) != 0)  {
-    std::cerr << "'" << path << "' is not a readable ELF file\n";
+  if (elf_getshdrstrndx(elf.get(), &shstrndx) != 0)  {
+    std::cerr << "'" << path << "': unable to find the section name table: "
+              << elf_errmsg(-1) << '\n';
     return false;
   }
   for (Elf_Scn *scn = elf_nextscn(elf.get(), nullptr); scn;
        scn = elf_nextscn(elf.get(), scn))  {
     GElf_Shdr shdr{};
-    gelf_getshdr(scn, &shdr);
+    if (!gelf_getshdr(scn, &shdr))  {
+      std::cerr << "'" << path << "': unable to read a section header: "
+                << elf_errmsg(-1) << '\n';
+      return false;
+    }
+    char const *name{elf_strptr(elf.get(), shstrndx, shdr.sh_name)};
+    if (!name)  {
+      std::cerr << "'" << path << "': a section has no name: " << elf_errmsg(-1)
+                << '\n';
+      return false;
+    }
+    bool has_entries{shdr.sh_type == SHT_DYNAMIC || shdr.sh_type == SHT_RELA};
+    if (has_entries && shdr.sh_entsize == 0)  {
+      std::cerr << "'" << path << "': section " << name
+                << " has no entry size\n";
+      return false;
+    }
     Elf_Data *data{elf_getdata(scn, nullptr)};
-    addrs[elf_strptr(elf.get(), shstrndx, shdr.sh_name)] = shdr.sh_addr;
+    addrs[name] = shdr.sh_addr;
     if (shdr.sh_type == SHT_DYNAMIC && data)  {
       size_t n{shdr.sh_size / shdr.sh_entsize};
       for (size_t i = 0; i < n; i++)  {
@@ -98,7 +119,7 @@ bool read_elf(char const *path, std::map<GElf_Sxword, GElf_Xword> &tags,
       }
     }  else if (shdr.sh_type == SHT_RELA && (shdr.sh_flags & SHF_ALLOC) && data)  {
       RelaSection &r = relas[shdr.sh_addr];
-      r.name = elf_strptr(elf.get(), shstrndx, shdr.sh_name);
+      r.name = name;
       r.size = shdr.sh_size;
       size_t n{shdr.sh_size / shdr.sh_entsize};
       for (size_t i = 0; i < n; i++)  {
