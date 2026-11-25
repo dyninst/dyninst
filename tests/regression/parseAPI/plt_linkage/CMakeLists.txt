@@ -12,11 +12,14 @@ set(
   _binaries
   x86_64/dyn
   x86_64/dyn.cet
+  x86_64/dyn.cet.nobnd
   x86_64/dyn.pie
   i686/dyn
   i686/dyn.cet
   i686/dyn.pie
   i686/dyn.pie.cet
+  i686/dyn.pie.cet.lazy
+  i686/dyn.pie.cet.stripped
   aarch64/dyn
   aarch64/dyn.bti-pac
   riscv64/dyn
