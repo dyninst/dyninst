@@ -2,8 +2,8 @@ include_guard(GLOBAL)
 
 # riscv64 objects whose DT_RELA and DT_JMPREL name the same section, rewritten
 # with one added relocation (2 is R_RISCV_64): an executable, a shared library
-# and a PIE. The files are read and written, never run, so the test runs on any
-# host.
+# and a PIE. The files are read and written, never run; rewriting needs a build
+# that generates code for the host (native).
 dyninst_add_test_executable(
   rela_jmprel_shared
   SOURCE_FILES rela_jmprel_shared.cpp
@@ -18,7 +18,7 @@ foreach(_file IN ITEMS dyn libplt_only.so dyn.pie.plt_only)
       rela_jmprel_shared "${_plt_stubs}/riscv64/${_file}"
       "${_plt_stubs}/riscv64/libzicfilp.so" foo 2
       "${CMAKE_CURRENT_BINARY_DIR}/rela_jmprel_shared.${_file}"
-    REQUIRES test_binaries
+    REQUIRES test_binaries native
   )
 endforeach()
 
