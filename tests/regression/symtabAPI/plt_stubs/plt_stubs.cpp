@@ -19,13 +19,13 @@
 // as well as the stubs.
 
 #include "Symtab.h"
+#include "plt_expectations.h"
 
 #include <cstdlib>
-#include <fstream>
 #include <iostream>
 #include <map>
-#include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace st = Dyninst::SymtabAPI;
@@ -36,30 +36,13 @@ int main(int argc, char **argv) {
     return EXIT_FAILURE;
   }
 
-  std::map<std::string, Dyninst::Offset> expected;
-  {
-    std::ifstream in(argv[2]);
-    if (!in) {
-      std::cerr << "Unable to read '" << argv[2] << "'\n";
-      return EXIT_FAILURE;
-    }
-    std::string line;
-    while (std::getline(in, line)) {
-      if (line.empty() || line[0] == '#') {
-        continue;
-      }
-      std::istringstream is(line);
-      std::string addr, name;
-      if (!(is >> addr >> name)) {
-        std::cerr << "Malformed line in '" << argv[2] << "': " << line << '\n';
-        return EXIT_FAILURE;
-      }
-      expected[name] = std::stoull(addr, nullptr, 16);
-    }
-  }
-  if (expected.empty()) {
-    std::cerr << "'" << argv[2] << "' names no stubs\n";
+  std::vector<std::pair<Dyninst::Address, std::string>> entries;
+  if (!read_plt_expectations(argv[2], entries)) {
     return EXIT_FAILURE;
+  }
+  std::map<std::string, Dyninst::Offset> expected;
+  for (auto const &e : entries) {
+    expected[e.second] = e.first;
   }
 
   st::Symtab *symtab{};

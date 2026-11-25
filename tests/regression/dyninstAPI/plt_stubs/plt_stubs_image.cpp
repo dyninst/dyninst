@@ -16,56 +16,40 @@
 #include "BPatch_binaryEdit.h"
 #include "BPatch_function.h"
 #include "BPatch_image.h"
+#include "plt_expectations.h"
 
 #include <cstdlib>
-#include <fstream>
 #include <iostream>
 #include <map>
-#include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
-int main(int argc, char **argv) {
-  if (argc != 3) {
+int main(int argc, char **argv)
+{
+  if (argc != 3)  {
     std::cerr << "Usage: " << argv[0] << " <binary> <linkage file>\n";
     return EXIT_FAILURE;
   }
 
-  std::map<Dyninst::Address, std::string> expected;
-  {
-    std::ifstream in(argv[2]);
-    if (!in) {
-      std::cerr << "Unable to read '" << argv[2] << "'\n";
-      return EXIT_FAILURE;
-    }
-    std::string line;
-    while (std::getline(in, line)) {
-      if (line.empty() || line[0] == '#') {
-        continue;
-      }
-      std::istringstream is(line);
-      std::string addr, name;
-      if (is >> addr >> name) {
-        expected[std::stoull(addr, nullptr, 16)] = name;
-      }
-    }
-  }
-  if (expected.empty()) {
-    std::cerr << "'" << argv[2] << "' names no stubs\n";
+  std::vector<std::pair<Dyninst::Address, std::string>> entries;
+  if (!read_plt_expectations(argv[2], entries))  {
     return EXIT_FAILURE;
   }
+  std::map<Dyninst::Address, std::string> expected(entries.begin(), entries.end());
 
   BPatch bpatch;
-  BPatch_binaryEdit *be = bpatch.openBinary(argv[1]);
-  if (!be) {
+  BPatch_binaryEdit *be{bpatch.openBinary(argv[1])};
+  if (!be)  {
     std::cerr << "Unable to open '" << argv[1] << "'\n";
     return EXIT_FAILURE;
   }
-  BPatch_image *image = be->getImage();
+  BPatch_image *image{be->getImage()};
 
-  int failures = 0;
-  for (auto const &want : expected) {
-    BPatch_function *f = image->findFunction(want.first);
-    if (!f) {
+  int failures{0};
+  for (auto const &want : expected)  {
+    BPatch_function *f{image->findFunction(want.first)};
+    if (!f)  {
       std::cerr << "0x" << std::hex << want.first << std::dec << " ("
                 << want.second << "): no function at the stub's address\n";
       failures++;
@@ -74,14 +58,14 @@ int main(int argc, char **argv) {
     // A stub whose relocation was not found keeps the name the parser invents
     // for code it reached without one, so the comparison catches that as well
     // as a wrong address.
-    if (f->getName() != want.second) {
+    if (f->getName() != want.second)  {
       std::cerr << "0x" << std::hex << want.first << std::dec << ": expected "
                 << want.second << ", found " << f->getName() << '\n';
       failures++;
     }
   }
 
-  if (failures) {
+  if (failures)  {
     std::cerr << argv[1] << ": " << failures << " of " << expected.size()
               << " stubs wrong\n";
     return EXIT_FAILURE;
