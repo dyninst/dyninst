@@ -132,6 +132,20 @@ bool read_elf(char const *path, std::map<GElf_Sxword, GElf_Xword> &tags,
   return true;
 }
 
+// Sets value to a tag's value.  False, with a message on stderr, if the
+// object has no such tag.
+bool tag_value(std::map<GElf_Sxword, GElf_Xword> const &tags, GElf_Sxword tag,
+               char const *tag_name, GElf_Xword &value)
+{
+  auto t = tags.find(tag);
+  if (t == tags.end())  {
+    std::cerr << "no " << tag_name << '\n';
+    return false;
+  }
+  value = t->second;
+  return true;
+}
+
 // The SHT_RELA section a tag names, or null.  Says what is wrong on stderr.
 RelaSection const *tagged_section(std::map<GElf_Sxword, GElf_Xword> const &tags,
                                   std::map<GElf_Addr, RelaSection> const &relas,
@@ -169,11 +183,19 @@ int main(int argc, char **argv)
   if (!read_elf(argv[1], in_tags, in_relas, in_addrs))  {
     return EXIT_FAILURE;
   }
-  if (!in_tags.count(DT_RELA) || in_tags[DT_RELA] != in_tags[DT_JMPREL])  {
+  GElf_Xword in_rela{};
+  GElf_Xword in_jmprel{};
+  GElf_Xword plt_relocs{};
+  if (!tag_value(in_tags, DT_RELA, "DT_RELA", in_rela) ||
+      !tag_value(in_tags, DT_JMPREL, "DT_JMPREL", in_jmprel) ||
+      !tag_value(in_tags, DT_PLTRELSZ, "DT_PLTRELSZ", plt_relocs))  {
+    std::cerr << argv[1] << ": not the layout to test\n";
+    return EXIT_FAILURE;
+  }
+  if (in_rela != in_jmprel)  {
     std::cerr << argv[1] << ": DT_RELA and DT_JMPREL differ; not the layout to test\n";
     return EXIT_FAILURE;
   }
-  GElf_Xword const plt_relocs{in_tags[DT_PLTRELSZ]};
 
   st::Symtab *exe{};
   st::Symtab *lib{};
@@ -217,19 +239,23 @@ int main(int argc, char **argv)
   }
   // Where the reference is in the output.  emitElf moves a shared library or
   // PIE up by a page or more, so it is not the address it had before emit.
-  if (!addrs.count(".dyninstInst"))  {
+  auto inst_addr = addrs.find(".dyninstInst");
+  if (inst_addr == addrs.end())  {
     std::cerr << "the output has no .dyninstInst section\n";
     return EXIT_FAILURE;
   }
-  GElf_Addr const ref_addr{addrs[".dyninstInst"]};
+  GElf_Addr const ref_addr{inst_addr->second};
 
   int failures{0};
   RelaSection const *dyn{tagged_section(tags, relas, DT_RELA, "DT_RELA")};
   if (!dyn)  {
     failures++;
   }  else  {
-    if (tags[DT_RELASZ] != dyn->size)  {
-      std::cerr << "DT_RELASZ is " << tags[DT_RELASZ] << ", but the section DT_RELA "
+    GElf_Xword relasz{};
+    if (!tag_value(tags, DT_RELASZ, "DT_RELASZ", relasz))  {
+      failures++;
+    }  else if (relasz != dyn->size)  {
+      std::cerr << "DT_RELASZ is " << relasz << ", but the section DT_RELA "
                 << "names (" << dyn->name << ") is " << dyn->size << " bytes\n";
       failures++;
     }
@@ -254,8 +280,11 @@ int main(int argc, char **argv)
   if (!plt)  {
     failures++;
   }  else  {
-    if (tags[DT_PLTRELSZ] != plt->size)  {
-      std::cerr << "DT_PLTRELSZ is " << tags[DT_PLTRELSZ]
+    GElf_Xword pltrelsz{};
+    if (!tag_value(tags, DT_PLTRELSZ, "DT_PLTRELSZ", pltrelsz))  {
+      failures++;
+    }  else if (pltrelsz != plt->size)  {
+      std::cerr << "DT_PLTRELSZ is " << pltrelsz
                 << ", but the section DT_JMPREL names (" << plt->name << ") is "
                 << plt->size << " bytes\n";
       failures++;
