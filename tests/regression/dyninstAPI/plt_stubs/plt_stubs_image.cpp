@@ -3,8 +3,8 @@
 // The symtabAPI and parseAPI tests over these same binaries read any
 // architecture, because those layers only read.  This one opens the binary
 // through BPatch, which needs an address space and a code generator for the
-// target, so it runs only against the binary built for the architecture it is
-// running on; the rest are registered and reported skipped.
+// target, so it runs only on binaries of an architecture this build generates
+// code for; ctest reports the others as skipped.
 //
 // What it adds over the other two is the layer: a stub reaches BPatch as a
 // PLTFunction made by DynCFGFactory::mkfunc from the relocation Symtab holds,
