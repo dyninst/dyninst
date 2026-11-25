@@ -209,6 +209,9 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
+  // The new section's contents, never run.  Nothing depends on its size as
+  // long as it holds the 8-byte address the relocation fills in.  The Region
+  // keeps a pointer to it, so it must last until emit.
   static char code[16]{};
   exe->addRegion(exe->getFreeOffset(sizeof code), code, sizeof code, ".dyninstInst",
                  st::Region::RT_TEXTDATA, true);
