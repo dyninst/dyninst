@@ -54,7 +54,7 @@ class PCProcess;
    || defined(x86_64_unknown_linux2_4)) && \
    (defined(DYNINST_HOST_ARCH_X86) || defined(DYNINST_HOST_ARCH_X86_64))
 #include "linux-x86.h"
-#elif defined(os_linux) && defined(DYNINST_HOST_ARCH_POWER)
+#elif defined(os_linux) && defined(DYNINST_HOST_ARCH_PPC64LE)
 #include "linux-power.h"
 #elif defined(os_linux) && defined(DYNINST_HOST_ARCH_AARCH64)
 #include "linux-aarch64.h"

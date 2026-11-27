@@ -740,7 +740,7 @@ bool DecoderLinux::decode(ArchEvent *ae, std::vector<Event::ptr> &events)
    return true;
 }
 
-#if defined(DYNINST_HOST_ARCH_POWER)
+#if defined(DYNINST_HOST_ARCH_PPC64LE)
 #define DEFAULT_PROCESS_TYPE linux_ppc_process
 #define DEFAULT_THREAD_TYPE linux_ppc_thread
 #elif defined(DYNINST_HOST_ARCH_X86) || defined(DYNINST_HOST_ARCH_X86_64)
@@ -2213,7 +2213,7 @@ static void init_dynreg_to_user()
 
 #if defined(PT_GETREGS)
 #define MY_PTRACE_GETREGS PTRACE_GETREGS
-#elif defined(DYNINST_HOST_ARCH_POWER)
+#elif defined(DYNINST_HOST_ARCH_PPC64LE)
 //Kernel value for PPC_PTRACE_SETREGS 0x99
 #define MY_PTRACE_GETREGS 12
 #elif defined(DYNINST_HOST_ARCH_AARCH64)

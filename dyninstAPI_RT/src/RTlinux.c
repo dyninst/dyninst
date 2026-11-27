@@ -75,7 +75,7 @@ extern unsigned long sizeOfAnyHeap1;
 
 static struct trap_mapping_header *getStaticTrapMap(unsigned long addr);
 
-#if defined(DYNINST_HOST_ARCH_POWER) && defined(DYNINST_HOST_ARCH_64BIT) && defined(os_linux)
+#if defined(DYNINST_HOST_ARCH_PPC64LE) && defined(DYNINST_HOST_ARCH_64BIT) && defined(os_linux)
 unsigned long DYNINSTlinkSave;
 unsigned long DYNINSTtocSave;
 #endif
@@ -335,7 +335,7 @@ int DYNINST_am_initial_thread( dyntid_t tid ) {
   #else // 64-bit
     #define UC_PC(x) x->uc_mcontext.gregs[16]
   #endif // amd-64
-#elif defined(DYNINST_HOST_ARCH_POWER)
+#elif defined(DYNINST_HOST_ARCH_PPC64LE)
   #if defined(DYNINST_HOST_ARCH_64BIT)
     #define UC_PC(x) x->uc_mcontext.regs->nip
   #endif // power

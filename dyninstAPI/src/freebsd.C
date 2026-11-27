@@ -199,7 +199,7 @@ void PCProcess::inferiorMallocConstraints(Address near, Address &lo, Address &hi
         inferiorHeapType /* type */ )
 {
     if(near) {
-#if !defined(DYNINST_HOST_ARCH_X86_64) && !defined(DYNINST_HOST_ARCH_POWER)
+#if !defined(DYNINST_HOST_ARCH_X86_64) && !defined(DYNINST_HOST_ARCH_PPC64LE)
         lo = region_lo(near);
         hi = region_hi(near);
 #else

@@ -56,7 +56,7 @@
 
 #define SOCKLEN_T socklen_t
 
-#if !(defined(DYNINST_HOST_ARCH_POWER) && defined(os_linux))
+#if !(defined(DYNINST_HOST_ARCH_PPC64LE) && defined(os_linux))
 void RTmutatedBinary_init(void)
 {
     return;
