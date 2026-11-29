@@ -22,6 +22,13 @@ dyninst_add_test(
 )
 
 dyninst_add_test(
+  instructionAPI_x86_decode_length_tests
+  TYPE integration
+  SOURCE_FILES decode_length.cpp
+  DEPS instructionAPI
+)
+
+dyninst_add_test(
   instructionAPI_x86_farcall_tests
   TYPE integration
   SOURCE_FILES farcall.cpp
