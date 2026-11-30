@@ -37,6 +37,19 @@ int main(int argc, char **argv) {
     }
   }
 
+  // Decoding at a given address (as liveness and stack analysis do) must agree with decoding in
+  // sequence: a valid instruction of the same size, not a zero-length invalid one, which would leave
+  // code that steps through a block by instruction size stuck at that address.
+  {
+    ia::InstructionDecoder at{bytes, sizeof(bytes), Dyninst::Arch_x86_64};
+    ia::Instruction const insn{at.decode(bytes)};
+    if (!insn.isValid() || insn.size() != 9) {
+      std::cerr << "decoding at an address gave an instruction that is " << (insn.isValid() ? "valid" : "not valid")
+                << ", size " << insn.size() << ", expected a valid instruction of size 9\n";
+      ++bad;
+    }
+  }
+
   // The parse reaches past_unknown's ret: the function returns, and no block ends in the sink except
   // through the ret's own return edge.
   pa::SymtabCodeSource scs{argv[1]};
