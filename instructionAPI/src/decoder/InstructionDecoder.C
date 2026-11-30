@@ -97,6 +97,30 @@ namespace {
   constexpr Dyninst::Architecture builtin_callback_arch{Dyninst::Arch_none};
 #endif
   ui::callback_t callback{builtin_callback};
+
+  // The instruction the unknown-instruction callback makes of the bytes at
+  // `bytes`, which the decoder for `arch` could not decode, or an invalid
+  // instruction if no callback applies.  The callback is shared by every
+  // decoder; the built-in one decodes x86-64, so it only stands in for an
+  // x86-64 decoder.  Both decode() overloads use this, so that they agree on
+  // what an instruction is: code that steps through instructions by their
+  // size must not see a zero-length invalid instruction where the parser
+  // accepted one.
+  ia::Instruction recover_unknown(Dyninst::Architecture arch, ia::InstructionDecoder::buffer bytes) {
+    bool const callback_applies{::callback != nullptr &&
+                                (::callback != builtin_callback || arch == builtin_callback_arch)};
+    if(!callback_applies) {
+      return ia::Instruction{};
+    }
+    auto const buf_len = static_cast<unsigned int>(bytes.end - bytes.start);
+    auto const max_len = ia::InstructionDecoder::maxInstructionLength;
+    auto const size = (max_len < buf_len) ? max_len : buf_len;
+
+    // Don't let the user modify the real byte stream
+    std::array<unsigned char, max_len> buf{};
+    std::copy_n(bytes.start, size, buf.data());
+    return ::callback(ia::InstructionDecoder::buffer{buf.data(), buf.data() + size});
+  }
 }
 
 using namespace std;
@@ -118,30 +142,28 @@ namespace Dyninst { namespace InstructionAPI {
     if(m_buf.start >= m_buf.end)
       return Instruction();
     Instruction const& ins = m_Impl->decode(m_buf);
-
-    // The callback is shared by every decoder; the built-in one decodes x86-64,
-    // so it only stands in for an x86-64 decoder.
-    bool const callback_applies{::callback != nullptr &&
-                                (::callback != builtin_callback || m_Impl->getArch() == builtin_callback_arch)};
-    if(!ins.isLegalInsn() && callback_applies) {
-      auto const buf_len = static_cast<unsigned int>(m_buf.end - m_buf.start);
-      auto const size = (maxInstructionLength < buf_len) ? maxInstructionLength : buf_len;
-
-      // Don't let the user modify the real byte stream
-      std::array<unsigned char, maxInstructionLength> buf{};
-      std::copy_n(m_buf.start, size, buf.data());
-      buffer user_buf{buf.data(), buf.data() + size};
-
-      auto user_ins = ::callback(user_buf);
-      m_buf.start += user_ins.size();
-      return user_ins;
+    if(ins.isLegalInsn()) {
+      return ins;
     }
-    return ins;
+    Instruction recovered{recover_unknown(m_Impl->getArch(), m_buf)};
+    if(!recovered.isLegalInsn() && recovered.size() == 0) {
+      return ins;
+    }
+    m_buf.start += recovered.size();
+    return recovered;
   }
 
   DYNINST_EXPORT Instruction InstructionDecoder::decode(const unsigned char* b) {
     buffer tmp(b, b + maxInstructionLength);
-    return m_Impl->decode(tmp);
+    Instruction const& ins = m_Impl->decode(tmp);
+    if(ins.isLegalInsn()) {
+      return ins;
+    }
+    Instruction recovered{recover_unknown(m_Impl->getArch(), buffer{b, b + maxInstructionLength})};
+    if(!recovered.isLegalInsn() && recovered.size() == 0) {
+      return ins;
+    }
+    return recovered;
   }
 
   using cbt = InstructionDecoder::unknown_instruction::callback_t;
