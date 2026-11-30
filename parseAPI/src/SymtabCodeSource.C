@@ -665,19 +665,19 @@ SymtabCodeSource::init_linkage()
 
     // Where %ebx points in a 32-bit position independent stub, which names the
     // GOT slot it jumps through only relative to that register.  The symbol is
-    // what the ABI defines; the sections are what it is in practice, for an
-    // object stripped of the symbol.
+    // what the ABI defines; DT_PLTGOT gives the same address and survives
+    // stripping.  The start of .got is not a substitute: a linker may put
+    // other entries ahead of the PLT's part of it.  With neither, the stubs
+    // that need %ebx are left unnamed rather than named from a guess.
     Address got_base{ADDRESS_INVALID};
     if (getArch() == Arch_x86)  {
         std::vector<SymtabAPI::Symbol *> gots;
-        SymtabAPI::Region *got{nullptr};
         if (_symtab->findSymbol(gots, "_GLOBAL_OFFSET_TABLE_",
                                 SymtabAPI::Symbol::ST_UNKNOWN,
                                 SymtabAPI::anyName) && !gots.empty())  {
             got_base = gots[0]->getOffset();
-        }  else if (_symtab->findRegion(got, ".got.plt") ||
-                   _symtab->findRegion(got, ".got"))  {
-            got_base = got->getMemOffset();
+        }  else if (_symtab->getObject()->getPltGotAddr() != 0)  {
+            got_base = _symtab->getObject()->getPltGotAddr();
         }
     }
 

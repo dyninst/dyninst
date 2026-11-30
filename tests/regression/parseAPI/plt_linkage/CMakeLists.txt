@@ -20,6 +20,7 @@ set(
   i686/dyn.pie.cet
   i686/dyn.pie.cet.lazy
   i686/dyn.pie.cet.stripped
+  i686/dyn.pie.cet.gotorder
   aarch64/dyn
   aarch64/dyn.bti-pac
   riscv64/dyn

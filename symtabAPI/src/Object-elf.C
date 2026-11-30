@@ -425,6 +425,7 @@ bool ObjectELF::loaded_elf(Offset &txtaddr, Offset &dataddr,
     rel_plt_entry_size_ = 0;
     rel_plt_addr_ = 0;
     jmprel_addr_ = 0;
+    pltgot_addr_ = 0;
     rel_plt_size_ = 0;
     rel_addr_ = 0;
     rel_size_ = 0;
@@ -539,6 +540,7 @@ bool ObjectELF::loaded_elf(Offset &txtaddr, Offset &dataddr,
                         break;
                     case DT_PLTGOT:
                         secAddrTagMapping[dynsecData.d_ptr(j)] = dynsecData.d_tag(j);
+                        pltgot_addr_ = dynsecData.d_ptr(j);
                         break;
                     case DT_RELSZ:
                         secTagSizeMapping[DT_REL] = dynsecData.d_val(j);
