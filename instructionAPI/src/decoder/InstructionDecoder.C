@@ -156,7 +156,7 @@ namespace Dyninst { namespace InstructionAPI {
 
   bool InstructionDecoder::unknown_instruction::register_default_callback() {
 #if defined(DYNINST_ENABLE_ZYDIS)
-    register_callback(builtin_callback);
+    register_callback(zydis_unknown_instruction_callback);
     return true;
 #else
     return false;
