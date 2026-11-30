@@ -95,6 +95,15 @@ edge_instance *block_instance::getTarget() {
   return NULL;
 }
 
+bool block_instance::endsInCall() const {
+  for (auto *e : block()->targets()) {
+    if (e->isCall()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 int block_instance::id() const {
   return llb()->id();
 }

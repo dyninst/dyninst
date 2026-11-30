@@ -216,7 +216,10 @@ int PatchBlock::numCallEdges() const
         titer != trgs.end();
         titer++)
    {
-      if ((*titer)->isCall() || (*titer)->isSyscall()) {
+      // The call sites are the edges in ParseAPI's Function::callEdges(), from
+      // which PatchFunction::callBlocks() is built: calls, system calls and
+      // tail calls.
+      if ((*titer)->isCall() || (*titer)->isSyscall() || (*titer)->isTailCall()) {
          numCalls++;
       }
    }
@@ -228,7 +231,9 @@ PatchBlock::containsDynamicCall() {
   const ParseAPI::Block::edgelist & out_edges = block_->targets();
   ParseAPI::Block::edgelist::const_iterator eit = out_edges.begin();
    for( ; eit != out_edges.end(); ++eit) {
-     if ( (*eit)->isCall() || (*eit)->isSyscall() ) { 
+     // A function called through a pointer, by a call or a tail call. A system
+     // call has no callee function.
+     if ( (*eit)->isCall() || (*eit)->isTailCall() ) {
          // see if it's a static call to a bad address
          if ((*eit)->sinkEdge()) {
              using namespace InstructionAPI;
@@ -306,7 +311,7 @@ PatchFunction*
 PatchBlock::getCallee() {
    PatchBlock::edgelist::const_iterator it = targets().begin();
    for (; it != targets().end(); ++it) {
-    if ((*it)->isCall()) {
+    if ((*it)->isCall() || (*it)->isTailCall()) {
       PatchBlock* trg = (*it)->trg();
       return obj_->getFunc(obj_->co()->findFuncByEntry(trg->block()->region(),
                                                        trg->block()->start()));
