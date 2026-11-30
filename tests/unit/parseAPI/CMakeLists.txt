@@ -8,3 +8,10 @@ dyninst_add_test(
 )
 
 dyninst_add_test(parseAPI_edge_kinds TYPE unit SOURCE_FILES edge-kinds.cpp DEPS parseAPI)
+
+dyninst_add_test(
+  parseAPI_thunk_reach
+  TYPE unit
+  SOURCE_FILES thunk-reach.cpp
+  DEPS parseAPI
+)
