@@ -186,7 +186,8 @@ class DYNINST_EXPORT Edge {
 
     void install();
 
-    /* removes from blocks (and if of type CALL, from finalized source functions ) */
+    /* removes from blocks, and a call site from its finalized source
+       functions' callEdges() */
     void uninstall();
 
     static void destroy(Edge *, CodeObject *);

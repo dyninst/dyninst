@@ -210,8 +210,9 @@ void Edge::uninstall()
 {
     mal_printf("Uninstalling edge [%lx]->[%lx]\n", 
                src()->lastInsnAddr(), _target_off);
-    // if it's a call edge, it's cached in the function object, remove it
-    if (isCall() || isSyscall()) {
+    // A call site (a call, system call or tail call) is cached in its source
+    // functions' callEdges(); remove it from there.
+    if (isCall() || isSyscall() || isTailCall()) {
         vector<Function*> srcFs;
         src()->getFuncs(srcFs);
         for (vector<Function*>::iterator fit = srcFs.begin(); 
