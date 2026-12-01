@@ -15,3 +15,10 @@ dyninst_add_test(
   SOURCE_FILES thunk-reach.cpp
   DEPS parseAPI
 )
+
+dyninst_add_test(
+  parseAPI_call_edge_list
+  TYPE unit
+  SOURCE_FILES call-edge-list.cpp
+  DEPS parseAPI
+)
