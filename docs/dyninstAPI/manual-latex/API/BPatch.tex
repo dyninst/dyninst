@@ -276,9 +276,9 @@ library above some number of functions, for instance, cannot be written as a pat
 The callback is invoked as a shared object is loaded, after its symbol table has been read but
 before any control flow graph is built. Returning false leaves the object loaded but unparsed,
 exactly as a matching pattern would; returning true analyzes it normally. An object loaded more
-than once --- by a second process, or opened again to be rewritten --- is asked about once per
-load, since the decision belongs to the load rather than to the file, and the callback is free
-to answer differently.
+than once --- by a second process, or opened again to be rewritten --- is asked about again on
+each load, since the decision belongs to the load rather than to the file, and the callback is
+free to answer differently. Such a load can ask more than once.
 
 It is consulted by \code{analysisExcluded}, and last of the filters there, so a pattern match
 spares it the object entirely. It is never asked about the executable, the Dyninst runtime
