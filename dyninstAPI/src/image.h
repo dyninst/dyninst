@@ -286,6 +286,11 @@ class image : public codeRange {
    void analyzeIfNeeded();
    bool analysisExcluded() const { return analysisExcluded_; }
    parse_func *parseExcludedFunction(Dyninst::SymtabAPI::Function *symFunc);
+   // The function this image made for symFunc, or NULL.  Images of the same
+   // file share its Symtab, so one SymtabAPI::Function can have a parse_func
+   // in each of them.
+   parse_func *findParseFunc(Dyninst::SymtabAPI::Function *symFunc) const;
+   void addParseFunc(Dyninst::SymtabAPI::Function *symFunc, parse_func *func);
    void checkPowerPreamble(parse_func *funct,
                            const std::map<uint64_t, parse_func *> *overlaps);
    bool isParsed() { return parseState_ == analyzed; }
@@ -517,6 +522,9 @@ class image : public codeRange {
    Dyninst::Architecture arch;
 
    dyn_hash_map<string, parse_func*> plt_parse_funcs;
+
+   // See findParseFunc.
+   std::unordered_map<Dyninst::SymtabAPI::Function *, parse_func *> parseFuncs_;
 
 };
 

@@ -1825,7 +1825,7 @@ parse_func *image::addFunction(Address functionEntryAddr, const char *fName)
         return NULL;
      }
 
-     func->getSymtabFunction()->setData((void *) func);
+     addParseFunc(func->getSymtabFunction(), func);
 
      // If this is a Dyninst dynamic heap placeholder, add it to the
      // list of inferior heaps...
@@ -1945,6 +1945,21 @@ image::findBlocksByAddr(const Address addr, set<ParseAPI::Block *> & blocks )
 // Very well might be more than one!
 
 
+parse_func *image::findParseFunc(SymtabAPI::Function *symFunc) const
+{
+   auto it = parseFuncs_.find(symFunc);
+   if (it == parseFuncs_.end())  {
+      return NULL;
+   }
+   return it->second;
+}
+
+void image::addParseFunc(SymtabAPI::Function *symFunc, parse_func *func)
+{
+   parseFuncs_[symFunc] = func;
+}
+
+
 // An excluded image has no CFG, so a lookup by name finds nothing even though
 // the symbol is sitting in the symbol table.  Parse this function on demand and
 // leave the rest of the image alone, so the caller gets what it asked for
@@ -1964,7 +1979,7 @@ parse_func *image::parseExcludedFunction(SymtabAPI::Function *symFunc)
                   FILE__, __LINE__, symFunc->getName().c_str(), file().c_str());
    obj_->parse(symFunc->getOffset(), true);
 
-   parse_func *ret = static_cast<parse_func *>(symFunc->getData());
+   parse_func *ret{findParseFunc(symFunc)};
    if (obj_->cs()->getArch() == Arch_ppc64)  {
       checkPowerPreamble(ret, NULL);
    }
@@ -1981,7 +1996,7 @@ const std::vector<parse_func *> *image::findFuncVectorByPretty(const std::string
     for(unsigned index=0; index < funcs.size(); index++)
     {
         SymtabAPI::Function *symFunc = funcs[index];
-        parse_func *imf = static_cast<parse_func *>(symFunc->getData());
+        parse_func *imf{findParseFunc(symFunc)};
         if (imf == NULL)  {
             imf = parseExcludedFunction(symFunc);
         }
@@ -2009,7 +2024,7 @@ const std::vector <parse_func *> *image::findFuncVectorByMangled(const std::stri
 
     for(unsigned index=0; index < funcs.size(); index++) {
         SymtabAPI::Function *symFunc = funcs[index];
-        parse_func *imf = static_cast<parse_func *>(symFunc->getData());
+        parse_func *imf{findParseFunc(symFunc)};
 
         if (imf == NULL)  {
             imf = parseExcludedFunction(symFunc);
