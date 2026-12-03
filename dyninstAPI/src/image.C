@@ -1619,6 +1619,16 @@ image::image(fileDescriptor &desc,
        // to that CodeObject is what skips parse() itself.  And analyzeIfNeeded()
        // returns early, so nothing parses the image afterwards.
        filt = &nuke_all;
+
+       // An analyzed image gets the module of each compile unit as it makes
+       // that unit's functions.  This one makes them one at a time, on
+       // demand, but BPatch_object copies the module list once, when it is
+       // made, and searches only those modules.  So make them all now.
+       std::vector<SymtabAPI::Module *> symtabMods{};
+       linkedFile->getAllModules(symtabMods);
+       for (auto *m : symtabMods)  {
+           getOrCreateModule(m);
+       }
    }
 
    // Initialize ParseAPI 
