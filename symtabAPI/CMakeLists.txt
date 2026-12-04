@@ -39,6 +39,7 @@ set(
   src/Object.h
   src/Object-nt.h
   src/plt_stubs.h
+  src/riscv_extensions.h
   src/Type-mem.h
   src/indexed_symbols.hpp
   src/symtab_impl.hpp
@@ -60,6 +61,7 @@ set(
   src/plt_stubs.C
   src/Region.C
   src/relocationEntry.C
+  src/riscv_extensions.C
   src/Statement.C
   src/Symbol.C
   src/Symtab-edit.C

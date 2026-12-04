@@ -52,6 +52,7 @@
 
 #include "Object-elf.h"
 #include "plt_stubs.h"
+#include "riscv_extensions.h"
 
 using namespace Dyninst;
 using namespace Dyninst::SymtabAPI;
@@ -1792,6 +1793,8 @@ void ObjectELF::load_object(bool alloc_syms) {
         }
 
         if (elfHdr->e_machine() == EM_RISCV) {
+            get_riscv_eflags();
+
             // From https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-elf.adoc#attributes:
             // Attributes are encoded in a vendor-specific section of type
             // SHT_RISCV_ATTRIBUTES and name .riscv.attributes.
@@ -4610,62 +4613,13 @@ bool ObjectELF::parse_attrs(const char *attr_string,
 }
 
 void ObjectELF::get_riscv_extensions() {
+    parse_riscv_extensions(riscv_attrs.riscv_extension_string, riscv_attrs.riscv_extensions);
+}
 
-    // Obtain information from .riscv.attributes
-
-    std::string arch_string = riscv_attrs.riscv_extension_string;
-    if (arch_string.length() == 0) {
-        create_printf("%s[%d]:  Tag_RISCV_arch is empty\n", FILE__, __LINE__);
-        return;
-    }
-
-    for (size_t i = 0; i < arch_string.length(); i++) {
-        // Get the extension string
-
-        int ext_beg = i;
-        // Special case: base extension
-        if (i == 0) {
-            if ((arch_string.rfind("rv32i", 0) != 0) &&
-                    (arch_string.rfind("rv64i", 0) != 0) &&
-                    (arch_string.rfind("rv128i", 0) != 0) &&
-                    (arch_string.rfind("rv32e", 0) != 0)) {
-                create_printf("%s[%d]:  Corrupted base extension: should be one of rv32i, rv64i, rv128i, rv32e\n", FILE__, __LINE__);
-                return;
-            }
-            while (arch_string[i] != 'i' && arch_string[i] != 'e') {
-                i++;
-            }
-            i++;
-        }
-        else {
-            // Get the extension string
-            while (!isdigit(arch_string[i])) {
-                i++;
-            }
-        }
-        std::string ext = arch_string.substr(ext_beg, i - ext_beg);
-
-        // Get the major number
-        int major_beg = i;
-        while (arch_string[i] != 'p') {
-            i++;
-        }
-        int major_num = std::stoi(arch_string.substr(major_beg, i - major_beg));
-
-        i++; // ignore 'p'
-
-        // Get the minor number
-        int minor_beg = i;
-        while (arch_string[i] != '_') {
-            i++;
-        }
-        int minor_num = std::stoi(arch_string.substr(minor_beg, i - minor_beg));
-
-        riscv_attrs.riscv_extensions[ext] = std::make_pair(major_num, minor_num);
-    }
-
-    // Obtain information from e_flags
-
+// The ISA flags in the ELF header's e_flags.  These are read for every riscv64
+// object, whether or not it has a readable .riscv.attributes section.
+void ObjectELF::get_riscv_eflags()
+{
     unsigned long e_flags = elfHdr->e_flags();
     if (e_flags & EF_RISCV_RVC) {
         riscv_attrs.compressed_extension = true;
