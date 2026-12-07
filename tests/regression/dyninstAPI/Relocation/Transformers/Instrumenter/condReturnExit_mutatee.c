@@ -1,13 +1,15 @@
 #include <stdlib.h>
 
-// The mutator inserts a call to exited(<function>) at each exit of f_beqlr and
-// f_bdnzlr. Each has two exits: a conditional return and a blr. main takes
-// both paths of each and checks the results and the calls.
+// The mutator inserts a call to exited(<id>) at each exit of f_beqlr (id 100)
+// and f_bdnzlr (id 101). Each has two exits: a conditional return and a blr.
+// main takes both paths of each and checks the results and the calls. No
+// function returns an id, so a return value overwritten by the call's
+// argument is caught.
 
 static int exits[2];
 
-__attribute__((noinline, used)) void exited(int which) {
-  if (which == 0 || which == 1) ++exits[which];
+__attribute__((noinline, used)) void exited(int id) {
+  if (id == 100 || id == 101) ++exits[id - 100];
 }
 
 long f_beqlr(long x);   // returns 1 if x == 0, else 2

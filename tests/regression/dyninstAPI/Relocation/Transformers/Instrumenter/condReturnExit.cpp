@@ -16,9 +16,10 @@
 // next instruction. bdnzlr decrements CTR, so the condition must be tested
 // only once.
 //
-// The test instruments both exits of each function, rewrites the mutatee, and
-// runs the output, which takes both paths of each function and checks the
-// results and the number of exits.
+// The test instruments both exits of each function with a call whose argument
+// no function returns, rewrites the mutatee, and runs the output, which takes
+// both paths of each function and checks the results and the number of exits.
+// Exit instrumentation must keep the return value (r3) across the call.
 
 namespace {
 
@@ -70,8 +71,8 @@ int main(int argc, char **argv) {
   }
   BPatch_image *image = app->getImage();
   BPatch_function *exited = find_function(image, "exited");
-  if (!exited || !instrument_exits(app, image, exited, "f_beqlr", 0) ||
-      !instrument_exits(app, image, exited, "f_bdnzlr", 1)) {
+  if (!exited || !instrument_exits(app, image, exited, "f_beqlr", 100) ||
+      !instrument_exits(app, image, exited, "f_bdnzlr", 101)) {
     return EXIT_FAILURE;
   }
   if (!app->writeFile(output.c_str())) {
