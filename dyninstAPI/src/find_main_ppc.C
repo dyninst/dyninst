@@ -341,7 +341,6 @@ namespace Dyninst { namespace DyninstAPI { namespace ppc {
       cand = deref_opd(linkedFile, cand);
       if(cand != Dyninst::ADDRESS_INVALID && scs.isValidAddress(cand)) {
         return main_addr_t{cand};
-        break;
       }
     }
 
