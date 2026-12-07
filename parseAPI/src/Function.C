@@ -407,6 +407,8 @@ Function::delayed_link_return(CodeObject * o, Block * retblk)
 {
     boost::lock_guard<Function> g(*this);
     bool link_entry = false;
+    // A conditional return (ppc beqlr) may also fall through.
+    bool cond_ret = false;
     Block::edgelist::const_iterator eit;
     dyn_hash_map<Address,bool> linked;
     {
@@ -415,6 +417,8 @@ Function::delayed_link_return(CodeObject * o, Block * retblk)
         for( ; eit != retblk->targets().end(); ++eit) {
             Edge * e = *eit;
             linked[e->trg_addr()] = true;
+            if(e->isReturn() && e->isConditional())
+                cond_ret = true;
         }
 
     }
@@ -447,6 +451,14 @@ Function::delayed_link_return(CodeObject * o, Block * retblk)
     // can't do this during iteration
     if(link_entry)
         o->add_edge(retblk,_entry,RET);
+
+    // A conditional return's edges to its callers are conditional too.
+    if(cond_ret) {
+        boost::lock_guard<Block> blockGuard(*retblk);
+        for(Edge * e : retblk->targets())
+            if(e->isReturn())
+                e->setConditional();
+    }
 }
 
 void

@@ -66,6 +66,7 @@ namespace {
   Edge syscall() { return {Kind::syscall, false, false, false, sink}; }
   Edge ret() { return {Kind::ret, false, true, false, sink}; }
   Edge ret_cond() { return {Kind::ret, true, true, false, sink}; }
+  Edge ret_cond(Address t) { return {Kind::ret, true, true, false, t}; }
   Edge jump(Address t) { return {Kind::branch, false, false, false, t}; }
   Edge jump_ind() { return {Kind::branch, false, true, false, sink}; }
   Edge jump_cond(Address t) { return {Kind::branch, true, false, false, t}; }
@@ -217,8 +218,18 @@ namespace {
       for(auto *b : f->blocks()) {
         std::ostringstream where;
         where << a.name << " block 0x" << std::hex << b->start();
+        // The out-edges of a conditional instruction are all conditional. A
+        // catch edge belongs to the call's exception, not to the instruction.
+        int cond = 0, uncond = 0;
         for(auto *e : b->targets()) {
           ok = valid(e, where.str()) && ok;
+          if(!e->isCatch()) {
+            ++(e->isConditional() ? cond : uncond);
+          }
+        }
+        if(cond && uncond) {
+          std::cerr << where.str() << ": " << cond << " out-edges are conditional and " << uncond << " are not\n";
+          ok = false;
         }
       }
     }
@@ -379,9 +390,12 @@ namespace {
         {0x144, {0x00, 0x00, 0xa3, 0x2f}},  // cmpdi cr7, r3, 0
         {0x148, {0x20, 0x00, 0x9e, 0x4d}},  // beqlr cr7
         {0x14c, {0x00, 0x00, 0x00, 0x48}},  // b 0x14c
+        // f_condret_caller: links f_condret_only's return to 0x184
+        {0x180, {0xc1, 0xff, 0xff, 0x4b}},  // bl f_condret_only
+        {0x184, {0x20, 0x00, 0x80, 0x4e}},  // blr
       },
       {{0x000, "f_calls"}, {0x040, "f_branches"}, {0x080, "f_tail"}, {0x0c0, "f_indjmp"},
-       {0x100, "f_leaf"}, {0x140, "f_condret_only"}},
+       {0x100, "f_leaf"}, {0x140, "f_condret_only"}, {0x180, "f_condret_caller"}},
       {},
       {
         {0x000, {call(0x100), call_ft(0x004)}},
@@ -399,8 +413,11 @@ namespace {
         {0x084, {tail_cond(0x100), ft_cond(0x088)}},
         {0x088, {tail(0x100)}},
         {0x0cc, {jump_ind()}},
-        {0x148, {ret_cond(), ft_cond(0x14c)}},
+        // The return to the caller is conditional, like the one to the sink.
+        {0x148, {ret_cond(), ret_cond(0x184), ft_cond(0x14c)}},
         {0x14c, {jump(0x14c)}},
+        {0x180, {call(0x140), call_ft(0x184)}},
+        {0x184, {ret()}},
       }};
   }
   // clang-format on

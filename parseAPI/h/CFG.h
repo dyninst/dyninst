@@ -97,6 +97,7 @@ class Block;
 class DYNINST_EXPORT Edge {
    friend class CFGModifier;
     friend class Block;
+    friend class Function;
  protected:
     boost::atomic<Block *> _source;
     Block * _target;
@@ -129,7 +130,8 @@ class DYNINST_EXPORT Edge {
     };
     EdgeType _type;
 
-    // Only the parser writes these.
+    // Only the parser writes these, and Function for the edges that link a
+    // conditional return to its callers.
     void setConditional() { _type._conditional = true; }
     void setIndirect() { _type._indirect = true; }
     // Only a branch can be a tail call; a request on any other edge is
