@@ -549,6 +549,35 @@ Returns the edge type (ParseAPI::EdgeTypeEnum, please see \href{ftp://ftp.cs.wis
 }
 
 \begin{apient}
+bool isCall() const;
+bool isSyscall() const;
+bool isReturn() const;
+bool isBranch() const;
+bool isFallthrough() const;
+bool isCallFallthrough() const;
+bool isCatch() const;
+\end{apient}
+
+\apidesc{
+The edge's kind: a call, a system call, a return, the taken path of a jump, a
+fallthrough to the next instruction, a fallthrough to the instruction after a
+call, or an edge to an exception handler. Exactly one is true. They return
+the same as the ParseAPI Edge methods of the same name.
+}
+
+\begin{apient}
+bool isConditional() const;
+bool isIndirect() const;
+bool isTailCall() const;
+\end{apient}
+
+\apidesc{
+The edge's properties: the source instruction may fall through instead; the
+target comes from a register or memory; a branch leaves the function. They
+return the same as the ParseAPI Edge methods of the same name.
+}
+
+\begin{apient}
 bool sinkEdge() const;
 \end{apient}
 
@@ -563,8 +592,8 @@ bool interproc() const;
 \end{apient}
 
 \apidesc{
-Indicates whether the edge should be interpreted as interprocedural (e.g.,
-calls, returns, direct branches under certain circumstances).
+Indicates whether the edge should be interpreted as interprocedural: calls,
+system calls, returns and tail calls.
 }
 
 \begin{apient}
