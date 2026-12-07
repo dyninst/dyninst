@@ -66,23 +66,31 @@ namespace Dyninst { namespace InstructionAPI {
       buffer(const unsigned char* b, const unsigned char* e) : start(b), end(e) {}
     };
 
+    // A callback the decoder calls when it cannot decode the bytes at the
+    // current position.  It gets a copy of up to maxInstructionLength bytes
+    // and returns one of:
+    //  - Instruction{} (size 0) if it can't decode them either;
+    //  - an instruction with entry ID e_undecoded and the right size if it
+    //    knows the size but not the operands.  It counts as reading and
+    //    writing every register but the PC, and dyninstAPI won't
+    //    instrument a function that contains one;
+    //  - a fully decoded instruction, with its operands;
+    //  - an invalid instruction of the right size for a control transfer
+    //    whose targets it can't give; the parser ends the block there.
+    // Don't return e_nop for an instruction that only looks like a no-op.
+    // There is one callback for the process; both decode() overloads use it.
     struct unknown_instruction {
       using callback_t = Instruction (*)(buffer);
       static void register_callback(callback_t);
       static callback_t unregister_callback();
 
-      // Install Dyninst's built-in callback for x86-64 byte sequences that
-      // InstructionAPI cannot decode. It is backed by Zydis and only recovers
-      // the length and mnemonic of the instruction. It returns an instruction
-      // of that length with entry ID e_undecoded, so the decoder and the
-      // parser can continue past it. Such an instruction has no operands and
-      // counts as reading and writing every register; dyninstAPI won't
-      // instrument a function that contains one. An instruction Zydis
-      // identifies as a control transfer stays invalid. Only x86-64 decoders
-      // use the built-in callback; a callback set with register_callback() is
-      // used by decoders of every architecture.
-      // Returns true if a callback was installed, or false if Dyninst was built
-      // without Zydis support (in which case nothing changes).
+      // Install Dyninst's built-in callback, which uses Zydis to find the
+      // length and mnemonic of an x86-64 instruction and returns e_undecoded
+      // (or an invalid instruction for a control transfer).  Only x86-64
+      // decoders use it; a callback set with register_callback() is used by
+      // decoders of every architecture.  A build with Zydis installs it by
+      // default.  Returns false, and changes nothing, if Dyninst was built
+      // without Zydis.
       static bool register_default_callback();
 
       unknown_instruction() = delete;
