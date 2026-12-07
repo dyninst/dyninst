@@ -122,7 +122,7 @@ class DYNINST_EXPORT Edge {
 
     struct EdgeType {
         EdgeType(EdgeTypeEnum t, bool s);
-        uint16_t _kind;
+        Kind _kind;
         uint8_t _sink;
         bool _conditional;  // the source instruction may fall through instead
         bool _indirect;     // the target comes from a register or memory
