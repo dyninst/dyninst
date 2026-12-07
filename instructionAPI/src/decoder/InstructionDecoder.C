@@ -83,7 +83,7 @@ namespace {
     ZydisDecodedOperand operands[ZYDIS_MAX_OPERAND_COUNT];
     ZyanStatus status =
         ZydisDecoderDecodeFull(&decoder, seqn.start, buf_len, &insn, operands);
-    if(!ZYAN_SUCCESS(status) || insn.length == 0 || zydis_transfers_control(insn)) {
+    if(!ZYAN_SUCCESS(status) || zydis_transfers_control(insn)) {
       return ia::Instruction{};
     }
     char const* mnemonic = ZydisMnemonicGetString(insn.mnemonic);
@@ -146,7 +146,7 @@ namespace Dyninst { namespace InstructionAPI {
       return ins;
     }
     Instruction recovered{recover_unknown(m_Impl->getArch(), m_buf)};
-    if(!recovered.isLegalInsn() && recovered.size() == 0) {
+    if(recovered.size() == 0) {
       return ins;
     }
     m_buf.start += recovered.size();
@@ -160,7 +160,7 @@ namespace Dyninst { namespace InstructionAPI {
       return ins;
     }
     Instruction recovered{recover_unknown(m_Impl->getArch(), buffer{b, b + maxInstructionLength})};
-    if(!recovered.isLegalInsn() && recovered.size() == 0) {
+    if(recovered.size() == 0) {
       return ins;
     }
     return recovered;
