@@ -584,7 +584,13 @@ ReadWriteInfo LivenessAnalyzer::calcRWSets(Instruction curInsn, Block *blk, Addr
     // Nothing written implicitly by a return
   }
   else if(curInsn.isBranch()) {
-    if(!curInsn.allowsFallThrough() && isExitBlock(blk))
+    if(curInsn.allowsFallThrough() && blk->lastInsnAddr() == a && hasReturnEdge(blk))
+    {
+      // A ppc conditional return (beqlr, bdnzlr): a branch to InstructionAPI,
+      // but it returns when taken.
+      ret.read |= (abi->getReturnReadRegisters());
+    }
+    else if(!curInsn.allowsFallThrough() && isExitBlock(blk))
     {
       //Tail call, union of call and return
       ret.read |= ((abi->getCallReadRegisters()) | (abi->getReturnReadRegisters()));
@@ -606,6 +612,15 @@ void *LivenessAnalyzer::getPtrToInstruction(Block *block, Address addr) const{
 	if (addr > block->end()) return NULL;
 	return block->region()->getPtrToInstruction(addr);
 }
+bool LivenessAnalyzer::hasReturnEdge(Block *block)
+{
+    boost::lock_guard<Block> g(*block);
+    for (Edge *e : block->targets()) {
+        if (e->isReturn()) return true;
+    }
+    return false;
+}
+
 bool LivenessAnalyzer::isExitBlock(Block *block)
 {
     boost::lock_guard<Block> g(*block);

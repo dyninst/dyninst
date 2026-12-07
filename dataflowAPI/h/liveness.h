@@ -66,6 +66,7 @@ class DYNINST_EXPORT LivenessAnalyzer{
 
 	void* getPtrToInstruction(Dyninst::ParseAPI::Block *block, Dyninst::Address addr) const;	
 	bool isExitBlock(Dyninst::ParseAPI::Block *block);
+	bool hasReturnEdge(Dyninst::ParseAPI::Block *block);
 	bool isMMX(Dyninst::MachRegister machReg);
 	Dyninst::MachRegister changeIfMMX(Dyninst::MachRegister machReg);
 	int width;
