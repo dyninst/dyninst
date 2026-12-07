@@ -18,6 +18,11 @@ dyninst_test_requirement(
   WHEN DYNINST_ENABLE_CAPSTONE
   REASON "needs Capstone (DYNINST_ENABLE_CAPSTONE=OFF)"
 )
+dyninst_test_requirement(
+  zydis
+  WHEN DYNINST_ENABLE_ZYDIS
+  REASON "needs Zydis (DYNINST_ENABLE_ZYDIS=OFF)"
+)
 dyninst_test_requirement(objdump WHEN CMAKE_OBJDUMP REASON "objdump not found")
 dyninst_test_requirement(
   static_exe
