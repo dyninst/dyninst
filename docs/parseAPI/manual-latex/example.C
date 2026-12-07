@@ -81,9 +81,9 @@ int main(int argc, char* argv[])
         if (!*it)
           continue;
         std::string s = "";
-        if ((*it)->type() == CALL)
+        if ((*it)->isCall())
           s = " [color=blue]";
-        else if ((*it)->type() == RET)
+        else if ((*it)->isReturn())
           s = " [color=green]";
 
         // Store the edges somewhere to be printed outside of the cluster
