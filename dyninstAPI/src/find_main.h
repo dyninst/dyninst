@@ -72,6 +72,10 @@ namespace Dyninst { namespace DyninstAPI {
     main_addr_t find_main(pa::Function *);
   }
 
+  namespace pe {
+    main_addr_t find_main(st::Symtab *);
+  }
+
 }}
 
 #endif

@@ -54,6 +54,11 @@ namespace Dyninst { namespace DyninstAPI {
     // We need to do actual binary analysis from here
     startup_printf("find_main: no symbol found; attempting manual search\n");
 
+    // The binary analysis implementations use libc idioms, so won't work on PE files.
+    if(linkedFile->getFileFormat() == st::FileFormat::PE) {
+      return DyninstAPI::pe::find_main(linkedFile);
+    }
+
     auto const entry_address = static_cast<Dyninst::Address>(linkedFile->getEntryOffset());
     st::Region *entry_region = linkedFile->findEnclosingRegion(entry_address);
 
@@ -200,32 +205,53 @@ namespace Dyninst { namespace DyninstAPI {
     return make_elf_symbol(st, reg, name, addr, st::Symbol::ST_OBJECT);
   }
 
-  static void add_main_symbol(st::Symtab *st, Dyninst::Address addr) {
-    const auto entry_address = static_cast<Dyninst::Address>(st->getEntryOffset());
-    st::Region *entry_region = st->findEnclosingRegion(entry_address);
+  static void add_pe_syms(st::Symtab *symtab, main_addr_t main) {
 
-    if(st->getFileFormat() == st::FileFormat::PE) {
-      std::vector<st::Symbol *> syms{};
-      if(!st->findSymbol(syms, "start")) {
-        // use 'start' for mainCRTStartup.
-        st->addSymbol(make_pe_symbol(st, entry_region, "start", entry_address, UINT_MAX));
-      } else {
-        // add entry point as main given that nothing else was found
-        st->addSymbol(make_pe_symbol(st, entry_region, "main", entry_address, 0U));
-      }
+    // The optional header containing AddressOfEntryPoint wasn't present
+    if(main.addr == Dyninst::ADDRESS_INVALID) {
       return;
     }
 
-    if(addr != Dyninst::ADDRESS_INVALID) {
-      st->addSymbol(make_elf_func(st, entry_region, "main", addr));
+    /* If the C RunTime (CRT) is linked, the entry address points to 'mainCRTStartup'.
+     * Otherwise, it points to 'main', 'start', 'DllMain', or 'WinMain'.
+     *
+     * If there are no symbols (no PDB file) and it was linked against the CRT, the
+     * entry point is the CRT (what would have been 'mainCRTStartup').
+     *
+     * The CRT initialization sequence calls 'main', so the entry point is not actually
+     * the address of main. For historical reasons, we still add a 'main' symbol that
+     * points to the entry address.
+     *
+     * This means the 'main' symbol added here could point to any of what would have
+     * been 'main', 'start', 'WinMain', or 'mainCRTStartup'.
+     */
+
+    st::Region *reg = symtab->findEnclosingRegion(main.addr);
+
+    {
+      std::vector<st::Symbol *> syms{};
+      if(!symtab->findSymbol(syms, "start")) {
+        symtab->addSymbol(make_pe_symbol(symtab, reg, "start", main.addr, UINT_MAX));
+      }
+    }
+
+    if(!main.is_from_symbol) {
+      symtab->addSymbol(make_pe_symbol(symtab, reg, "main", main.addr, 0U));
     }
   }
 
   void add_missing_symbols(st::Symtab *linkedFile, main_addr_t main) {
 
+    if(linkedFile->getFileFormat() == st::FileFormat::PE) {
+      add_pe_syms(linkedFile, main);
+      return;
+    }
+
     // Don't add a 'main' symbol if there already was one
-    if(!main.is_from_symbol) {
-      add_main_symbol(linkedFile, main.addr);
+    if(!main.is_from_symbol && main.addr != Dyninst::ADDRESS_INVALID) {
+      const auto entry_address = static_cast<Dyninst::Address>(linkedFile->getEntryOffset());
+      st::Region *entry_region = linkedFile->findEnclosingRegion(entry_address);
+      linkedFile->addSymbol(make_elf_func(linkedFile, entry_region, "main", main.addr));
     }
 
     const auto entry_address = static_cast<Dyninst::Address>(linkedFile->getEntryOffset());
