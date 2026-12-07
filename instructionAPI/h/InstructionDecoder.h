@@ -73,9 +73,14 @@ namespace Dyninst { namespace InstructionAPI {
 
       // Install Dyninst's built-in callback for x86-64 byte sequences that
       // InstructionAPI cannot decode. It is backed by Zydis and only recovers
-      // the length and mnemonic of the instruction, returning a no-op of that
-      // length so the decoder and the parser can continue past it; an
-      // instruction Zydis identifies as a control transfer stays invalid.
+      // the length and mnemonic of the instruction. It returns an instruction
+      // of that length with entry ID e_undecoded, so the decoder and the
+      // parser can continue past it. Such an instruction has no operands and
+      // counts as reading and writing every register; dyninstAPI won't
+      // instrument a function that contains one. An instruction Zydis
+      // identifies as a control transfer stays invalid. Only x86-64 decoders
+      // use the built-in callback; a callback set with register_callback() is
+      // used by decoders of every architecture.
       // Returns true if a callback was installed, or false if Dyninst was built
       // without Zydis support (in which case nothing changes).
       static bool register_default_callback();

@@ -5,15 +5,32 @@
 #include "CFG.h"
 #include "CodeObject.h"
 #include "InstructionDecoder.h"
+#include "Register.h"
+#include "entryIDs.h"
+#include "registers/x86_64_regs.h"
+
+#include <set>
 
 namespace pa = Dyninst::ParseAPI;
 namespace ia = Dyninst::InstructionAPI;
 
+namespace {
+  bool has_base(std::set<ia::RegisterAST::Ptr> const& regs, Dyninst::MachRegister reg)
+  {
+    for (auto const& r : regs)  {
+      if (r->getID().getBaseRegister() == reg.getBaseRegister())  {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
 /*
  * With Dyninst built with Zydis, an x86-64 instruction InstructionAPI cannot decode is returned by
- * the built-in unknown-instruction callback as a valid no-op of the length Zydis decodes, so
- * decoding and parsing continue past it.  libzydis_unknown_insn.so's past_unknown is two such
- * instructions and a ret.
+ * the built-in unknown-instruction callback as a valid e_undecoded instruction of the length Zydis
+ * decodes, so decoding and parsing continue past it.  It reads and writes every register except
+ * the PC.  libzydis_unknown_insn.so's past_unknown is two such instructions and a ret.
  */
 int main(int argc, char **argv) {
   if (argc != 2) {
@@ -33,6 +50,32 @@ int main(int argc, char **argv) {
     if (!insn.isValid() || insn.size() != size) {
       std::cerr << "decoded an instruction that is " << (insn.isValid() ? "valid" : "not valid") << ", size "
                 << insn.size() << ", expected a valid instruction of size " << size << '\n';
+      ++bad;
+    }
+  }
+
+  // The recovered instruction is e_undecoded, not a nop, and counts as reading and writing every
+  // register but the PC.
+  {
+    ia::InstructionDecoder d{bytes, sizeof(bytes), Dyninst::Arch_x86_64};
+    ia::Instruction const insn{d.decode()};
+    if (insn.getOperation().getID() != e_undecoded)  {
+      std::cerr << "the recovered instruction is not e_undecoded\n";
+      ++bad;
+    }
+    std::set<ia::RegisterAST::Ptr> reads{};
+    std::set<ia::RegisterAST::Ptr> writes{};
+    insn.getReadSet(reads);
+    insn.getWriteSet(writes);
+    for (Dyninst::MachRegister const r : {Dyninst::x86_64::rax, Dyninst::x86_64::rsp, Dyninst::x86_64::xmm0,
+                                          Dyninst::x86_64::zf})  {
+      if (!has_base(reads, r) || !has_base(writes, r))  {
+        std::cerr << "the recovered instruction does not read and write " << r.name() << '\n';
+        ++bad;
+      }
+    }
+    if (has_base(reads, Dyninst::x86_64::rip) || has_base(writes, Dyninst::x86_64::rip))  {
+      std::cerr << "the recovered instruction reads or writes the PC\n";
       ++bad;
     }
   }

@@ -275,7 +275,56 @@ namespace Dyninst { namespace InstructionAPI {
     }
   }
 
+  namespace {
+    // True if a RegisterAST can hold the register: its size is one of those
+    // sizeToResult() in Expression.C accepts.  A few aarch64 SVE registers
+    // (p0-p15, ffr) are too large; no instruction names them, so no
+    // analysis tracks them.
+    bool has_ast_size(MachRegister r)
+    {
+      switch (r.size())  {
+        case 0:
+        case 1:
+        case 2:
+        case 4:
+        case 6:
+        case 8:
+        case 10:
+        case 12:
+        case 16:
+        case 32:
+        case 64:
+        case 128:
+          return true;
+        default:
+          return false;
+      }
+    }
+  }
+
   void Operation::SetUpNonOperandData() {
+    // An instruction only an unknown-instruction callback could decode
+    // (e_undecoded), on any architecture, has no operands.  Treat it as
+    // reading and writing every register, so analyses that use these sets,
+    // like liveness and stack analysis, stay correct.  The PC is left out:
+    // such an instruction is never a control transfer, and dyninstAPI does
+    // not relocate a function that contains one.
+    if (operationID == e_undecoded)  {
+      std::call_once(data_initialized, [&]() {
+        std::set<MachRegister> bases{};
+        for (MachRegister const& r : MachRegister::getAllRegistersForArch(archDecodedFrom))  {
+          MachRegister const base{r.getBaseRegister()};
+          if (!base.isPC() && has_ast_size(base))  {
+            bases.insert(base);
+          }
+        }
+        for (MachRegister const& r : bases)  {
+          otherRead.insert(makeRegFromID(r));
+          otherWritten.insert(makeRegFromID(r));
+        }
+      });
+      return;
+    }
     if(archDecodedFrom != Arch_x86 && archDecodedFrom != Arch_x86_64)
       return;
     std::call_once(data_initialized, [&]() {

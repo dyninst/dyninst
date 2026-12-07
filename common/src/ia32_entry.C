@@ -1197,6 +1197,7 @@ const std::pair<entryID, const char *> entryNames[] = {
   {e_vphsubdq, "vphsubdq"},
 
   {e_fp_generic, "[FIXME: GENERIC FPU INSN]"},
+  {e_undecoded, "undecoded"},
   {e_No_Entry, "No_Entry"}};
 
 const std::pair<prefixEntryID, const char *> prefixEntryNames[] = {

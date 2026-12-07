@@ -51,9 +51,11 @@ namespace {
   // An instruction Zydis says transfers control (a branch, call, return,
   // system call or interrupt) stays invalid: stepping over it would invent a
   // fallthrough and lose its targets.  Any other instruction is returned as a
-  // valid no-op of the right length, so a parse continues past it.  Its
-  // effects are unknown to Dyninst, including any registers it writes; the
-  // mnemonic is Zydis's, for display.
+  // valid instruction of the right length with entry ID e_undecoded, so a
+  // parse continues past it.  It has no operands.  Instead it reads and
+  // writes every register (see Operation::SetUpNonOperandData), and
+  // dyninstAPI won't instrument a function that contains one.  The mnemonic
+  // is Zydis's, for display.
   bool zydis_transfers_control(ZydisDecodedInstruction const& insn) {
     if(insn.meta.branch_type != ZYDIS_BRANCH_TYPE_NONE) {
       return true;
@@ -87,7 +89,7 @@ namespace {
       return ia::Instruction{};
     }
     char const* mnemonic = ZydisMnemonicGetString(insn.mnemonic);
-    return ia::Instruction{ia::Operation{e_nop, mnemonic ? mnemonic : "nop", Arch_x86_64},
+    return ia::Instruction{ia::Operation{e_undecoded, mnemonic ? mnemonic : "undecoded", Arch_x86_64},
                            insn.length, seqn.start, Arch_x86_64};
   }
   constexpr ui::callback_t builtin_callback{zydis_unknown_instruction_callback};

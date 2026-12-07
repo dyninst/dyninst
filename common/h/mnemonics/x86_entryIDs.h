@@ -13,6 +13,7 @@ e_prefetch_w, /* pseudo mnemonic */
 e_ret_far, /* pseudo mnemonic */
 e_ret_near, /* pseudo mnemonic */
 e_lcall, /* pseudo mnemonic */
+e_undecoded, /* pseudo mnemonic */
 e_aaa,
 e_aad,
 e_aadd,
