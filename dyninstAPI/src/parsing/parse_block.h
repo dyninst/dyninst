@@ -73,6 +73,17 @@ public:
     abruptEnd_ = newVal;
   }
 
+  // True if the block contains an instruction that only an
+  // unknown-instruction callback could decode (entry ID e_undecoded).
+  // Its operands are unknown, so the block can't be relocated.
+  bool hasUndecodedInsn() const {
+    return hasUndecodedInsn_;
+  }
+
+  void setHasUndecodedInsn() {
+    hasUndecodedInsn_ = true;
+  }
+
   int id() const override {
     return blockNumber_;
   }
@@ -106,6 +117,7 @@ private:
 
   bool unresolvedCF_{false};
   bool abruptEnd_{false};
+  bool hasUndecodedInsn_{false};
 };
 
 #endif
