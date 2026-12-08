@@ -1,26 +1,27 @@
-// Rewrite a program with calls that pass four arguments, and run it.
+// Rewrite a program so that inserted code calls functions with arguments, run
+// it, and let it check that every call received the arguments the snippet
+// asked for. The inserted code, at the start of first, second and third
+// (each new snippet is inserted before the earlier ones):
 //
-// At the entry of each of first, second and third, the mutator inserts two
-// calls check(id, id + 0x100, id + 0x200, id + 0x300), with a different id
-// for each call. The parameters of the instrumented functions are live at
-// their entries, and every call's arguments must reach the callee in the
-// argument registers no matter how many calls came before it.
+//   first:   expect_four(1, ...); expect_four(2, ...);
+//            kept_minus_double = KEPT - record_and_double(<first's argument>, KEPT);
+//   second:  expect_four(3, ...); expect_four(4, ...);
+//            reused_minus_triple = REUSED - record_and_triple(PLAIN, REUSED);
+//   third:   expect_four(5, ...); expect_four(6, ...);
 //
-// At first's entry, the mutator also inserts
-// held_diff = kHeld - held(<first's parameter>, kHeld). kHeld, the left operand
-// of the subtraction, is in a register while held is called, so the call must
-// save it and restore it afterwards, and its argument must still read first's
-// parameter from the tramp frame correctly. held's return value must survive
-// that restore. (A constant left operand of '+' would be moved to the right and
-// loaded after the call.)
+// - expect_four(n, n + 0x100, n + 0x200, n + 0x300): two calls in a row at one
+//   point. The second must get its own arguments, not the first's (#1708).
+// - kept_minus_double: KEPT, the left operand, is in a register while
+//   record_and_double runs, so the call must save and restore it; the call's
+//   first argument must still read first's argument from the tramp frame, and
+//   the return value must survive the restore. (A constant left operand of '+'
+//   would be moved to the right and loaded after the call.)
+// - reused_minus_triple: REUSED is one snippet object used twice. Its second
+//   use gets back the register that kept its first value, which can be another
+//   argument's register; both arguments must still arrive intact.
 //
-// At second's entry, the mutator inserts shared_diff = c - shared(w, c) with the
-// same snippet object c both times. Its second use gets back the register that
-// kept the first value, which can be another argument register; the arguments
-// must still reach shared intact.
-//
-// The mutatee checks the arguments of every call, how many calls ran, and the
-// held_diff and shared_diff results.
+// The called functions record what they receive, and the mutatee's main checks
+// it, how many calls ran, and both differences.
 //
 // Usage: call_args <mutatee> <output directory>
 // DYNINSTAPI_RT_LIB names the runtime library; the rewritten mutatee is run
@@ -45,12 +46,10 @@
 
 namespace {
 
-  // Must match HELD in mutatee.c.
-  long const kHeld = 0x0040000000000007L;
-
-  // Must match SHARED and SHARED_W in mutatee.c.
-  long const kShared = 0x1234L;
-  long const kSharedW = 7L;
+  // Must match KEPT, REUSED and PLAIN in mutatee.c.
+  long const kKept = 0x0040000000000007L;
+  long const kReused = 0x1234L;
+  long const kPlain = 7L;
 
   std::string basename(std::string const &path) {
     auto const slash = path.rfind('/');
@@ -72,12 +71,12 @@ namespace {
     return funcs[0];
   }
 
-  // check(id, id + 0x100, id + 0x200, id + 0x300)
-  BPatch_snippet *make_call(BPatch_function &check, long id) {
+  // expect_four(call_number, call_number + 0x100, call_number + 0x200, call_number + 0x300)
+  BPatch_snippet *make_expect_four(BPatch_function &expect_four, long call_number) {
     std::vector<BPatch_snippet *> args{
-        new BPatch_constExpr(id), new BPatch_constExpr(id + 0x100),
-        new BPatch_constExpr(id + 0x200), new BPatch_constExpr(id + 0x300)};
-    return new BPatch_funcCallExpr(check, args);
+        new BPatch_constExpr(call_number), new BPatch_constExpr(call_number + 0x100),
+        new BPatch_constExpr(call_number + 0x200), new BPatch_constExpr(call_number + 0x300)};
+    return new BPatch_funcCallExpr(expect_four, args);
   }
 
   // Run 'exe' with 'libpath' prepended to LD_LIBRARY_PATH; true if it exits with 0.
@@ -138,16 +137,16 @@ int main(int argc, char **argv) {
   }
   BPatch_image *image = edit->getImage();
 
-  BPatch_function *check = find_function(image, "check");
-  if (!check) {
+  BPatch_function *expect_four = find_function(image, "expect_four");
+  if (!expect_four) {
     return EXIT_FAILURE;
   }
 
-  BPatch_function *held = find_function(image, "held");
+  BPatch_function *record_and_double = find_function(image, "record_and_double");
   BPatch_function *first = find_function(image, "first");
-  BPatch_variableExpr *held_diff = image->findVariable("held_diff");
-  if (!held || !first || !held_diff) {
-    std::cerr << "Cannot find held, first or held_diff\n";
+  BPatch_variableExpr *kept_minus_double = image->findVariable("kept_minus_double");
+  if (!record_and_double || !first || !kept_minus_double) {
+    std::cerr << "Cannot find record_and_double, first or kept_minus_double\n";
     return EXIT_FAILURE;
   }
   std::vector<BPatch_point *> *first_entry = first->findPoint(BPatch_entry);
@@ -155,20 +154,20 @@ int main(int argc, char **argv) {
     std::cerr << "No entry point in first\n";
     return EXIT_FAILURE;
   }
-  std::vector<BPatch_snippet *> held_args{new BPatch_paramExpr(0), new BPatch_constExpr(kHeld)};
-  BPatch_funcCallExpr held_call(*held, held_args);
-  BPatch_arithExpr difference(BPatch_minus, BPatch_constExpr(kHeld), held_call);
-  if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *held_diff, difference),
+  std::vector<BPatch_snippet *> double_args{new BPatch_paramExpr(0), new BPatch_constExpr(kKept)};
+  BPatch_funcCallExpr double_call(*record_and_double, double_args);
+  BPatch_arithExpr kept_minus(BPatch_minus, BPatch_constExpr(kKept), double_call);
+  if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *kept_minus_double, kept_minus),
                            *first_entry)) {
-    std::cerr << "Cannot insert the held call at first's entry\n";
+    std::cerr << "Cannot insert the record_and_double call at first's entry\n";
     return EXIT_FAILURE;
   }
 
-  BPatch_function *shared = find_function(image, "shared");
+  BPatch_function *record_and_triple = find_function(image, "record_and_triple");
   BPatch_function *second = find_function(image, "second");
-  BPatch_variableExpr *shared_diff = image->findVariable("shared_diff");
-  if (!shared || !second || !shared_diff) {
-    std::cerr << "Cannot find shared, second or shared_diff\n";
+  BPatch_variableExpr *reused_minus_triple = image->findVariable("reused_minus_triple");
+  if (!record_and_triple || !second || !reused_minus_triple) {
+    std::cerr << "Cannot find record_and_triple, second or reused_minus_triple\n";
     return EXIT_FAILURE;
   }
   std::vector<BPatch_point *> *second_entry = second->findPoint(BPatch_entry);
@@ -176,17 +175,19 @@ int main(int argc, char **argv) {
     std::cerr << "No entry point in second\n";
     return EXIT_FAILURE;
   }
-  BPatch_constExpr shared_c(kShared);
-  BPatch_constExpr shared_w(kSharedW);
-  std::vector<BPatch_snippet *> shared_args{&shared_w, &shared_c};
-  BPatch_arithExpr shared_sub(BPatch_minus, shared_c, BPatch_funcCallExpr(*shared, shared_args));
-  if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *shared_diff, shared_sub),
+  // One snippet object for both uses of REUSED.
+  BPatch_constExpr reused(kReused);
+  BPatch_constExpr plain(kPlain);
+  std::vector<BPatch_snippet *> triple_args{&plain, &reused};
+  BPatch_arithExpr reused_minus(BPatch_minus, reused,
+                                BPatch_funcCallExpr(*record_and_triple, triple_args));
+  if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *reused_minus_triple, reused_minus),
                            *second_entry)) {
-    std::cerr << "Cannot insert the shared call at second's entry\n";
+    std::cerr << "Cannot insert the record_and_triple call at second's entry\n";
     return EXIT_FAILURE;
   }
 
-  long id = 1;
+  long call_number = 1;
   for (char const *name : {"first", "second", "third"}) {
     BPatch_function *func = find_function(image, name);
     if (!func) {
@@ -197,8 +198,9 @@ int main(int argc, char **argv) {
       std::cerr << "No entry point in " << name << '\n';
       return EXIT_FAILURE;
     }
-    std::vector<BPatch_snippet *> calls{make_call(*check, id), make_call(*check, id + 1)};
-    id += 2;
+    std::vector<BPatch_snippet *> calls{make_expect_four(*expect_four, call_number),
+                                        make_expect_four(*expect_four, call_number + 1)};
+    call_number += 2;
     if (!edit->insertSnippet(BPatch_sequence(calls), *entries)) {
       std::cerr << "Cannot insert the calls at " << name << "'s entry\n";
       return EXIT_FAILURE;

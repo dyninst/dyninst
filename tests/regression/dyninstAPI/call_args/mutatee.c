@@ -1,48 +1,65 @@
 #include <stdio.h>
 
-// The number of calls the mutator inserts: two at the entry of each of
-// first, second and third.
+// call_args rewrites this program so that first, second and third begin with
+// inserted code that calls the functions below:
+//
+//   first:   expect_four(1, ...); expect_four(2, ...);
+//            kept_minus_double = KEPT - record_and_double(<first's argument>, KEPT);
+//   second:  expect_four(3, ...); expect_four(4, ...);
+//            reused_minus_triple = REUSED - record_and_triple(PLAIN, REUSED);
+//   third:   expect_four(5, ...); expect_four(6, ...);
+//
+// The called functions record what they receive, and main checks it.
+
+// expect_four: six calls with four arguments each.
 #define NUM_CALLS 6
 
-volatile int calls = 0;
-volatile int bad = 0;
+volatile int calls_run = 0;
+volatile int calls_wrong = 0;
 
-// The mutator passes (id, id + 0x100, id + 0x200, id + 0x300).
-void check(long id, long a, long b, long c) {
-  calls++;
-  if(a != id + 0x100 || b != id + 0x200 || c != id + 0x300) {
-    fprintf(stderr, "call %ld got (%ld, 0x%lx, 0x%lx, 0x%lx)\n", id, id, a, b, c);
-    bad++;
+// The mutator passes (call_number, call_number + 0x100, call_number + 0x200,
+// call_number + 0x300).
+void expect_four(long call_number, long a, long b, long c) {
+  calls_run++;
+  if(a != call_number + 0x100 || b != call_number + 0x200 || c != call_number + 0x300) {
+    fprintf(stderr, "call %ld got (%ld, 0x%lx, 0x%lx, 0x%lx)\n", call_number, call_number, a, b,
+            c);
+    calls_wrong++;
   }
 }
 
-// The value the mutator subtracts held's result from.
-#define HELD 0x0040000000000007L
+// record_and_double: a value kept in a register across the call.
 
-// Set by the snippet at first's entry: held_diff = HELD - held(x, HELD), where
-// x is first's parameter.
-volatile long held_x = -1;
-volatile long held_marker = -1;
-volatile long held_diff = -1;
+// The left operand of the subtraction; it stays in a register while
+// record_and_double runs.
+#define KEPT 0x0040000000000007L
 
-long held(long x, long marker) {
-  held_x = x;
-  held_marker = marker;
-  return x * 2;
+volatile long got_param = -1;
+volatile long got_kept = -1;
+volatile long kept_minus_double = -1;
+
+long record_and_double(long param, long kept) {
+  got_param = param;
+  got_kept = kept;
+  return param * 2;
 }
 
-// Set by the snippet at second's entry: shared_diff = SHARED - shared(SHARED_W,
-// SHARED), where both SHAREDs are the same snippet object.
-#define SHARED 0x1234L
-#define SHARED_W 7L
-volatile long shared_w = -1;
-volatile long shared_c = -1;
-volatile long shared_diff = -1;
+// record_and_triple: one snippet used both outside the call and as its argument.
 
-long shared(long w, long c) {
-  shared_w = w;
-  shared_c = c;
-  return w * 3;
+// REUSED is a single snippet object, used as the left operand of the
+// subtraction and as record_and_triple's second argument. PLAIN is an ordinary
+// first argument.
+#define REUSED 0x1234L
+#define PLAIN 7L
+
+volatile long got_plain = -1;
+volatile long got_reused = -1;
+volatile long reused_minus_triple = -1;
+
+long record_and_triple(long plain, long reused) {
+  got_plain = plain;
+  got_reused = reused;
+  return plain * 3;
 }
 
 // GCC's interprocedural register allocation lets main keep values in
@@ -68,29 +85,29 @@ int main(void) {
     fprintf(stderr, "the instrumented functions returned %ld, expected 36\n", r);
     return 1;
   }
-  if(held_x != input || held_marker != HELD) {
-    fprintf(stderr, "held got (%ld, 0x%lx), expected (%ld, 0x%lx)\n", held_x, held_marker, input,
-            HELD);
+  if(got_param != input || got_kept != KEPT) {
+    fprintf(stderr, "record_and_double got (%ld, 0x%lx), expected (%ld, 0x%lx)\n", got_param,
+            got_kept, input, KEPT);
     return 1;
   }
-  if(held_diff != HELD - 2 * input) {
-    fprintf(stderr, "the snippet at first computed 0x%lx, expected 0x%lx\n", held_diff,
-            HELD - 2 * input);
+  if(kept_minus_double != KEPT - 2 * input) {
+    fprintf(stderr, "the snippet at first computed 0x%lx, expected 0x%lx\n", kept_minus_double,
+            KEPT - 2 * input);
     return 1;
   }
-  if(shared_w != SHARED_W || shared_c != SHARED) {
-    fprintf(stderr, "shared got (%ld, 0x%lx), expected (%ld, 0x%lx)\n", shared_w, shared_c,
-            SHARED_W, SHARED);
+  if(got_plain != PLAIN || got_reused != REUSED) {
+    fprintf(stderr, "record_and_triple got (%ld, 0x%lx), expected (%ld, 0x%lx)\n", got_plain,
+            got_reused, PLAIN, REUSED);
     return 1;
   }
-  if(shared_diff != SHARED - 3 * SHARED_W) {
-    fprintf(stderr, "the snippet at second computed 0x%lx, expected 0x%lx\n", shared_diff,
-            SHARED - 3 * SHARED_W);
+  if(reused_minus_triple != REUSED - 3 * PLAIN) {
+    fprintf(stderr, "the snippet at second computed 0x%lx, expected 0x%lx\n", reused_minus_triple,
+            REUSED - 3 * PLAIN);
     return 1;
   }
-  if(calls != NUM_CALLS || bad != 0) {
-    fprintf(stderr, "check ran %d times, expected %d; %d calls had wrong arguments\n", calls,
-            NUM_CALLS, bad);
+  if(calls_run != NUM_CALLS || calls_wrong != 0) {
+    fprintf(stderr, "expect_four ran %d times, expected %d; %d calls had wrong arguments\n",
+            calls_run, NUM_CALLS, calls_wrong);
     return 1;
   }
   return 0;
