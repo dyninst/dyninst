@@ -35,6 +35,7 @@ set(_test_dir "${DYNINST_TEST_BINARIES_DIR}/dyninstAPI/findMain")
 dyninst_add_test_executable(
   find_main
   SOURCE_FILES find_main.cpp
+  DEFINES ${DYNINST_PLATFORM_CAPABILITIES}
   DEPS dyninstAPI
   REQUIRES test_binaries
 )

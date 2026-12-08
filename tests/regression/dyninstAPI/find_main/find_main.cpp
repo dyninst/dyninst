@@ -1,10 +1,7 @@
-#define DYNINST_CODEGEN_ARCH_X86_64
-
-#include "dyninstAPI/src/find_main.h"
-
 #include "BPatch.h"
 #include "dyninstAPI/src/binaryEdit.h"
 #include "dyninstAPI/src/debug.h"
+#include "dyninstAPI/src/find_main.h"
 #include "dyninstAPI/src/image.h"
 #include "dyninstAPI/src/mapped_object.h"
 #include "Symtab.h"
