@@ -271,7 +271,7 @@ namespace {
       Dyninst::AST::Ptr calculation = sl_res[*ait];
       SimpleArithVisitor visit;
       Dyninst::AST::Ptr simplified = calculation->accept(&visit);
-      // printf("after simplification:\n%s\n",simplified->format().c_str());
+
       if(simplified->getID() == Dyninst::AST::V_ConstantAST) {
         df::ConstantAST::Ptr cp = df::ConstantAST::convert(simplified);
         ss_addr = cp->val().val;
@@ -311,10 +311,6 @@ namespace Dyninst { namespace DyninstAPI { namespace ppc {
    *  This structure is passed in GR8 as an argument to libc_start_main.
    *  Annoyingly, the value in GR8 is computed in several different ways,
    *  depending on how GLIBC was compiled.
-   *
-   *  This code follows the i386 linux version closely otherwise.
-   *
-   *  `b` ends with a call to libc_start_main
    */
   main_addr_t find_main(st::Symtab *linkedFile, pa::Block *entryBlock,
                              pa::SymtabCodeSource const &scs, pa::Function *f) {
@@ -322,8 +318,7 @@ namespace Dyninst { namespace DyninstAPI { namespace ppc {
     // glibc's dynamic _start makes the call from its entry block,
     // but a tail-branching _start (static link) parses into one
     // function with several call edges further in.
-    // evaluate_main_address() is fail-to-zero per block, so rather
-    // than guessing the one right block, try the entry block and
+    // Rather than guessing the one right block, try the entry block and
     // then each call-edge source until one yields a valid address.
     std::vector<pa::Block *> candidates;
     if(entryBlock) {
