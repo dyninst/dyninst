@@ -26,6 +26,8 @@ __attribute__((noinline)) long callee(long a1, long a2, long a3, long a4, long a
  * makes that more than 2 GiB past them. Nothing touches pad, so it costs no
  * memory. */
 int far_value = 42;
+int cas_var = 5;
+int mul_var = 6;
 long (*far_fn)(long, long, long, long, long, long, long) = callee;
 char pad[0xa0000000];
 
@@ -157,12 +159,36 @@ __asm__(".text\n"
         ".size r11_caller, . - r11_caller\n");
 void r11_caller(void);
 
+int mul_product = -1;
+
+/* implicit_rax makes far accesses with two instructions that use %rax
+ * without naming it: lock cmpxchg compares with and loads %eax, and mull
+ * multiplies %eax and writes %edx:%eax. cas_var is 5, so the cmpxchg stores
+ * 9; mul_var is 6, so the product is 42. */
+__asm__(".text\n"
+        ".globl implicit_rax\n"
+        ".type implicit_rax, @function\n"
+        "implicit_rax:\n"
+        "  push %rbp\n"
+        "  mov %rsp, %rbp\n"
+        "  mov $5, %eax\n"
+        "  mov $9, %ecx\n"
+        "  lock cmpxchg %ecx, cas_var(%rip)\n"
+        "  mov $7, %eax\n"
+        "  mull mul_var(%rip)\n"
+        "  mov %eax, mul_product(%rip)\n"
+        "  pop %rbp\n"
+        "  ret\n"
+        ".size implicit_rax, . - implicit_rax\n");
+void implicit_rax(void);
+
 int main(void) {
   entered = 0;
   leaf();
   long const sum = far_caller();
   switch_leaf(1);
   r11_caller();
+  implicit_rax();
   int failed = 0;
   for (int i = 0; i < 4; i++) {
     if (seen_canary[i] != CANARY(i)) {
@@ -193,10 +219,18 @@ int main(void) {
     fprintf(stderr, "r11_caller's %%r11 was %#lx after the call, not 0x5555\n", seen_r11);
     failed = 1;
   }
-  if (entered != 4) {
+  if (cas_var != 9) {
+    fprintf(stderr, "lock cmpxchg left cas_var at %d, not 9\n", cas_var);
+    failed = 1;
+  }
+  if (mul_product != 42) {
+    fprintf(stderr, "mull gave %d, not 42\n", mul_product);
+    failed = 1;
+  }
+  if (entered != 5) {
     fprintf(stderr,
-            "the entry snippets of leaf, far_caller, switch_leaf and r11_caller ran %d times, "
-            "not 4\n",
+            "the entry snippets of leaf, far_caller, switch_leaf, r11_caller and implicit_rax "
+            "ran %d times, not 5\n",
             entered);
     failed = 1;
   }
