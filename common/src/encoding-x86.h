@@ -329,6 +329,9 @@ enum { sNONE=0, // the instruction does something that cannot be classified as r
 // The same jump in a binary rewrite, where the target is formed relative to
 // the code (generateBranch64), for a target within 4 GiB
 #define JUMP_PCREL64_SZ (27)
+// The call in a binary rewrite: a call to a jump of this kind, and a jump
+// past it
+#define CALL_PCREL64_SZ (CALL_REL32_SZ + JUMP_SZ + JUMP_PCREL64_SZ)
 #define JUMP_FAR64_MAX_SZ (JUMP_PCREL64_SZ)
 #endif
 

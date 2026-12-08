@@ -380,15 +380,23 @@ void insnCodeGen::generateCall(codeGen &gen,
     if(gen.addrSpace()->getAddressWidth() == 8 && !gen.addrSpace()->proc())
     {
         // A binary rewrite needs the target relative to the code (see
-        // emitFarAddress). %r11 is free at a call: the ABI passes nothing in
-        // it and does not preserve it across calls. The call pushes the
-        // right return address itself.
-        emitFarAddress(REGNUM_R11, target, gen);
+        // emitFarAddress), and the call must change no register: a caller
+        // may keep a value in %r11 across a call to a callee in its own
+        // object that does not write it (GCC's -fipa-ra). Call a local stub
+        // that jumps to the target; the call pushes the right return address:
+        //   call 1f; jmp 2f; 1: <generateBranch64>; 2:
+        // CALL_PCREL64_SZ bytes for a target within 4 GiB.
         GET_PTR(insn, gen);
-        append_memory_as_byte(insn, 0x41); // call *%r11
-        append_memory_as_byte(insn, 0xFF);
-        append_memory_as_byte(insn, 0xD3);
+        append_memory_as_byte(insn, 0xE8); // call 1f, past the jmp
+        append_memory_as(insn, int32_t{JUMP_SZ});
         SET_PTR(insn, gen);
+        codeBufIndex_t const jmp = gen.getIndex();
+        generateBranch(gen, JUMP_SZ); // jmp 2f; the displacement is set below
+        emitBranch64PCRelative(gen, target);
+        codeBufIndex_t const end = gen.getIndex();
+        gen.setIndex(jmp);
+        generateBranch(gen, static_cast<int>(codeGen::getDisplacement(jmp, end)));
+        gen.setIndex(end);
     }
     else if(gen.addrSpace()->getAddressWidth() == 8)
     {

@@ -1,6 +1,7 @@
 #include "ia32_prefixes.h"
 #include "instruction-x86.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace NS_x86 {
@@ -45,10 +46,11 @@ namespace NS_x86 {
       return count_prefixes(type()) + 2 + 2 + longJumpSize;
     }
     if(type() & IS_CALL) {
-      // Worst case is approximated by two long jumps (AMD64) or a REL32 (x86)
+      // Worst case is approximated by two long jumps or the call of a binary
+      // rewrite, whichever is larger (AMD64), or a REL32 (x86)
       unsigned size;
 #if defined(DYNINST_CODEGEN_ARCH_X86_64)
-      size = 2 * JUMP_ABS64_SZ + count_prefixes(type());
+      size = std::max(2 * JUMP_ABS64_SZ, CALL_PCREL64_SZ) + count_prefixes(type());
 #else
       size = JUMP_SZ + count_prefixes(type());
 #endif
