@@ -93,10 +93,11 @@ position, and returns one of the following.
   \item An invalid instruction of size 0, such as \code{Instruction\{\}}, if it cannot decode
     the bytes either.  The decoder then returns its own invalid instruction.
   \item An instruction with entry ID \code{e\_undecoded} and the instruction's size, if it
-    knows the size but not the operands.  The decoder steps over it and the parser continues
-    after it.  It has no operands, so it counts as reading and writing every register except
-    the PC.  DyninstAPI does not instrument a function that contains one, because relocation
-    cannot tell whether it uses a PC-relative address.
+    knows the size but not the operands.  \code{e\_undecoded} works on any architecture.  The
+    decoder steps over it and the parser continues after it.  It has no operands, so it counts
+    as reading and writing every register except the PC.  DyninstAPI does not instrument a
+    function that contains one, because relocation cannot tell whether it uses a PC-relative
+    address.
   \item A fully decoded instruction, with its operands, if it can decode the bytes.  It is
     used as if the decoder had decoded it.
   \item An invalid instruction with the instruction's size, for a control transfer (a branch,

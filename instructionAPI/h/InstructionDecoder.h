@@ -70,10 +70,10 @@ namespace Dyninst { namespace InstructionAPI {
     // current position.  It gets a copy of up to maxInstructionLength bytes
     // and returns one of:
     //  - Instruction{} (size 0) if it can't decode them either;
-    //  - an instruction with entry ID e_undecoded and the right size if it
-    //    knows the size but not the operands.  It counts as reading and
-    //    writing every register but the PC, and dyninstAPI won't
-    //    instrument a function that contains one;
+    //  - an instruction with entry ID e_undecoded (on any architecture) and
+    //    the right size if it knows the size but not the operands.  It
+    //    counts as reading and writing every register but the PC, and
+    //    dyninstAPI won't instrument a function that contains one;
     //  - a fully decoded instruction, with its operands;
     //  - an invalid instruction of the right size for a control transfer
     //    whose targets it can't give; the parser ends the block there.
