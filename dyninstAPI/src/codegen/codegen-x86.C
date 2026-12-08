@@ -557,6 +557,31 @@ bool insnCodeGen::modifyCall(Dyninst::Address targetAddr, NS_x86::instruction &i
    return true;
 }
 
+#if defined(DYNINST_CODEGEN_ARCH_X86_64)
+namespace {
+  // A register to address a far target through, for an instruction with this
+  // ModRM byte and these prefixes: one that the instruction does not use,
+  // explicitly or implicitly. cmpxchg, mul, div, xsave and others use %rax,
+  // %rdx, %rcx or %rbx without naming them, but no instruction with a ModRM
+  // memory operand uses %rsi or %rdi that way (the string instructions have
+  // no ModRM form), so one of those is free unless the ModRM reg field and
+  // VEX.vvvv name both. That takes a VEX instruction, and
+  // only cmpxchg8b and cmpxchg16b, which have no VEX form, use %rbx implicitly.
+  Dyninst::Register farAccessScratch(unsigned char mod_rm, ia32_prefixes const &pref)
+  {
+    // The register numbers without REX.R or VEX's high bit: a match on the
+    // low three bits only skips a candidate that was free.
+    int const reg = MODRM_REG(mod_rm);
+    int const vvvv = pref.vex_present ? (pref.vex_vvvv_reg & 7) : -1;
+    for (Dyninst::Register const r : {REGNUM_RSI, REGNUM_RDI}) {
+      if (static_cast<int>(r) != reg && static_cast<int>(r) != vvvv)
+        return r;
+    }
+    return REGNUM_RBX;
+  }
+}
+#endif
+
 bool insnCodeGen::modifyData(Dyninst::Address targetAddr, instruction &insn, codeGen &gen)
 {
     // The relocated copy of a RIP-relative access may be out of reach of a
@@ -612,7 +637,7 @@ bool insnCodeGen::modifyData(Dyninst::Address targetAddr, instruction &insn, cod
         // The code around us may be a leaf function that keeps data in the
         // red zone, so step past it before saving pointer_reg on the stack.
         via_pointer_reg = true;
-        pointer_reg = (mod_rm & 0x38) != 0 ? 0 : 3;
+        pointer_reg = farAccessScratch(mod_rm, *instruct.getPrefix());
         SET_PTR(newInsn, gen);
         emitLEA64(REGNUM_RSP, Null_Register, 0, -AMD64_RED_ZONE, REGNUM_RSP, gen);
         emitPushReg64(pointer_reg, gen);
