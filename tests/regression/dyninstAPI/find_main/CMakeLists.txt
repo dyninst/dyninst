@@ -20,7 +20,6 @@ set(
   "x86_64/dyn.pie"
   "x86_64/stat.nopie"
   "x86_64/stat.pie"
-
   # find_main doesn't work for stripped riscv64 binaries
   #  "riscv64/dyn.nopie"
   #  "riscv64/stat.nopie"
@@ -56,7 +55,7 @@ foreach(_t IN ITEMS ${_tests})
   if(DYNINST_CODEGEN_ARCH STREQUAL "i386" AND "${_t}" MATCHES "x86_64")
     set(_extra_requires no_i386_codegen)
   endif()
-  
+
   if("${_t}" MATCHES "riscv")
     list(APPEND _extra_requires "capstone")
   endif()
@@ -65,6 +64,6 @@ foreach(_t IN ITEMS ${_tests})
     "${_name}"
     TYPE regression
     COMMAND "$<TARGET_FILE:find_main>" "${_file}.nostripped" "${_file}.stripped"
-    REQUIRES test_binaries "${_extra_requires}"
+    REQUIRES test_binaries ${_extra_requires}
   )
 endforeach()
