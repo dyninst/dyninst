@@ -175,14 +175,10 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       gen.emitter()->emitVload(loadRegRelativeOp, addr, (long)oValue, retReg, gen, size,
                 gen.addrSpace());
       break;
-    case operandType::ConstantString: {
+    case operandType::ConstantString:
       // XXX This is for the std::string type.  If/when we fix the std::string type
       // to make it less of a hack, we'll need to change this.
-      std::string const str{static_cast<char const *>(oValue)};
-      addr = gen.addrSpace()->findStringConstant(str);
-      if(addr == ADDR_NULL) {
-        addr = gen.addrSpace()->addStringConstant(str);
-      }
+      addr = gen.addrSpace()->addStringConstant(static_cast<char const *>(oValue));
       if(addr == ADDR_NULL) {
         ast_printf("Failed to write string constant into mutatee\n");
         return false;
@@ -195,7 +191,6 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
         gen.codeEmitter()->emitLoadShared(loadConstOp, retReg, NULL, true, size, gen, addr);
       }
       break;
-    }
     default:
       fprintf(stderr, "[%s:%d] ERROR: Unknown operand type %d in AstOperandNode generation\n",
               __FILE__, __LINE__, static_cast<int>(oType));
