@@ -133,11 +133,36 @@ __asm__(".text\n"
         ".text\n");
 void switch_leaf(int);
 
+long seen_r11 = -1;
+
+/* r11_caller keeps a value in %r11 across a direct call to r11_callee, which
+ * does not write it. GCC does the same at -O2 (-fipa-ra) when it can see that
+ * a callee in the same object leaves %r11 alone, so the relocated call must
+ * not change %r11 either. r11_callee is local, so the call is direct. */
+__asm__(".text\n"
+        ".type r11_callee, @function\n"
+        "r11_callee:\n"
+        "  ret\n"
+        ".size r11_callee, . - r11_callee\n"
+        ".globl r11_caller\n"
+        ".type r11_caller, @function\n"
+        "r11_caller:\n"
+        "  push %rbp\n"
+        "  mov %rsp, %rbp\n"
+        "  mov $0x5555, %r11\n"
+        "  call r11_callee\n"
+        "  mov %r11, seen_r11(%rip)\n"
+        "  pop %rbp\n"
+        "  ret\n"
+        ".size r11_caller, . - r11_caller\n");
+void r11_caller(void);
+
 int main(void) {
   entered = 0;
   leaf();
   long const sum = far_caller();
   switch_leaf(1);
+  r11_caller();
   int failed = 0;
   for (int i = 0; i < 4; i++) {
     if (seen_canary[i] != CANARY(i)) {
@@ -164,8 +189,14 @@ int main(void) {
       failed = 1;
     }
   }
-  if (entered != 3) {
-    fprintf(stderr, "the entry snippets of leaf, far_caller and switch_leaf ran %d times, not 3\n",
+  if (seen_r11 != 0x5555) {
+    fprintf(stderr, "r11_caller's %%r11 was %#lx after the call, not 0x5555\n", seen_r11);
+    failed = 1;
+  }
+  if (entered != 4) {
+    fprintf(stderr,
+            "the entry snippets of leaf, far_caller, switch_leaf and r11_caller ran %d times, "
+            "not 4\n",
             entered);
     failed = 1;
   }
