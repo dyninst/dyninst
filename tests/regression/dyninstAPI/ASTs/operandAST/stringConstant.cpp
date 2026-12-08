@@ -56,11 +56,12 @@ namespace {
   int count_marker(std::string const &path) {
     std::ifstream in{path, std::ios::binary};
     std::string const data{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+    std::size_t const len = sizeof marker; // with the terminating NUL
     int count = 0;
-    // sizeof marker includes the terminating NUL
-    for (auto pos = data.find(marker, 0, sizeof marker); pos != std::string::npos;
-         pos = data.find(marker, pos + 1, sizeof marker)) {
+    auto pos = data.find(marker, 0, len);
+    while (pos != std::string::npos) {
       ++count;
+      pos = data.find(marker, pos + len, len);
     }
     return count;
   }
