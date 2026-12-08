@@ -99,6 +99,8 @@ namespace Dyninst { namespace abi {
     };
 
     d.function.globals = register_set{
+      ppc64::r2,      // TOC pointer, read by the callee and by PLT stubs
+      ppc64::r13,     // thread pointer
       ppc64::vrsave   // reserved for system use
     };
 

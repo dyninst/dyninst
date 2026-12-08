@@ -50,17 +50,23 @@ namespace Dyninst { namespace abi {
       aarch64::x4,  aarch64::x5,  aarch64::x6,  aarch64::x7,
       aarch64::q0,  aarch64::q1,  aarch64::q2,  aarch64::q3,
       aarch64::q4,  aarch64::q5,  aarch64::q6,  aarch64::q7,
+      // Scalable predicate arguments (6.1.4). Scalable vector arguments use
+      // z0-z7, which should share the bits of q0-q7; MachRegister does not map
+      // them there yet (#2436).
+      aarch64::p0,  aarch64::p1,  aarch64::p2,  aarch64::p3,
       // The address of the memory for a returned composite (XR). The callee
       // need not preserve it.
       aarch64::x8
     };
 
-    // A result goes where an argument of its type would, but uses at most
-    // x0-x1 (a 16-byte composite) or v0-v3 (an HFA or HVA of four members);
-    // anything larger is returned in memory through x8.
+    // A result goes where an argument of its type would. Without SVE it uses at
+    // most x0-x1 (a 16-byte composite) or v0-v3 (an HFA or HVA of four members);
+    // anything larger is returned in memory through x8. Scalable predicate
+    // results use p0-p3.
     d.function.returns = register_set{
       aarch64::x0,  aarch64::x1,
-      aarch64::q0,  aarch64::q1,  aarch64::q2,  aarch64::q3
+      aarch64::q0,  aarch64::q1,  aarch64::q2,  aarch64::q3,
+      aarch64::p0,  aarch64::p1,  aarch64::p2,  aarch64::p3
     };
 
     d.function.preserved = register_set{
