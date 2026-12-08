@@ -22,17 +22,17 @@ These are known issues with incorrect behavior or incomplete implementations wit
     \begin{center}
       \label{tab:findmain}
       \begin{tabular}{lcccc}
-        \multicolumn{1}{c}{arch} & dyn & dyn pie   & static & static pie             \\ \hline
-        x86                      & \cmark & \cmark & \cmark & \cmark \\ \hline
-        x86\_stripped            & \xmark     & \xmark     & \xmark     & \xmark     \\ \hline
-        x86\_64                  & \cmark & \cmark & \cmark & \cmark \\ \hline
-        x86\_64\_stripped        & \cmark & \cmark & \cmark & \cmark \\ \hline
-        ppc64le                  & \cmark & \cmark & \cmark & DNE$^1$    \\ \hline
-        ppc64le\_stripped        & \cmark & \cmark & \cmark & DNE$^1$    \\ \hline
-        aarch64                  & \cmark & \cmark & \cmark & \cmark \\ \hline
-        aarch64\_stripped        & \xmark     & \xmark     & \xmark     & \xmark     \\ \hline
-        riscv64                  & \cmark & \xmark          & \xmark     & DNE$^3$       \\ \hline
-        riscv64\_stripped        & \xmark     & \cmark $^2$ & \xmark     & DNE$^3$       \\ \hline
+        \multicolumn{1}{c}{arch} & dyn & dyn pie   & static & static pie   \\ \hline
+        x86                      & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        x86\_stripped            & \xmark & \xmark      & \xmark & \xmark  \\ \hline
+        x86\_64                  & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        x86\_64\_stripped        & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        ppc64le                  & \cmark & \cmark      & \cmark & DNE$^1$ \\ \hline
+        ppc64le\_stripped        & \cmark & \cmark      & \cmark & DNE$^1$ \\ \hline
+        aarch64                  & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        aarch64\_stripped        & \xmark & \xmark      & \xmark & \xmark  \\ \hline
+        riscv64                  & \cmark & \xmark      & \xmark & DNE$^3$ \\ \hline
+        riscv64\_stripped        & \xmark & \cmark $^2$ & \xmark & DNE$^3$ \\ \hline
       \end{tabular}
     \end{center}
   \footnotesize{
