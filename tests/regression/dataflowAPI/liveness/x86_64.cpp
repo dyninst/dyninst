@@ -1,0 +1,108 @@
+#include "CFG.h"
+#include "CodeObject.h"
+#include "Location.h"
+#include "liveness.h"
+#include "registers/LivenessSet.h"
+#include "registers/x86_64_regs.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+/*
+ * Liveness before chosen instructions of the assembly functions in
+ * x86_64_insns.c, which name each instruction by its position in the function.
+ */
+
+namespace {
+
+  struct Expectation {
+    char const *func;
+    unsigned insn;  // position in the function, from 0
+    Dyninst::MachRegister reg;
+    bool live;      // before the instruction
+  };
+
+  namespace x = Dyninst::x86_64;
+
+  Expectation const expected[] = {
+    {"liveness_int80", 4, x::rcx, true},   // int $0x80 reads ecx
+    {"liveness_int80", 4, x::rbx, true},
+    {"liveness_int80", 0, x::rcx, false},  // lea writes all of rcx
+    {"liveness_syscall", 3, x::rdi, true},
+    {"liveness_syscall", 3, x::rax, true},
+    {"liveness_syscall", 3, x::rcx, false},  // syscall clobbers rcx
+    {"liveness_int3", 1, x::rcx, true},
+    {"liveness_partial", 1, x::rsi, true},   // movb to sil keeps the rest
+    {"liveness_partial", 0, x::rsi, false},  // a 32-bit write zero-extends
+    {"liveness_mmx", 0, x::mm3, true},       // a write to mm3 is part of st3
+    {"liveness_mmx", 1, x::mm3, true},
+  };
+
+  using Insns = std::vector<std::pair<Dyninst::ParseAPI::Block *, std::pair<Dyninst::Address, Dyninst::InstructionAPI::Instruction>>>;
+
+  // The function's instructions in address order, with their blocks.
+  Insns instructionsOf(Dyninst::ParseAPI::Function *f) {
+    std::map<Dyninst::Address, std::pair<Dyninst::ParseAPI::Block *, Dyninst::InstructionAPI::Instruction>> byAddr;
+    for(auto *b : f->blocks()) {
+      Dyninst::ParseAPI::Block::Insns insns;
+      b->getInsns(insns);
+      for(auto const &i : insns) {
+        byAddr.emplace(i.first, std::make_pair(b, i.second));
+      }
+    }
+    Insns out;
+    for(auto const &i : byAddr) {
+      out.push_back({i.second.first, {i.first, i.second.second}});
+    }
+    return out;
+  }
+}
+
+int main(int argc, char **argv) {
+  if(argc != 2) {
+    std::fprintf(stderr, "Usage: %s <x86_64_insns program>\n", argv[0]);
+    return EXIT_FAILURE;
+  }
+
+  auto *sts = new Dyninst::ParseAPI::SymtabCodeSource(argv[1]);
+  auto *co = new Dyninst::ParseAPI::CodeObject(sts);
+  co->parse();
+
+  std::map<std::string, Dyninst::ParseAPI::Function *> funcs;
+  for(auto *f : co->funcs()) {
+    funcs[f->name()] = f;
+  }
+
+  LivenessAnalyzer la(sts->getArch(), 8);
+  bool ok = true;
+  for(auto const &e : expected) {
+    auto const fi = funcs.find(e.func);
+    if(fi == funcs.end()) {
+      std::fprintf(stderr, "FAILED: no function %s\n", e.func);
+      ok = false;
+      continue;
+    }
+    auto const insns = instructionsOf(fi->second);
+    if(e.insn >= insns.size()) {
+      std::fprintf(stderr, "FAILED: %s has %zu instructions, no #%u\n", e.func, insns.size(), e.insn);
+      ok = false;
+      continue;
+    }
+    auto const &i = insns[e.insn];
+    Dyninst::ParseAPI::Location loc(fi->second, Dyninst::ParseAPI::InsnLoc(i.first, i.second.first, i.second.second));
+    Dyninst::LivenessSet const live = la.query(loc, LivenessAnalyzer::Before);
+    if(!live.isValid() || live.getABI()->getIndex(e.reg) < 0 || live.contains(e.reg) != e.live) {
+      std::fprintf(stderr, "FAILED: %s #%u (%s) %s: expected %s, got %s\n", e.func, e.insn,
+                   i.second.second.format().c_str(), e.reg.name().c_str(), e.live ? "live" : "dead",
+                   !live.isValid() ? "no result"
+                   : live.getABI()->getIndex(e.reg) < 0 ? "untracked"
+                   : live.contains(e.reg) ? "live" : "dead");
+      ok = false;
+    }
+  }
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
