@@ -84,7 +84,7 @@ namespace Dyninst { namespace DyninstAPI { namespace x86 {
     b->getInsns(insns);
 
     if(insns.size() < 2UL) {
-      startup_printf("findMain: not enough instructions in block 0x%lx\n", b->start());
+      startup_printf("find_main: not enough instructions in block 0x%lx\n", b->start());
       return main_addr_t{}.unknown();
     }
 
@@ -105,7 +105,7 @@ namespace Dyninst { namespace DyninstAPI { namespace x86 {
     std::pair<AST::Ptr, bool> res = DataflowAPI::SymEval::expand(assignment, false);
     AST::Ptr ast = res.first;
     if(!ast) {
-      startup_printf("findMain: cannot expand %s from instruction %s\n",
+      startup_printf("find_main: cannot expand %s from instruction %s\n",
                      assignment->format().c_str(), assignment->insn().format().c_str());
       return main_addr_t{}.unknown();
     }
