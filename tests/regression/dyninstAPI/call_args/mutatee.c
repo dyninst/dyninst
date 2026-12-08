@@ -31,6 +31,20 @@ long held(long x, long marker) {
   return x * 2;
 }
 
+// Set by the snippet at second's entry: shared_diff = SHARED - shared(SHARED_W,
+// SHARED), where both SHAREDs are the same snippet object.
+#define SHARED 0x1234L
+#define SHARED_W 7L
+volatile long shared_w = -1;
+volatile long shared_c = -1;
+volatile long shared_diff = -1;
+
+long shared(long w, long c) {
+  shared_w = w;
+  shared_c = c;
+  return w * 3;
+}
+
 // GCC's interprocedural register allocation lets main keep values in
 // caller-saved registers across calls to functions it knows leave them alone.
 // The inserted calls clobber those registers, as the ABI allows, so keep GCC
@@ -62,6 +76,16 @@ int main(void) {
   if(held_diff != HELD - 2 * input) {
     fprintf(stderr, "the snippet at first computed 0x%lx, expected 0x%lx\n", held_diff,
             HELD - 2 * input);
+    return 1;
+  }
+  if(shared_w != SHARED_W || shared_c != SHARED) {
+    fprintf(stderr, "shared got (%ld, 0x%lx), expected (%ld, 0x%lx)\n", shared_w, shared_c,
+            SHARED_W, SHARED);
+    return 1;
+  }
+  if(shared_diff != SHARED - 3 * SHARED_W) {
+    fprintf(stderr, "the snippet at second computed 0x%lx, expected 0x%lx\n", shared_diff,
+            SHARED - 3 * SHARED_W);
     return 1;
   }
   if(calls != NUM_CALLS || bad != 0) {

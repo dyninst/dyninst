@@ -14,8 +14,13 @@
 // that restore. (A constant left operand of '+' would be moved to the right and
 // loaded after the call.)
 //
+// At second's entry, the mutator inserts shared_diff = c - shared(w, c) with the
+// same snippet object c both times. Its second use gets back the register that
+// kept the first value, which can be another argument register; the arguments
+// must still reach shared intact.
+//
 // The mutatee checks the arguments of every call, how many calls ran, and the
-// held_diff result.
+// held_diff and shared_diff results.
 //
 // Usage: call_args <mutatee> <output directory>
 // DYNINSTAPI_RT_LIB names the runtime library; the rewritten mutatee is run
@@ -42,6 +47,10 @@ namespace {
 
   // Must match HELD in mutatee.c.
   long const kHeld = 0x0040000000000007L;
+
+  // Must match SHARED and SHARED_W in mutatee.c.
+  long const kShared = 0x1234L;
+  long const kSharedW = 7L;
 
   std::string basename(std::string const &path) {
     auto const slash = path.rfind('/');
@@ -152,6 +161,28 @@ int main(int argc, char **argv) {
   if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *held_diff, difference),
                            *first_entry)) {
     std::cerr << "Cannot insert the held call at first's entry\n";
+    return EXIT_FAILURE;
+  }
+
+  BPatch_function *shared = find_function(image, "shared");
+  BPatch_function *second = find_function(image, "second");
+  BPatch_variableExpr *shared_diff = image->findVariable("shared_diff");
+  if (!shared || !second || !shared_diff) {
+    std::cerr << "Cannot find shared, second or shared_diff\n";
+    return EXIT_FAILURE;
+  }
+  std::vector<BPatch_point *> *second_entry = second->findPoint(BPatch_entry);
+  if (!second_entry || second_entry->empty()) {
+    std::cerr << "No entry point in second\n";
+    return EXIT_FAILURE;
+  }
+  BPatch_constExpr shared_c(kShared);
+  BPatch_constExpr shared_w(kSharedW);
+  std::vector<BPatch_snippet *> shared_args{&shared_w, &shared_c};
+  BPatch_arithExpr shared_sub(BPatch_minus, shared_c, BPatch_funcCallExpr(*shared, shared_args));
+  if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *shared_diff, shared_sub),
+                           *second_entry)) {
+    std::cerr << "Cannot insert the shared call at second's entry\n";
     return EXIT_FAILURE;
   }
 
