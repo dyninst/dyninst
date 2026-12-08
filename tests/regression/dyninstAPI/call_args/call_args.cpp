@@ -1,19 +1,26 @@
 // Rewrite a program so that inserted code calls functions with arguments, run
 // it, and let it check that every call received the arguments the snippet
-// asked for. The inserted code, at the start of first, second and third
-// (each new snippet is inserted before the earlier ones):
+// asked for. The program's main calls f1, f2 and f3 once each, in that order.
+// After the rewrite they are (at one point, each new snippet is inserted before
+// the earlier ones):
 //
-//   first:   expect_four(1, ...); expect_four(2, ...);
-//            kept_minus_double = KEPT - record_and_double(<first's argument>, KEPT);
-//   second:  expect_four(3, ...); expect_four(4, ...);
-//            reused_minus_triple = REUSED - record_and_triple(PLAIN, REUSED);
-//   third:   expect_four(5, ...); expect_four(6, ...);
+//   f1(x):
+//     [inserted]       expect_four(1, ...); expect_four(2, ...);
+//                      kept_minus_double = KEPT - record_and_double(x, KEPT);
+//     [original code]  return x + 1;
+//   f2(x, y):
+//     [inserted]       expect_four(3, ...); expect_four(4, ...);
+//                      reused_minus_triple = REUSED - record_and_triple(PLAIN, REUSED);
+//     [original code]  return x * y;
+//   f3(x, y, z):
+//     [inserted]       expect_four(5, ...); expect_four(6, ...);
+//     [original code]  return x - y + z;
 //
 // - expect_four(n, n + 0x100, n + 0x200, n + 0x300): two calls in a row at one
 //   point. The second must get its own arguments, not the first's (#1708).
 // - kept_minus_double: KEPT, the left operand, is in a register while
 //   record_and_double runs, so the call must save and restore it; the call's
-//   first argument must still read first's argument from the tramp frame, and
+//   first argument must still read f1's x from the tramp frame, and
 //   the return value must survive the restore. (A constant left operand of '+'
 //   would be moved to the right and loaded after the call.)
 // - reused_minus_triple: REUSED is one snippet object used twice. Its second
@@ -21,7 +28,9 @@
 //   argument's register; both arguments must still arrive intact.
 //
 // The called functions record what they receive, and the mutatee's main checks
-// it, how many calls ran, and both differences.
+// it, how many calls ran, and both differences. The inserted code stores its
+// results in globals, the only way the program can see them; each difference
+// also checks the called function's return value.
 //
 // Usage: call_args <mutatee> <output directory>
 // DYNINSTAPI_RT_LIB names the runtime library; the rewritten mutatee is run
@@ -143,36 +152,36 @@ int main(int argc, char **argv) {
   }
 
   BPatch_function *record_and_double = find_function(image, "record_and_double");
-  BPatch_function *first = find_function(image, "first");
+  BPatch_function *f1 = find_function(image, "f1");
   BPatch_variableExpr *kept_minus_double = image->findVariable("kept_minus_double");
-  if (!record_and_double || !first || !kept_minus_double) {
-    std::cerr << "Cannot find record_and_double, first or kept_minus_double\n";
+  if (!record_and_double || !f1 || !kept_minus_double) {
+    std::cerr << "Cannot find record_and_double, f1 or kept_minus_double\n";
     return EXIT_FAILURE;
   }
-  std::vector<BPatch_point *> *first_entry = first->findPoint(BPatch_entry);
-  if (!first_entry || first_entry->empty()) {
-    std::cerr << "No entry point in first\n";
+  std::vector<BPatch_point *> *f1_entry = f1->findPoint(BPatch_entry);
+  if (!f1_entry || f1_entry->empty()) {
+    std::cerr << "No entry point in f1\n";
     return EXIT_FAILURE;
   }
   std::vector<BPatch_snippet *> double_args{new BPatch_paramExpr(0), new BPatch_constExpr(kKept)};
   BPatch_funcCallExpr double_call(*record_and_double, double_args);
   BPatch_arithExpr kept_minus(BPatch_minus, BPatch_constExpr(kKept), double_call);
   if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *kept_minus_double, kept_minus),
-                           *first_entry)) {
-    std::cerr << "Cannot insert the record_and_double call at first's entry\n";
+                           *f1_entry)) {
+    std::cerr << "Cannot insert the record_and_double call at f1's entry\n";
     return EXIT_FAILURE;
   }
 
   BPatch_function *record_and_triple = find_function(image, "record_and_triple");
-  BPatch_function *second = find_function(image, "second");
+  BPatch_function *f2 = find_function(image, "f2");
   BPatch_variableExpr *reused_minus_triple = image->findVariable("reused_minus_triple");
-  if (!record_and_triple || !second || !reused_minus_triple) {
-    std::cerr << "Cannot find record_and_triple, second or reused_minus_triple\n";
+  if (!record_and_triple || !f2 || !reused_minus_triple) {
+    std::cerr << "Cannot find record_and_triple, f2 or reused_minus_triple\n";
     return EXIT_FAILURE;
   }
-  std::vector<BPatch_point *> *second_entry = second->findPoint(BPatch_entry);
-  if (!second_entry || second_entry->empty()) {
-    std::cerr << "No entry point in second\n";
+  std::vector<BPatch_point *> *f2_entry = f2->findPoint(BPatch_entry);
+  if (!f2_entry || f2_entry->empty()) {
+    std::cerr << "No entry point in f2\n";
     return EXIT_FAILURE;
   }
   // One snippet object for both uses of REUSED.
@@ -182,13 +191,13 @@ int main(int argc, char **argv) {
   BPatch_arithExpr reused_minus(BPatch_minus, reused,
                                 BPatch_funcCallExpr(*record_and_triple, triple_args));
   if (!edit->insertSnippet(BPatch_arithExpr(BPatch_assign, *reused_minus_triple, reused_minus),
-                           *second_entry)) {
-    std::cerr << "Cannot insert the record_and_triple call at second's entry\n";
+                           *f2_entry)) {
+    std::cerr << "Cannot insert the record_and_triple call at f2's entry\n";
     return EXIT_FAILURE;
   }
 
   long call_number = 1;
-  for (char const *name : {"first", "second", "third"}) {
+  for (char const *name : {"f1", "f2", "f3"}) {
     BPatch_function *func = find_function(image, name);
     if (!func) {
       return EXIT_FAILURE;

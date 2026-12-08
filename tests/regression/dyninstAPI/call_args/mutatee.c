@@ -1,15 +1,24 @@
 #include <stdio.h>
 
-// call_args rewrites this program so that first, second and third begin with
-// inserted code that calls the functions below:
+// main calls f1, f2 and f3 once each, in that order. call_args rewrites this
+// program so that each of them begins with inserted code that calls the
+// functions below:
 //
-//   first:   expect_four(1, ...); expect_four(2, ...);
-//            kept_minus_double = KEPT - record_and_double(<first's argument>, KEPT);
-//   second:  expect_four(3, ...); expect_four(4, ...);
-//            reused_minus_triple = REUSED - record_and_triple(PLAIN, REUSED);
-//   third:   expect_four(5, ...); expect_four(6, ...);
+//   f1(x):
+//     [inserted]       expect_four(1, ...); expect_four(2, ...);
+//                      kept_minus_double = KEPT - record_and_double(x, KEPT);
+//     [original code]  return x + 1;
+//   f2(x, y):
+//     [inserted]       expect_four(3, ...); expect_four(4, ...);
+//                      reused_minus_triple = REUSED - record_and_triple(PLAIN, REUSED);
+//     [original code]  return x * y;
+//   f3(x, y, z):
+//     [inserted]       expect_four(5, ...); expect_four(6, ...);
+//     [original code]  return x - y + z;
 //
-// The called functions record what they receive, and main checks it.
+// The called functions record what they receive, and main checks it. The
+// inserted code stores its results in globals, the only way the program can
+// see them; each difference also checks the called function's return value.
 
 // expect_four: six calls with four arguments each.
 #define NUM_CALLS 6
@@ -72,15 +81,18 @@ long record_and_triple(long plain, long reused) {
 #  define NOT_INLINED __attribute__((noinline))
 #endif
 
-NOT_INLINED long first(long x) { return x + 1; }
-NOT_INLINED long second(long x, long y) { return x * y; }
-NOT_INLINED long third(long x, long y, long z) { return x - y + z; }
+NOT_INLINED long f1(long x) { return x + 1; }
+NOT_INLINED long f2(long x, long y) { return x * y; }
+NOT_INLINED long f3(long x, long y, long z) { return x - y + z; }
 
 // Not foldable into main, so the functions keep real calls.
 volatile long input = 5;
 
 int main(void) {
-  long const r = first(input) + second(input, input) + third(input, input, input);
+  long const r1 = f1(input);
+  long const r2 = f2(input, input);
+  long const r3 = f3(input, input, input);
+  long const r = r1 + r2 + r3;
   if(r != 6 + 25 + 5) {
     fprintf(stderr, "the instrumented functions returned %ld, expected 36\n", r);
     return 1;
@@ -91,7 +103,7 @@ int main(void) {
     return 1;
   }
   if(kept_minus_double != KEPT - 2 * input) {
-    fprintf(stderr, "the snippet at first computed 0x%lx, expected 0x%lx\n", kept_minus_double,
+    fprintf(stderr, "the snippet at f1 computed 0x%lx, expected 0x%lx\n", kept_minus_double,
             KEPT - 2 * input);
     return 1;
   }
@@ -101,7 +113,7 @@ int main(void) {
     return 1;
   }
   if(reused_minus_triple != REUSED - 3 * PLAIN) {
-    fprintf(stderr, "the snippet at second computed 0x%lx, expected 0x%lx\n", reused_minus_triple,
+    fprintf(stderr, "the snippet at f2 computed 0x%lx, expected 0x%lx\n", reused_minus_triple,
             REUSED - 3 * PLAIN);
     return 1;
   }
