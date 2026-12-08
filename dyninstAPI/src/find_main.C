@@ -231,7 +231,8 @@ namespace Dyninst { namespace DyninstAPI {
     {
       std::vector<st::Symbol *> syms{};
       if(!symtab->findSymbol(syms, "start")) {
-        symtab->addSymbol(make_pe_symbol(symtab, reg, "start", main.addr, UINT_MAX));
+        const auto entry_address = static_cast<Dyninst::Address>(symtab->getEntryOffset());
+        symtab->addSymbol(make_pe_symbol(symtab, reg, "start", entry_address, UINT_MAX));
       }
     }
 
