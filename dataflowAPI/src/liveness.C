@@ -473,6 +473,15 @@ bool LivenessAnalyzer::query(Location loc, Type type, const MachRegister& machRe
 }
 
 
+// The ABI's syscall sets describe one instruction per architecture. On x86_64
+// that is `syscall`; `int N` (including the 32-bit `int 0x80` interface, which
+// passes its arguments in ebx, ecx, edx, esi, edi and ebp) and int3 follow no
+// such convention, so they read every register and kill none.
+static bool usesSyscallConvention(Instruction const& insn, Architecture arch) {
+  if (arch == Arch_x86_64) return insn.getOperation().getID() == e_syscall;
+  return true;
+}
+
 static bool isMMX(MachRegister reg) {
   auto const arch = reg.getArchitecture();
   if (arch == Arch_x86) return reg.regClass() == x86::MMX;
@@ -542,8 +551,12 @@ ReadWriteInfo LivenessAnalyzer::calcRWSets(Instruction curInsn, Block *blk, Addr
   }
   else {
     if (curInsn.isInterrupt() || curInsn.isSyscall()) {
-      ret.read |= (abi->getSyscallReadRegisters());
-      ret.written |= (abi->getSyscallWrittenRegisters());
+      if (usesSyscallConvention(curInsn, abi->getArchitecture())) {
+        ret.read |= (abi->getSyscallReadRegisters());
+        ret.written |= (abi->getSyscallWrittenRegisters());
+      } else {
+        ret.read |= (abi->getAllRegs());
+      }
     }
   }
   return ret;
