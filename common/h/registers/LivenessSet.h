@@ -75,6 +75,9 @@ namespace Dyninst {
     bool isValid() const { return abi_ != nullptr; }
 
     // Register view
+    // A register the ABI's layout does not track (getABI()->getIndex(reg) < 0, e.g. the
+    // ppc64 vector registers) is never contained, so it reads as dead: check
+    // the index before using contains() to decide whether a register is free.
     bool contains(MachRegister reg) const;
     void insert(MachRegister reg);
     void erase(MachRegister reg);
