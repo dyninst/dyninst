@@ -183,10 +183,13 @@ class AddressSpace : public InstructionSource {
     bool inferiorReallocInternal(Address item, unsigned newSize);
     bool inferiorShrinkBlock(heapItem *h, Address block, unsigned newSize);
     bool inferiorExpandBlock(heapItem *h, Address block, unsigned newSize);
-    // Address of a NUL-terminated copy of 'str' in the data heap, written on first use.
-    // Code generation can run several times for the same snippet, so each distinct
-    // string is stored once. ADDR_NULL if it cannot be written.
-    Address getStringConstant(std::string const &str);
+    // String constants used by snippets, each stored once in the data heap as a
+    // NUL-terminated copy: code generation can run several times for the same snippet.
+    // findStringConstant returns the address of 'str', or ADDR_NULL if it is not stored.
+    // addStringConstant writes 'str' and returns its address, or ADDR_NULL if it cannot
+    // be written.
+    Address findStringConstant(std::string const &str) const;
+    Address addStringConstant(std::string const &str);
 
     bool isInferiorAllocated(Address block);
 

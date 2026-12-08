@@ -396,11 +396,12 @@ bool AddressSpace::isInferiorAllocated(Address block) {
    return (heap_.heapActive.find(block) != heap_.heapActive.end());
 }
 
-Address AddressSpace::getStringConstant(std::string const &str) {
+Address AddressSpace::findStringConstant(std::string const &str) const {
   auto const found = stringConstants_.find(str);
-  if(found != stringConstants_.end()) {
-    return found->second;
-  }
+  return found != stringConstants_.end() ? found->second : ADDR_NULL;
+}
+
+Address AddressSpace::addStringConstant(std::string const &str) {
   auto const len = static_cast<uint32_t>(str.size() + 1);
   Address const addr = inferiorMalloc(len, dataHeap);
   if(addr == ADDR_NULL || !writeDataSpace(reinterpret_cast<void *>(addr), len, str.c_str())) {
