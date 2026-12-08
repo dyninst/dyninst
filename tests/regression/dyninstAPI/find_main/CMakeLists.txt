@@ -20,19 +20,15 @@ set(
   "x86_64/dyn.pie"
   "x86_64/stat.nopie"
   "x86_64/stat.pie"
-)
 
-if(DYNINST_ENABLE_CAPSTONE)
+  # find_main doesn't work for stripped riscv64 binaries
+  #  "riscv64/dyn.nopie"
+  #  "riscv64/stat.nopie"
   # riscv64 doesn't support static PIE until glibc-2.39
-  list(
-    APPEND _tests
-    # find_main doesn't work for stripped riscv64 binaries
-    #  "riscv64/dyn.nopie"
-    #  "riscv64/stat.nopie"
-    # 'main' is in .dynsym so it's present in stripped PIE binaries
-    "riscv64/dyn.pie"
-  )
-endif()
+  #  "riscv64/stat.pie"
+  # 'main' is in .dynsym so it's present in stripped PIE binaries
+  "riscv64/dyn.pie"
+)
 
 set(_test_dir "${DYNINST_TEST_BINARIES_DIR}/dyninstAPI/findMain")
 
@@ -58,6 +54,10 @@ foreach(_t IN ITEMS ${_tests})
   # a crash in the ABI class. Should be fixed by #2535.
   if(DYNINST_CODEGEN_ARCH STREQUAL "i386" AND "${_t}" MATCHES "x86_64")
     set(_extra_requires no_i386_codegen)
+  endif()
+  
+  if("${_t}" MATCHES "riscv")
+    list(APPEND _extra_requires "capstone")
   endif()
 
   dyninst_add_test(
