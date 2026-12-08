@@ -57,12 +57,10 @@ int main(int argc, char **argv) {
         std::vector<st::Symbol *> syms{};
         if(symtab->findSymbol(syms, sym.symbol_name)) {
           sym.expected = syms[0]->getOffset();
-          std::cout << "Found " << sym << "\n";
         } else {
           // If the section exists but there is no symbol, then
           // the symbol inserted by 'add_missing_symbols' will point
           sym.expected = reg->getMemOffset();
-          std::cout << "No symbol for " << sym << "\n";
         }
       }
     }
