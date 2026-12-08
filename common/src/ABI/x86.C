@@ -55,11 +55,10 @@ namespace Dyninst { namespace abi {
 
     d.function.returns = register_set{
       x86::eax,   // integers, pointers, address of a returned struct
-      x86::edx,   // upper half of 64-bit integers
+      x86::edx,   // upper half of 64-bit integers; with eax, a _Complex float
       x86::xmm0,  // __m128 and __m256
       x86::mm0,   // __m64
-      x86::st0,   // float, double, long double
-      x86::st1    // imaginary part of a complex float, double or long double
+      x86::st0    // float, double, long double; larger complex types return in memory
     };
 
     d.function.preserved = register_set{

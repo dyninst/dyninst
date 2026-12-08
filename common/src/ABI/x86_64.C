@@ -71,6 +71,10 @@ namespace Dyninst { namespace abi {
       x86_64::fcw     // x87 control word
     };
 
+    d.function.globals = register_set{
+      x86_64::fs      // thread control block, read by the callee
+    };
+
     // The direction flag must also be clear on entry and return, but it is not
     // listed as an ABI global: it shares the liveness bit of the arithmetic
     // flags, which would then stay live across every call and return.
