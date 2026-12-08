@@ -146,12 +146,6 @@ namespace Dyninst { namespace DyninstAPI {
       return main_addr_t{}.invalid();
     }();
 
-    // Ensure the discovered address is in a code region
-    if(!scs.isCode(main.addr)) {
-      startup_printf("find_main: found address 0x%lx, but it's not in code\n", main.addr);
-      return main_addr_t{}.invalid();
-    }
-
     if(!main.is_valid) {
       startup_printf("find_main: unable to find valid entry for 'main'\n");
     } else {
