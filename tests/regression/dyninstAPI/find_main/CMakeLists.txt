@@ -66,4 +66,6 @@ foreach(_t IN ITEMS ${_tests})
     COMMAND "$<TARGET_FILE:find_main>" "${_file}.nostripped" "${_file}.stripped"
     REQUIRES test_binaries ${_extra_requires}
   )
+
+  unset(_extra_requires)
 endforeach()
