@@ -13,7 +13,9 @@
 //    seventh argument and 16-byte alignment are intact.
 // Instrumenting r11_caller relocates a direct call to a function that stays
 // in place, so the call is out of reach too; it must not change a register
-// the caller keeps across it.
+// the caller keeps across it. Instrumenting implicit_rax relocates far
+// accesses by instructions that use %rax without naming it, which must not
+// get %rax as the scratch register.
 // The rewritten code must form these addresses relative to itself: the
 // rewriter shifts the image, and a PIE or shared library is loaded at an
 // unknown base, so an absolute address would be wrong. The mutatee is built
@@ -152,7 +154,7 @@ int main(int argc, char **argv) {
 
   BPatch_arithExpr increment(BPatch_assign, *entered,
                              BPatch_arithExpr(BPatch_plus, *entered, BPatch_constExpr(1)));
-  for (char const *name : {"leaf", "far_caller", "switch_leaf", "r11_caller"}) {
+  for (char const *name : {"leaf", "far_caller", "switch_leaf", "r11_caller", "implicit_rax"}) {
     std::vector<BPatch_function *> funcs;
     image->findFunction(name, funcs);
     if (funcs.size() != 1) {
