@@ -244,6 +244,7 @@ namespace Dyninst { namespace DyninstAPI {
       // argument register that is still in use cannot be reserved: its
       // operand is evaluated into another register and moved into place once
       // no operand needs the old value any more and the old value is saved.
+      // More arguments would go on the stack, which is not implemented (#521).
       assert(operands.size() <= 8 && "arguments past x7 are not supported");
       std::vector<Register> argRegs;
       std::vector<bool> reserved;
@@ -272,6 +273,27 @@ namespace Dyninst { namespace DyninstAPI {
 
       for(Register reg : savedRegs) {
         insnCodeGen::saveRegister(gen, reg, -2 * GPRSIZE_64, insnCodeGen::Pre);
+      }
+
+      // An operand can come back in another argument register: the second use
+      // of a snippet returns the register that kept its first value
+      // (RETURN_KEPT_REG). The moves below would then overwrite it before it
+      // is read, so first copy such a value out of x0-x7.
+      for(size_t id = 0; id < operands.size(); id++) {
+        if(values[id] == argRegs[id] ||
+           std::find(argRegs.begin(), argRegs.end(), values[id]) == argRegs.end()) {
+          continue;
+        }
+        std::vector<Register> excluded(argRegs);
+        excluded.insert(excluded.end(), values.begin(), values.end());
+        Register const copy = gen.rs()->getScratchRegister(gen, excluded);
+        assert(copy != Null_Register && "no register outside x0-x7 for an argument");
+        if(!gen.rs()->allocateSpecificRegister(gen, copy)) {
+          assert(0);
+        }
+        insnCodeGen::generateMove(gen, copy, values[id]);
+        gen.rs()->freeRegister(values[id]);
+        values[id] = copy;
       }
 
       for(size_t id = 0; id < operands.size(); id++) {
