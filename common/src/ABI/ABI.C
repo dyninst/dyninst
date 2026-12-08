@@ -122,6 +122,9 @@ namespace Dyninst {
       }
     }
     layout_.assign(bases.begin(), bases.end());
+    // aarch32 and the Intel GPU define no registers, and nothing decodes them.
+    // With an empty layout every register would read as dead.
+    assert(!layout_.empty() && "no registers are defined for this architecture");
     for(std::size_t i = 0; i < layout_.size(); i++) {
       index_.emplace(layout_[i].val(), static_cast<int>(i));
     }
