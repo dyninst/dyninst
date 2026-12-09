@@ -79,13 +79,27 @@ namespace Dyninst { namespace InstructionAPI {
     return *this;
   }
 
+  namespace {
+    Operation::registerSet const& undecoded_registers(Architecture arch);
+    Operation::registerSet build_undecoded_registers(Architecture arch);
+  }
+
+  // An e_undecoded instruction reads and writes the same registers as every
+  // other e_undecoded instruction of its architecture, so it uses the shared
+  // set (undecoded_registers) instead of a copy of its own.
   const Operation::registerSet& Operation::implicitReads() {
+    if(operationID == e_undecoded) {
+      return undecoded_registers(archDecodedFrom);
+    }
     SetUpNonOperandData();
 
     return otherRead;
   }
 
   const Operation::registerSet& Operation::implicitWrites() {
+    if(operationID == e_undecoded) {
+      return undecoded_registers(archDecodedFrom);
+    }
     SetUpNonOperandData();
 
     return otherWritten;
@@ -93,9 +107,7 @@ namespace Dyninst { namespace InstructionAPI {
 
   bool Operation::isRead(Expression::Ptr candidate) {
 
-    SetUpNonOperandData();
-
-    for(RegisterAST::Ptr const& r : otherRead) {
+    for(RegisterAST::Ptr const& r : implicitReads()) {
       if(*candidate == *r) {
         return true;
       }
@@ -120,9 +132,7 @@ namespace Dyninst { namespace InstructionAPI {
 
   bool Operation::isWritten(Expression::Ptr candidate) {
 
-    SetUpNonOperandData();
-
-    for(RegisterAST::Ptr const& r : otherWritten) {
+    for(RegisterAST::Ptr const& r : implicitWrites()) {
       if(*candidate == *r) {
         return true;
       }
@@ -304,18 +314,33 @@ namespace Dyninst { namespace InstructionAPI {
 
   namespace {
     // Every register of `arch` an e_undecoded instruction reads and writes:
-    // the base registers a RegisterAST can hold, except the PC.  Like the
-    // other implicit registers in op_data(), they are built once per
-    // architecture and shared by every Operation that uses them.
+    // the base registers a RegisterAST can hold, except the PC.  Built once
+    // per architecture; every e_undecoded Operation returns this set itself
+    // from implicitReads() and implicitWrites().
     Operation::registerSet const& undecoded_registers(Architecture arch)
     {
+      // A set is never changed once built, and std::map keeps its elements
+      // in place when another is added, so a reference stays valid without
+      // the lock; each thread remembers the last one it looked up.
+      thread_local Architecture last_arch{Arch_none};
+      thread_local Operation::registerSet const* last_set{nullptr};
+      if (last_set != nullptr && last_arch == arch)  {
+        return *last_set;
+      }
       static std::mutex lock{};
       static std::map<Architecture, Operation::registerSet> sets{};
       std::lock_guard<std::mutex> const guard{lock};
-      auto const found = sets.find(arch);
-      if (found != sets.end())  {
-        return found->second;
+      auto found = sets.find(arch);
+      if (found == sets.end())  {
+        found = sets.emplace(arch, build_undecoded_registers(arch)).first;
       }
+      last_arch = arch;
+      last_set = &found->second;
+      return found->second;
+    }
+
+    Operation::registerSet build_undecoded_registers(Architecture arch)
+    {
       std::set<MachRegister> bases{};
       for (MachRegister const& r : MachRegister::getAllRegistersForArch(arch))  {
         MachRegister const base{r.getBaseRegister()};
@@ -327,7 +352,7 @@ namespace Dyninst { namespace InstructionAPI {
       for (MachRegister const& r : bases)  {
         regs.insert(makeRegFromID(r));
       }
-      return sets.emplace(arch, std::move(regs)).first->second;
+      return regs;
     }
   }
 
@@ -339,11 +364,6 @@ namespace Dyninst { namespace InstructionAPI {
     // such an instruction is never a control transfer, and dyninstAPI does
     // not relocate a function that contains one.
     if (operationID == e_undecoded)  {
-      std::call_once(data_initialized, [&]() {
-        Operation::registerSet const& regs{undecoded_registers(archDecodedFrom)};
-        otherRead = regs;
-        otherWritten = regs;
-      });
       return;
     }
     if(archDecodedFrom != Arch_x86 && archDecodedFrom != Arch_x86_64)
