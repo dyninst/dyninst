@@ -19,6 +19,10 @@ int main(int argc, char **argv) {
   if (argc != 3) return EXIT_FAILURE;
   expected = argv[1];
   int const want = atoi(argv[2]);
-  if (target(argc) != argc + 1) return EXIT_FAILURE;
+  // An indirect call, so that the compiler can't keep values in registers the
+  // ABI lets target change (-fipa-ra): the calls inserted into target may
+  // change them on aarch64 (#2319, #2376).
+  int (*volatile call_target)(int) = target;
+  if (call_target(argc) != argc + 1) return EXIT_FAILURE;
   return calls == want && mismatches == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -6,6 +6,11 @@ dyninst_add_test_executable(
   SOURCE_FILES stringConstant_mutatee.c
   REQUIRES native
 )
+if(TARGET stringConstant_mutatee)
+  # The rewritten mutatee calls probe through its dynamic symbol table on aarch64
+  # (#2654).
+  set_target_properties(stringConstant_mutatee PROPERTIES ENABLE_EXPORTS ON)
+endif()
 
 dyninst_add_test(
   dyninstAPI_stringConstant_test
