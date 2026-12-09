@@ -35,10 +35,9 @@ foreach(_b ${_binaries})
   if(_arch STREQUAL "i686")
     set(_arch "i386")
   endif()
-  # Nothing here instruments, so the runtime library is never loaded, but
-  # BPatch's constructor reports it missing and a SERIOUS line in a CI log
-  # reads like a broken test.  For an i686 binary it still reports the 32-bit
-  # library missing, which an x86-64 build doesn't make.
+  # The test doesn't need it, but BPatch's constructor prints a warning
+  # without it.  For an i686 binary it still warns, since an x86-64 build has
+  # no 32-bit runtime library.
   dyninst_add_test(
     dyninstAPI_plt_stubs_${_name}
     TYPE regression
