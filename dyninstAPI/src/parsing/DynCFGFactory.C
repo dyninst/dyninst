@@ -85,11 +85,10 @@ namespace Dyninst { namespace DyninstAPI {
       }
     }
     if (!st->findFuncByEntryOffset(stf, addr)) {
-      // No symbol at all, in an object being parsed one function at a time:
-      // on ppc64 this is what a call inside the object looks like, since ELFv2
-      // gives a function two entry points and a symbol only at the global one.
-      // Note the owner so the image can bring it in and pair the two entries,
-      // which is the state a full parse would have reached.
+      // On ppc64, a call inside an excluded object reaches the callee's local
+      // entry, which has no symbol; the symbol is on the global entry 8 bytes
+      // earlier.  Note that function so the image can parse it and link the
+      // two entries, as a full parse would.
       if (_img->analysisExcluded() && addr > 8 &&
           obj->cs()->getArch() == Arch_ppc64 &&
           st->findSymbolByOffset(addr).empty()) {

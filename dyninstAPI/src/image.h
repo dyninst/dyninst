@@ -293,15 +293,15 @@ class image : public codeRange {
    void checkPowerPreamble(parse_func *funct,
                            const std::map<uint64_t, parse_func *> *overlaps);
 
-   // Record a global entry point the parse reached only through its local
-   // entry.  Ignored unless the two instructions of an ELFv2 preamble are
-   // really there.  See parsePowerGlobalEntries.
+   // Note a global entry point the parse reached only through its local
+   // entry.  Ignored unless the ELFv2 preamble is there.  See
+   // parsePowerGlobalEntries.
    void notePowerGlobalEntry(Dyninst::SymtabAPI::Function *gep);
 
-   // The functions parsePowerGlobalEntries paired, in the order it paired
-   // them.  A mapped_object has to link the func_instances behind each pair;
-   // the list only grows, so each tracks how far it has got rather than
-   // draining it, since one image can back several mapped objects.
+   // The functions parsePowerGlobalEntries linked, in order.  Each
+   // mapped_object links the matching func_instances.  One image can serve
+   // several mapped objects, so the list only grows and each one keeps its
+   // own position in it.
    const vector<parse_func *> &powerPairedFuncs() const
    {
       return powerPairedFuncs_;
@@ -533,13 +533,13 @@ class image : public codeRange {
    // it is looked up by name.
    bool analysisExcluded_;
 
-   // Global entry points the on-demand parse reached through a call to the
-   // local entry 8 bytes later, and the offsets already noted.  Drained by
-   // parsePowerGlobalEntries once the parse that found them is done.
+   // Global entry points an on-demand parse reached through a call to the
+   // local entry, and the offsets already noted.  parsePowerGlobalEntries
+   // empties the list after the parse.
    vector<Dyninst::SymtabAPI::Function *> pendingPowerGlobalEntries_;
    std::set<Address> notedPowerGlobalEntries_;
 
-   // Global entries paired with their local entry, for powerPairedFuncs.
+   // Global entries linked to their local entry, for powerPairedFuncs.
    vector<parse_func *> powerPairedFuncs_;
    bool parseGaps_;
    BPatch_hybridMode mode_;

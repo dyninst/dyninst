@@ -679,16 +679,14 @@ void mapped_object::linkPowerPreamble(parse_func *f)
 }
 
 
-// A pairing the image made while parsing one function on demand.  The calls
-// below link what a lookup by name returned, which is enough for the function
-// that was asked for; it is not enough for the one it calls, since a call
-// inside an excluded object lands on a local entry that nobody looks up by
-// name.  Without this the two func_instances stay unlinked and
-// BPatch_point::getCalledFunction keeps reporting the nameless local entry,
-// which is the state a full parse never leaves behind.
+// Link the entry pairs the image found during on-demand parses.  A lookup by
+// name links the function it returns, but not the functions that one calls:
+// a call inside an excluded object goes to a local entry nobody looks up by
+// name.  Without this, BPatch_point::getCalledFunction reports the nameless
+// local entry.
 //
-// The list only grows and the image may back more than one mapped object, so
-// this walks forward from where it left off rather than draining it.
+// The image's list only grows and can serve several mapped objects, so this
+// continues from where it stopped last time.
 void mapped_object::linkPendingPowerPreambles()
 {
    if (parse_img()->codeObject()->cs()->getArch() != Arch_ppc64)  {
