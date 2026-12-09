@@ -1894,6 +1894,13 @@ namespace Dyninst { namespace InstructionAPI {
     m_Operands = {};
     m_CFT_Targets = {};
 
+    // Per-instruction state.  decodeOpcode() sets these only when the
+    // instruction has prefixes, and not at all on some early returns.
+    prefixID = prefix_none;
+    segPrefix = 0;
+    isVectorInsn = false;
+    addrWidth = (m_Arch == Arch_x86) ? u32 : u64;
+
     const unsigned char* start = b.start;
     decodeOpcode(b);
     unsigned int decodedSize = b.start - start;
