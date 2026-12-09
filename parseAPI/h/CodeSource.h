@@ -306,12 +306,10 @@ class DYNINST_EXPORT SymtabCodeSource : public CodeSource, public boost::lockabl
         virtual ~hint_filt() { }
         virtual bool operator()(SymtabAPI::Function * f) =0;
 
-        // An object that is executable but whose entry point carries no symbol
-        // gets a synthetic hint at that entry point, so that a stripped binary
-        // still has somewhere to start parsing.  There is no
-        // SymtabAPI::Function to hand to operator(), so a filter that wants to
-        // drop that hint too has to say so here.  Filters that only sift real
-        // functions should leave this alone.
+        // An executable with no symbol at its entry point still gets a hint
+        // there, so a stripped binary has somewhere to start parsing.  That
+        // hint has no SymtabAPI::Function to pass to operator(), so a filter
+        // that wants to drop it returns true here.
         virtual bool filterEntryPoint() { return false; }
     };
 

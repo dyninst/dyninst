@@ -159,9 +159,8 @@ mapped_object *mapped_object::createMappedObject(fileDescriptor &desc,
    startup_printf("%s[%d]:  creating mapped object\n", FILE__, __LINE__);
    mapped_object *obj = new mapped_object(desc, img, p, analysisMode);
    if (img->codeObject()->cs()->getArch() == Arch_ppc64)  {
-      // An object excluded from analysis has no functions here; each one it
-      // later acquires is linked as it is parsed, in findFuncVectorByPretty
-      // and findFuncVectorByMangled.
+      // An excluded object has no functions here.  Each one is linked when
+      // it is parsed, in findFuncVectorByPretty and findFuncVectorByMangled.
       const CodeObject::funclist & allFuncs = img->codeObject()->funcs();
       CodeObject::funclist::const_iterator fit = allFuncs.begin();
       for ( ; fit != allFuncs.end(); ++fit)  {
@@ -650,23 +649,23 @@ func_instance *mapped_object::findFunction(ParseAPI::Function *papi_func) {
 
 void mapped_object::linkPowerPreamble(parse_func *f)
 {
-   if (f == NULL || parse_img()->codeObject()->cs()->getArch() != Arch_ppc64)  {
+   if (f == nullptr ||
+       parse_img()->codeObject()->cs()->getArch() != Arch_ppc64)  {
       return;
    }
 
-   // The TOC base is a property of the object, not of the pairing: a function
-   // may carry the preamble without a separate local entry existing, which is
-   // the normal shape when the function was parsed on demand.
+   // Record the object's TOC base even when the function has no local entry
+   // to link, as is usual for a function parsed on demand.
    if (tocBase == 0 && f->getPowerTOCBaseAddress() > 0)  {
       setTOCBaseAddress(f->getPowerTOCBaseAddress());
    }
 
-   if (f->getNoPowerPreambleFunc() == NULL)  {
+   if (f->getNoPowerPreambleFunc() == nullptr)  {
       return;
    }
-   func_instance *preambleFunc = findFunction(f);
-   func_instance *noPreambleFunc = findFunction(f->getNoPowerPreambleFunc());
-   if (preambleFunc == NULL || noPreambleFunc == NULL)  {
+   func_instance *preambleFunc{findFunction(f)};
+   func_instance *noPreambleFunc{findFunction(f->getNoPowerPreambleFunc())};
+   if (preambleFunc == nullptr || noPreambleFunc == nullptr)  {
       return;
    }
    preambleFunc->setNoPowerPreambleFunc(noPreambleFunc);

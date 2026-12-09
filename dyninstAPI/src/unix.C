@@ -582,8 +582,9 @@ mapped_object *BinaryEdit::openResolvedLibraryName(std::string filename,
         return std::unique_ptr<BinaryEdit>{};
       }
     }
+    bool const isDependency{true};
     auto temp = std::unique_ptr<BinaryEdit>{
-        BinaryEdit::openFile(path, mgr(), patcher(), member, true)};
+        BinaryEdit::openFile(path, mgr(), patcher(), member, isDependency)};
     if (temp && temp->getAddressWidth() == getAddressWidth()) {
       return temp;
     }

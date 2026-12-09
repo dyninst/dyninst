@@ -110,7 +110,7 @@ BPatch::BPatch()
     livenessAnalysisOn_(true),
     livenessAnalysisDepth_(3),
     asyncActive(false),
-    analyzeObjectCallback_(NULL),
+    analyzeObjectCallback_(nullptr),
     instrFrames(false),
     systemPrelinkCommand(NULL),
     notificationFDOutput_(-1),
@@ -1961,22 +1961,21 @@ bool BPatch::analysisExcluded(const char *name) const
 }
 
 
-// The decision Dyninst itself makes about an object.  Everything that can
-// exclude an object is applied here, so that a caller asking what Dyninst
-// would do gets the same answer Dyninst acts on.
+// Every test that can exclude an object is here, so a caller gets the same
+// answer Dyninst uses when it loads the object.
 bool BPatch::analysisExcluded(Dyninst::SymtabAPI::Symtab *symtab) const
 {
-  if (symtab == NULL)  {
+  if (symtab == nullptr)  {
     return false;
   }
   if (analysisExcluded(symtab->file().c_str()))  {
     return true;
   }
 
-  // DT_SONAME, when the object has one.  Matched whole: unlike a path there
-  // is no base name to fall back on.
+  // DT_SONAME, if the object has one.  It has no directory part, so it is
+  // matched whole.
   const char *soname = symtab->getSOName();
-  if (soname != NULL)  {
+  if (soname != nullptr)  {
     for (auto const &pat : analysisExcludeSonames_)  {
       if (fnmatch(pat.c_str(), soname, 0) == 0)  {
         return true;
@@ -1984,9 +1983,10 @@ bool BPatch::analysisExcluded(Dyninst::SymtabAPI::Symtab *symtab) const
     }
   }
 
-  // Last, because it is the only filter that can run arbitrary code: a
-  // pattern match spares the callback the object entirely.
-  if (analyzeObjectCallback_ != NULL && !(*analyzeObjectCallback_)(symtab))  {
+  // The callback goes last, so it isn't called for an object a pattern
+  // already excluded.
+  if (analyzeObjectCallback_ != nullptr &&
+      !(*analyzeObjectCallback_)(symtab))  {
     return true;
   }
   return false;

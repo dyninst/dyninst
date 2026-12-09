@@ -88,10 +88,9 @@ namespace {
     }
   } nuke_heap;
 
-  // An excluded object gets no hints at all, so its CodeObject is empty rather
-  // than holding entry-less HINT stubs: CodeObject::process_hints() runs before
-  // the ignoreParse check, and record_hint_functions() would otherwise publish
-  // Functions whose entry() is NULL.
+  // Drops every hint, so an excluded object's CodeObject has no functions.
+  // CodeObject::process_hints() runs even when parsing is skipped, and with
+  // hints it would add Functions whose entry() is null.
   struct filt_all : SymtabCodeSource::hint_filt {
     bool operator()(SymtabAPI::Function *) {
       return true;
@@ -1198,18 +1197,16 @@ void image::findModByAddr (const Symbol *lookUp, vector<Symbol *> &mods,
  *    physical offset. 
  */
 
-// Would this open exclude img's object from analysis?  The answer belongs to
-// the open rather than to the file: it turns on how the caller named the
-// object and on the patterns in force when it is opened, both of which can
-// differ between two opens of the same file.
+// Whether this open of img's file excludes it from analysis.  Two opens of
+// the same file can differ: the patterns may have changed, and the file may
+// be the one the caller named in one open and a dependency in the other.
 //
-// The executable and the runtime library are always analyzed, and so is an
-// object the caller named outright: rewriting a library that a pattern also
-// matches should instrument it, not copy it through untouched.
+// The executable, the runtime library and a file the caller named are always
+// analyzed: rewriting a library that a pattern matches should instrument it.
 static bool excludesAnalysis(const image *img, bool mayExclude)
 {
    return mayExclude && img->isSharedLibrary() && !img->isDyninstRTLib() &&
-          BPatch::bpatch != NULL &&
+          BPatch::bpatch != nullptr &&
           BPatch::bpatch->analysisExcluded(img->getObject());
 }
 
@@ -1229,12 +1226,9 @@ image *image::parseImage(fileDescriptor &desc,
   for (unsigned u=0; u<numImages; u++) {
       if (desc.isSameFile(allImages[u]->desc())) {
          if (allImages[u]->getObject()->canBeShared()) {
-            // A parsed image and an unparsed one are not interchangeable, and
-            // neither can be turned into the other: the CFG an analyzed image
-            // has cannot be taken away, and the one an excluded image lacks is
-            // what the caller asked to do without.  So an image is reusable
-            // only for an open that would decide about it the same way.  When
-            // none is, the loop falls through and this open builds its own.
+            // Reuse an image only if this open makes the same exclusion
+            // decision.  A parsed image can't be made unparsed, or the
+            // reverse, so otherwise this open builds its own image.
             if (allImages[u]->analysisExcluded() !=
                 excludesAnalysis(allImages[u], mayExclude))  {
                 continue;
@@ -1392,18 +1386,17 @@ static bool CheckForPowerPreamble(parse_block* entryBlock, Address &tocBase) {
 }
 
 
-// Power ABI v2 gives a function two entry points: a global one that establishes
+// Power ABI v2 gives a function two entry points: a global one that sets up
 // the TOC and a local one 8 bytes later that skips it.  Record the TOC base and
-// link the global entry to its local counterpart.
+// link the global entry to the local one.
 //
-// When the whole object has been parsed the caller has already indexed every
-// function by address and passes that map.  A function parsed on demand has no
-// such index, so pass NULL and the counterpart is looked up in whatever has
-// been parsed so far.
+// After a whole-object parse the caller passes a map of every function by
+// address.  For a function parsed on demand it passes nullptr, and the local
+// entry is looked up among the functions parsed so far.
 void image::checkPowerPreamble(parse_func *funct,
                                const std::map<uint64_t, parse_func *> *overlaps)
 {
-   if (funct == NULL || funct->entry() == NULL)  {
+   if (funct == nullptr || funct->entry() == nullptr)  {
       return;
    }
 
@@ -1414,8 +1407,8 @@ void image::checkPowerPreamble(parse_func *funct,
    funct->setPowerTOCBaseAddress(tocBase);
    funct->setContainsPowerPreamble(true);
 
-   parse_func *localEntry = NULL;
-   if (overlaps != NULL)  {
+   parse_func *localEntry{nullptr};
+   if (overlaps != nullptr)  {
       auto iter = overlaps->find(funct->addr() + 0x8);
       if (iter != overlaps->end())  {
          localEntry = iter->second;
@@ -1423,7 +1416,7 @@ void image::checkPowerPreamble(parse_func *funct,
    }  else  {
       localEntry = findFuncByEntry(funct->addr() + 0x8);
    }
-   if (localEntry != NULL)  {
+   if (localEntry != nullptr)  {
       funct->setNoPowerPreambleFunc(localEntry);
    }
 }
@@ -1604,8 +1597,7 @@ image::image(fileDescriptor &desc,
                 FILE__, __LINE__);
    }
 
-   // Needed below to decide whether this object may be excluded from
-   // analysis; it is only two symbol lookups.
+   // The exclusion test below needs the image type.
    startup_printf("%s[%d]:  before determineImageType\n", FILE__, __LINE__);
    determineImageType();
 
@@ -1613,17 +1605,14 @@ image::image(fileDescriptor &desc,
    if (analysisExcluded_)  {
        startup_printf("%s[%d]: excluded from analysis, building no CFG for %s\n",
                       FILE__, __LINE__, desc.file().c_str());
-       // Three things keep the image unparsed, each with a distinct job.
-       // nuke_all leaves the CodeSource with no hints, so the CodeObject built
-       // below has nothing to publish (see filt_all).  The ignoreParse argument
-       // to that CodeObject is what skips parse() itself.  And analyzeIfNeeded()
-       // returns early, so nothing parses the image afterwards.
+       // Three things keep the image unparsed: nuke_all drops every hint, the
+       // CodeObject is told to skip parsing, and analyzeIfNeeded() returns
+       // early.
        filt = &nuke_all;
 
-       // An analyzed image gets the module of each compile unit as it makes
-       // that unit's functions.  This one makes them one at a time, on
-       // demand, but BPatch_object copies the module list once, when it is
-       // made, and searches only those modules.  So make them all now.
+       // An analyzed image creates each module as it parses its functions.
+       // BPatch_object copies the module list once, when it is created, and
+       // searches only those modules, so create them all now.
        std::vector<SymtabAPI::Module *> symtabMods{};
        linkedFile->getAllModules(symtabMods);
        for (auto *m : symtabMods)  {
@@ -1641,9 +1630,8 @@ image::image(fileDescriptor &desc,
    obj_ = new CodeObject(cs_,img_fact_,parse_cb_,BPatch_defensiveMode == mode,
                          analysisExcluded_);
 
-     // An excluded object has no functions yet, and the ones it acquires are
-     // parsed one at a time later; each is checked as it appears, in
-     // parseExcludedFunction.
+     // An excluded object has no functions yet.  parseExcludedFunction
+     // checks each one as it is parsed.
      if (!analysisExcluded_ && obj_->cs()->getArch() == Arch_ppc64)  {
         // The PowerPC new ABI typically generate two entries per function.
         // Need special hanlding for them
@@ -1959,7 +1947,7 @@ parse_func *image::findParseFunc(SymtabAPI::Function *symFunc) const
 {
    auto it = parseFuncs_.find(symFunc);
    if (it == parseFuncs_.end())  {
-      return NULL;
+      return nullptr;
    }
    return it->second;
 }
@@ -1970,28 +1958,25 @@ void image::addParseFunc(SymtabAPI::Function *symFunc, parse_func *func)
 }
 
 
-// An excluded image has no CFG, so a lookup by name finds nothing even though
-// the symbol is sitting in the symbol table.  Parse this function on demand and
-// leave the rest of the image alone, so the caller gets what it asked for
-// without the bulk parse we were told to skip.
+// An excluded image has no CFG, so a lookup by name would find nothing even
+// though the symbol is there.  Parse just this function, and what it calls.
 //
-// The parse has to be recursive.  Parser::parse_frame_one_iteration asserts
-// that the callee of a call edge already exists as a Function when it decides
-// whether the fallthrough edge survives, and a non-recursive parse never
-// creates one.  So this pulls in whatever the requested function reaches --
-// still far less than the whole object.
+// The parse has to be recursive: Parser::parse_frame_one_iteration asserts
+// that a call's target already exists as a Function, and a non-recursive
+// parse doesn't create it.
 parse_func *image::parseExcludedFunction(SymtabAPI::Function *symFunc)
 {
-   if (!analysisExcluded_ || symFunc == NULL)  {
-      return NULL;
+   if (!analysisExcluded_ || symFunc == nullptr)  {
+      return nullptr;
    }
    parsing_printf("[%s:%d] on-demand parse of %s in excluded image %s\n",
                   FILE__, __LINE__, symFunc->getName().c_str(), file().c_str());
-   obj_->parse(symFunc->getOffset(), true);
+   bool const recursive{true};
+   obj_->parse(symFunc->getOffset(), recursive);
 
    parse_func *ret{findParseFunc(symFunc)};
    if (obj_->cs()->getArch() == Arch_ppc64)  {
-      checkPowerPreamble(ret, NULL);
+      checkPowerPreamble(ret, nullptr);
    }
    return ret;
 }
@@ -2007,7 +1992,7 @@ const std::vector<parse_func *> *image::findFuncVectorByPretty(const std::string
     {
         SymtabAPI::Function *symFunc = funcs[index];
         parse_func *imf{findParseFunc(symFunc)};
-        if (imf == NULL)  {
+        if (imf == nullptr)  {
             imf = parseExcludedFunction(symFunc);
         }
         if (imf) {
@@ -2036,7 +2021,7 @@ const std::vector <parse_func *> *image::findFuncVectorByMangled(const std::stri
         SymtabAPI::Function *symFunc = funcs[index];
         parse_func *imf{findParseFunc(symFunc)};
 
-        if (imf == NULL)  {
+        if (imf == nullptr)  {
             imf = parseExcludedFunction(symFunc);
         }
         if (imf) {

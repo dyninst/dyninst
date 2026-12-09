@@ -70,13 +70,12 @@ typedef void (*BPatchDynLibraryCallback)(BPatch_thread *proc,
 					 BPatch_object *mod,
 					 bool load);
 
-// Decides whether a shared object should be analyzed.  Called as a shared
-// object is loaded, after its symbol table has been read but before any CFG
-// is built, so that the decision can be based on the object's contents --
-// its name, its size, how many functions it has.  A load of a file opened
-// before can call it more than once for that file.
-// Returning false leaves the object loaded but not parsed up front,
-// exactly as BPatch::addAnalysisExcludePattern does.
+// Decides whether a shared object is analyzed.  It is called when the object
+// is loaded, after its symbol table is read and before any CFG is built, so
+// it can look at the object's name, size or number of functions.  A file
+// opened more than once can be passed to it more than once.  Returning false
+// leaves the object loaded but not parsed, as
+// BPatch::addAnalysisExcludePattern does.
 typedef bool (*BPatchAnalyzeObjectCallback)(Dyninst::SymtabAPI::Symtab *symtab);
 
 typedef void (*BPatchForkCallback)(BPatch_thread *parent, 

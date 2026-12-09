@@ -139,9 +139,8 @@ class BinaryEdit : public AddressSpace {
     ~BinaryEdit();
 
     // And the "open" factory method.
-    // isDependency distinguishes a library pulled in behind the target from
-    // the file the caller named; only the former may be excluded from
-    // analysis by a pattern.
+    // isDependency is true for a library loaded because the file needs it.
+    // Only those can be excluded from analysis.
     static BinaryEdit *openFile(const std::string &file,
                                 Dyninst::PatchAPI::PatchMgrPtr mgr = Dyninst::PatchAPI::PatchMgrPtr(),
                                 Dyninst::PatchAPI::Patcher::Ptr patch = Dyninst::PatchAPI::Patcher::Ptr(),

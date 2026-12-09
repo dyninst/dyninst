@@ -146,12 +146,10 @@ class DYNINST_EXPORT BPatch {
        analyzed. */
     std::vector<std::string> analysisExcludePatterns_;
 
-    /* The same, matched against DT_SONAME rather than the file name.  Kept
-       apart because the two name different things: where a library sits and
-       what it calls itself. */
+    /* The same, matched against DT_SONAME rather than the file name. */
     std::vector<std::string> analysisExcludeSonames_;
 
-    /* Consulted for each object no pattern has already excluded. */
+    /* Called for each object no pattern has excluded. */
     BPatchAnalyzeObjectCallback analyzeObjectCallback_;
 
     bool instrFrames;
@@ -650,24 +648,21 @@ public:
     void  addNonReturningFunc(std::string name);
 
     //  BPatch::addAnalysisExcludePattern:
-    //  Shared objects whose name matches this shell-style wildcard pattern
-    //  (see fnmatch(3): '*', '?', '[...]') are still loaded -- their symbols,
-    //  address ranges and modules remain available -- but no CFG is built for
-    //  them up front.  This avoids the cost of parsing libraries that will
-    //  never be instrumented.
+    //  Don't parse shared objects whose name matches this wildcard pattern
+    //  (fnmatch(3): '*', '?', '[...]').  They are still loaded, with their
+    //  symbols, address ranges and modules, but no CFG is built for them.
+    //  This saves the time of parsing libraries that won't be instrumented.
     //
-    //  Their functions are not lost.  Looking one up by name parses that
-    //  function, and whatever it reaches, at the point it is asked for, and it
-    //  can then be instrumented like any other.  What exclusion costs is what
-    //  depends on having parsed the object up front: a lookup by address finds
-    //  nothing there, and the queries that enumerate rather than name, such as
-    //  BPatch_module::getProcedures, report only what has been parsed so far.
+    //  Looking up a function by name still works: it parses that function,
+    //  and the functions it calls, and it can then be instrumented.  A lookup
+    //  by address finds nothing in the object, and calls that list functions,
+    //  such as BPatch_module::getProcedures, report only those parsed so far.
     //
-    //  The pattern is matched against both the object's full path and its base
+    //  The pattern is matched against the object's full path and its base
     //  name, so "libLLVM.so*" matches "/usr/lib64/libLLVM.so.23.0git".
     //
     //  The executable and the Dyninst runtime library are never excluded.
-    //  Patterns must be added before the process or binary is created.
+    //  Add patterns before the process or binary is created.
 
     void  addAnalysisExcludePattern(const char *pattern);
 
@@ -678,11 +673,10 @@ public:
 
     //  BPatch::addAnalysisExcludeSoname:
     //  As addAnalysisExcludePattern, but matched against the object's
-    //  DT_SONAME instead of its file name.  That is the name the object calls
-    //  itself and the name other objects link against, so it does not change
-    //  with the path the library happened to be found at, and it is set even
-    //  when the file has been renamed.  An object with no DT_SONAME -- an
-    //  executable, or a library built without one -- matches nothing here.
+    //  DT_SONAME instead of its file name.  The SONAME is the name other
+    //  objects link against, so it doesn't depend on where the library was
+    //  found or what the file is called.  An object with no DT_SONAME, such
+    //  as an executable, matches nothing here.
 
     void  addAnalysisExcludeSoname(const char *pattern);
 
@@ -692,39 +686,32 @@ public:
     void  clearAnalysisExcludeSonames();
 
     //  BPatch::analysisExcluded:
-    //  True if \p name matches any pattern added by addAnalysisExcludePattern.
-    //  This asks only about the name, so it can be called before an object has
-    //  been opened.
+    //  True if \p name matches a pattern added by addAnalysisExcludePattern.
+    //  It needs only the name, so it works before the object is opened.
 
     bool  analysisExcluded(const char *name) const;
 
     //  BPatch::analysisExcluded:
-    //  Whether this object is excluded from analysis.  This is the decision
-    //  Dyninst itself makes, and it is made from the object rather than from a
-    //  name: it applies the name patterns above to the object's path and base
-    //  name, and any further filter registered through the calls below.  A
-    //  caller can use it to ask what Dyninst would decide about an object it
-    //  has already opened.
+    //  True if Dyninst excludes this object from analysis.  It applies the
+    //  file name and SONAME patterns, then the callback registered below:
+    //  the same test Dyninst uses when it loads the object.
 
     bool  analysisExcluded(Dyninst::SymtabAPI::Symtab *symtab) const;
 
     //  BPatch::registerAnalyzeObjectCallback:
-    //  Register a filter deciding whether a shared object is analyzed, and
-    //  return the one it replaces, or NULL.  Where the patterns above match a
-    //  name known in advance, this decides from the object itself: it is
-    //  passed the Symtab, so it can consult the size of the symbol table, or
-    //  anything else SymtabAPI exposes.  Skipping every library above some
-    //  number of functions, say, cannot be written as a pattern.
+    //  Register a callback that decides whether a shared object is analyzed,
+    //  and return the one it replaces, or nullptr.  It is passed the object's
+    //  Symtab, so it can decide on things a name pattern can't express, such
+    //  as skipping every library with more than some number of functions.
     //
-    //  It is consulted by analysisExcluded(Symtab *), so it sees only objects
-    //  no pattern has already excluded, and never the executable or the
-    //  Dyninst runtime library.  It runs inside the load path, so it must not
-    //  call back into Dyninst.
+    //  It is called only for objects no pattern has excluded, and never for
+    //  the executable or the Dyninst runtime library.  It runs while the
+    //  object is being loaded, so it must not call back into Dyninst.
 
     BPatchAnalyzeObjectCallback registerAnalyzeObjectCallback(BPatchAnalyzeObjectCallback func);
 
     //  BPatch::getAnalyzeObjectCallback:
-    //  Return the currently registered filter, or NULL if there is none.
+    //  Return the registered callback, or nullptr if there is none.
 
     BPatchAnalyzeObjectCallback getAnalyzeObjectCallback() const;
 };

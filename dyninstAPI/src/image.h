@@ -259,10 +259,9 @@ class image : public codeRange {
    friend class image_variable;
    friend class Dyninst::DyninstAPI::DynCFGFactory;
  public:
-   // mayExclude is false for an object the caller named outright: the target
-   // of a binary rewrite is instrumented even when a pattern also matches it.
-   // The executable and the Dyninst runtime library are never excluded
-   // either, whatever is passed here.
+   // mayExclude is false for a file the caller named: a rewrite instruments
+   // its target even when a pattern matches it.  The executable and the
+   // Dyninst runtime library are never excluded, whatever is passed here.
    static image *parseImage(fileDescriptor &desc, 
                             BPatch_hybridMode mode,
                             bool parseGaps,
@@ -286,9 +285,9 @@ class image : public codeRange {
    void analyzeIfNeeded();
    bool analysisExcluded() const { return analysisExcluded_; }
    parse_func *parseExcludedFunction(Dyninst::SymtabAPI::Function *symFunc);
-   // The function this image made for symFunc, or NULL.  Images of the same
-   // file share its Symtab, so one SymtabAPI::Function can have a parse_func
-   // in each of them.
+   // The function this image made for symFunc, or nullptr.  Images of the
+   // same file share its Symtab, so one SymtabAPI::Function can have a
+   // parse_func in each of them.
    parse_func *findParseFunc(Dyninst::SymtabAPI::Function *symFunc) const;
    void addParseFunc(Dyninst::SymtabAPI::Function *symFunc, parse_func *func);
    void checkPowerPreamble(parse_func *funct,
@@ -514,8 +513,8 @@ class image : public codeRange {
 
    int refCount;
    imageParseState_t parseState_;
-   // Excluded from analysis: no CFG was built up front.  A function is
-   // parsed on demand when it is looked up by name.
+   // Excluded from analysis: no CFG was built.  A function is parsed when
+   // it is looked up by name.
    bool analysisExcluded_;
    bool parseGaps_;
    BPatch_hybridMode mode_;

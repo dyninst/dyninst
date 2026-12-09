@@ -267,7 +267,7 @@ registerAnalyzeObjectCallback(BPatchAnalyzeObjectCallback func);
 
 \apidesc{
 Register a callback that decides whether a shared object is analyzed, and return the
-previously registered callback, or NULL. Where \code{addAnalysisExcludePattern} matches on a
+previously registered callback, or \code{nullptr}. Where \code{addAnalysisExcludePattern} matches on a
 name known in advance, this decides from the object's contents: the callback is passed that
 object's \code{Symtab}, so it can consult the size of the symbol table --
 \code{getAllFunctionsRef().size()} -- or anything else SymtabAPI exposes. Skipping every
@@ -293,7 +293,7 @@ BPatchAnalyzeObjectCallback getAnalyzeObjectCallback() const;
 \end{apient}
 
 \apidesc{
-Return the currently registered analysis callback, or NULL if none has been registered.
+Return the currently registered analysis callback, or \code{nullptr} if none has been registered.
 }
 
 \begin{apient}

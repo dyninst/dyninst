@@ -323,11 +323,12 @@ BinaryEdit *BinaryEdit::openFile(const std::string &file,
 
     BinaryEdit *newBinaryEdit = new BinaryEdit();
 
-    // The file the caller named is always analyzed; only the dependencies
-    // pulled in behind it are subject to the exclusion patterns.
-    newBinaryEdit->mobj = mapped_object::createMappedObject(desc, newBinaryEdit,
-                                                           BPatch_normalMode,
-                                                           true, isDependency);
+    // The file the caller named is always analyzed; only its dependencies
+    // can be excluded.
+    bool const parseGaps{true};
+    bool const mayExclude{isDependency};
+    newBinaryEdit->mobj = mapped_object::createMappedObject(
+        desc, newBinaryEdit, BPatch_normalMode, parseGaps, mayExclude);
     if (!newBinaryEdit->mobj) {
         startup_printf("%s[%d]: failed to create mapped object for %s\n",
                        FILE__, __LINE__, file.c_str());
@@ -399,7 +400,9 @@ mapped_object *BinaryEdit::openResolvedLibraryName(std::string filename, std::ma
      */
     std::map<std::string, BinaryEdit *> retMap;
     assert(mgr());
-    BinaryEdit *temp = BinaryEdit::openFile(filename, mgr(), patcher(), "", true);
+    bool const isDependency{true};
+    BinaryEdit *temp = BinaryEdit::openFile(filename, mgr(), patcher(), "",
+                                            isDependency);
 
     if( temp && temp->getAddressWidth() == getAddressWidth() ) {
        allOpened.insert(std::make_pair(filename, temp));
