@@ -637,7 +637,7 @@ bool AddressSpace::inferiorExpandBlock(heapItem *h,
 bool AddressSpace::findFuncsByAll(const std::string &funcname,
                                   std::vector<func_instance *> &res,
                                   const std::string &libname,
-                                  bool includePLTStubs) { // libname = "", btw
+                                  bool includePLTStubs) {
     
    unsigned starting_entries = res.size(); // We'll return true if we find something
    for (unsigned i = 0; i < mapped_objects.size(); i++) {
@@ -693,7 +693,7 @@ bool AddressSpace::findFuncsByPretty(const std::string &funcname,
 bool AddressSpace::findFuncsByMangled(const std::string &funcname,
                                       std::vector<func_instance *> &res,
                                       const std::string &libname,
-                                      bool includePLTStubs) { // libname = "", btw
+                                      bool includePLTStubs) {
    unsigned starting_entries = res.size(); // We'll return true if we find something
 
    for (unsigned i = 0; i < mapped_objects.size(); i++) {
