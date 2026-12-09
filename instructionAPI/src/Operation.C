@@ -314,9 +314,14 @@ namespace Dyninst { namespace InstructionAPI {
 
   namespace {
     // Every register of `arch` an e_undecoded instruction reads and writes:
-    // the base registers a RegisterAST can hold, except the PC.  Built once
-    // per architecture; every e_undecoded Operation returns this set itself
-    // from implicitReads() and implicitWrites().
+    // the base registers a RegisterAST can hold, except the PC.  Such an
+    // instruction, which only an unknown-instruction callback could decode,
+    // has no operands, so it is treated as reading and writing every
+    // register; analyses that use these sets, like liveness and stack
+    // analysis, then stay correct.  The PC is left out: it is never a control
+    // transfer, and dyninstAPI does not relocate a function that contains
+    // one.  Built once per architecture; every e_undecoded Operation returns
+    // this set itself from implicitReads() and implicitWrites().
     Operation::registerSet const& undecoded_registers(Architecture arch)
     {
       // A set is never changed once built, and std::map keeps its elements
@@ -357,12 +362,7 @@ namespace Dyninst { namespace InstructionAPI {
   }
 
   void Operation::SetUpNonOperandData() {
-    // An instruction only an unknown-instruction callback could decode
-    // (e_undecoded), on any architecture, has no operands.  Treat it as
-    // reading and writing every register, so analyses that use these sets,
-    // like liveness and stack analysis, stay correct.  The PC is left out:
-    // such an instruction is never a control transfer, and dyninstAPI does
-    // not relocate a function that contains one.
+    // e_undecoded uses the shared set from undecoded_registers().
     if (operationID == e_undecoded)  {
       return;
     }
