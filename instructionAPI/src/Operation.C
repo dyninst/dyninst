@@ -302,6 +302,35 @@ namespace Dyninst { namespace InstructionAPI {
     }
   }
 
+  namespace {
+    // Every register of `arch` an e_undecoded instruction reads and writes:
+    // the base registers a RegisterAST can hold, except the PC.  Like the
+    // other implicit registers in op_data(), they are built once per
+    // architecture and shared by every Operation that uses them.
+    Operation::registerSet const& undecoded_registers(Architecture arch)
+    {
+      static std::mutex lock{};
+      static std::map<Architecture, Operation::registerSet> sets{};
+      std::lock_guard<std::mutex> const guard{lock};
+      auto const found = sets.find(arch);
+      if (found != sets.end())  {
+        return found->second;
+      }
+      std::set<MachRegister> bases{};
+      for (MachRegister const& r : MachRegister::getAllRegistersForArch(arch))  {
+        MachRegister const base{r.getBaseRegister()};
+        if (!base.isPC() && has_ast_size(base))  {
+          bases.insert(base);
+        }
+      }
+      Operation::registerSet regs{};
+      for (MachRegister const& r : bases)  {
+        regs.insert(makeRegFromID(r));
+      }
+      return sets.emplace(arch, std::move(regs)).first->second;
+    }
+  }
+
   void Operation::SetUpNonOperandData() {
     // An instruction only an unknown-instruction callback could decode
     // (e_undecoded), on any architecture, has no operands.  Treat it as
@@ -311,17 +340,9 @@ namespace Dyninst { namespace InstructionAPI {
     // not relocate a function that contains one.
     if (operationID == e_undecoded)  {
       std::call_once(data_initialized, [&]() {
-        std::set<MachRegister> bases{};
-        for (MachRegister const& r : MachRegister::getAllRegistersForArch(archDecodedFrom))  {
-          MachRegister const base{r.getBaseRegister()};
-          if (!base.isPC() && has_ast_size(base))  {
-            bases.insert(base);
-          }
-        }
-        for (MachRegister const& r : bases)  {
-          otherRead.insert(makeRegFromID(r));
-          otherWritten.insert(makeRegFromID(r));
-        }
+        Operation::registerSet const& regs{undecoded_registers(archDecodedFrom)};
+        otherRead = regs;
+        otherWritten = regs;
       });
       return;
     }
