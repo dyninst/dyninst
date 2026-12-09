@@ -6,9 +6,8 @@
 // target, so it runs only on binaries of an architecture this build generates
 // code for; ctest reports the others as skipped.
 //
-// What it adds over the other two is the layer: a stub reaches BPatch as a
-// PLTFunction made by DynCFGFactory::mkfunc from the relocation Symtab holds,
-// by way of the linkage table, and nothing below here exercises that.
+// Unlike the other two, it checks the PLTFunction that DynCFGFactory::mkfunc
+// builds for each stub.
 //
 //   plt_stubs_image <binary> <linkage file>
 
@@ -55,9 +54,8 @@ int main(int argc, char **argv)
       failures++;
       continue;
     }
-    // A stub whose relocation was not found keeps the name the parser invents
-    // for code it reached without one, so the comparison catches that as well
-    // as a wrong address.
+    // A stub whose relocation wasn't found is named targ<address>, so this
+    // catches that as well as a wrong address.
     if (f->getName() != want.second)  {
       std::cerr << "0x" << std::hex << want.first << std::dec << ": expected "
                 << want.second << ", found " << f->getName() << '\n';
