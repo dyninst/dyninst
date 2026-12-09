@@ -16,7 +16,7 @@ jobs:
       contents: read
     steps:
       - name: Delete workflow runs
-        uses: Mattraks/delete-workflow-runs@0cf693bc9909e5e867ee8f27b813224ba862939c # main
+        uses: Mattraks/delete-workflow-runs@c732c95b191c298ce24f13aedb218cddf75a2d88 # main
         with:
           token: ${{ secrets.github_token }}
           repository: ${{ github.repository }}
