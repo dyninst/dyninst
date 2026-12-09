@@ -86,7 +86,8 @@ namespace Dyninst { namespace InstructionAPI {
 
       // Install Dyninst's built-in callback, which uses Zydis to find the
       // length and mnemonic of an x86-64 instruction and returns e_undecoded
-      // (or an invalid instruction for a control transfer).  Only x86-64
+      // (or Instruction{} for a control transfer, so the decoder's own invalid
+      // instruction is used and the parser ends the block there).  Only x86-64
       // decoders use it; a callback set with register_callback() is used by
       // decoders of every architecture.  A build with Zydis installs it by
       // default.  Returns false, and changes nothing, if Dyninst was built
