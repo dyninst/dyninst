@@ -8,7 +8,8 @@ dyninst_add_test_executable(
 )
 if(TARGET stringConstant_mutatee)
   # The rewritten mutatee calls probe through its dynamic symbol table on aarch64
-  # (#2654).
+  # (#2654). Remove this once #2654 is fixed, so that the test covers a call to
+  # a function that isn't exported.
   set_target_properties(stringConstant_mutatee PROPERTIES ENABLE_EXPORTS ON)
 endif()
 
