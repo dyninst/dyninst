@@ -1,6 +1,7 @@
 include_guard(GLOBAL)
 
 add_subdirectory(aarch64_tramp_spr)
+add_subdirectory(call_args)
 add_subdirectory(ZydisUnknownInsn)
 add_subdirectory(ASTs/operandAST)
 add_subdirectory(parsing/sharedLoopBlock)
