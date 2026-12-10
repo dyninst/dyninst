@@ -2,7 +2,8 @@ include_guard(GLOBAL)
 
 dyninst_add_test_executable(call_args_mutatee SOURCE_FILES mutatee.c)
 if(TARGET call_args_mutatee)
-  # The rewritten mutatee calls check through its dynamic symbol table.
+  # The rewritten mutatee calls expect_four, record_and_double and
+  # record_and_triple through its dynamic symbol table.
   set_target_properties(call_args_mutatee PROPERTIES ENABLE_EXPORTS ON)
 endif()
 
