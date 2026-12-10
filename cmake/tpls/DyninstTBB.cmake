@@ -22,7 +22,6 @@ set(_min_version 2019.9)
 
 if(TBB_ROOT_DIR)
   set(TBB_ROOT ${TBB_ROOT_DIR})
-  mark_as_advanced(TBB_ROOT)
   set(_find_path_args NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH)
 endif()
 

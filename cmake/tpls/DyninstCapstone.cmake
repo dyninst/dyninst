@@ -25,18 +25,16 @@ endif()
 
 if(capstone_ROOT_DIR)
   set(Capstone_ROOT_DIR ${capstone_ROOT_DIR})
-  mark_as_advanced(Capstone_ROOT_DIR)
 endif()
 
 if(Capstone_ROOT_DIR)
   set(capstone_ROOT ${Capstone_ROOT_DIR})
-  mark_as_advanced(CAPSTONE_ROOT)
   set(capstone_DIR ${Capstone_ROOT_DIR})
-  mark_as_advanced(capstone_DIR)
   set(_find_path_args NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH)
 endif()
 
 find_package(capstone REQUIRED ${_find_path_args})
+mark_as_advanced(capstone_DIR)
 
 # Only major versions of Capstone are compatible, but we can use anything newer than
 # the required minimum version.

@@ -27,9 +27,7 @@ endif()
 
 if(Valgrind_ROOT_DIR)
   set(Valgrind_NO_SYSTEM_PATHS ON)
-  mark_as_advanced(Valgrind_NO_SYSTEM_PATHS)
   set(Valgrind_ROOT ${Valgrind_ROOT_DIR})
-  mark_as_advanced(Valgrind_ROOT)
 endif()
 
 find_package(Valgrind REQUIRED)
