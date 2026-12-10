@@ -7,4 +7,11 @@ dyninst_add_test(
   DEPS instructionAPI
 )
 
+dyninst_add_test(
+  instructionAPI_unknown_instruction_callback
+  TYPE unit
+  SOURCE_FILES unknown-instruction-callback.cpp
+  DEPS instructionAPI
+)
+
 add_subdirectory(AST)

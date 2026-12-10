@@ -175,6 +175,8 @@ X86InstructionKind RoseInsnX86Factory::convertKind(entryID opcode, prefixEntryID
             return x86_prefetchw;
         case e_No_Entry:
             return x86_unknown_instruction;
+        case e_undecoded:
+            return x86_unknown_instruction;
         case e_aaa:
             return x86_aaa;
         case e_aad:

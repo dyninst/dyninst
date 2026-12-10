@@ -79,13 +79,27 @@ namespace Dyninst { namespace InstructionAPI {
     return *this;
   }
 
+  namespace {
+    Operation::registerSet const& undecoded_registers(Architecture arch);
+    Operation::registerSet build_undecoded_registers(Architecture arch);
+  }
+
+  // An e_undecoded instruction reads and writes the same registers as every
+  // other e_undecoded instruction of its architecture, so it uses the shared
+  // set (undecoded_registers) instead of a copy of its own.
   const Operation::registerSet& Operation::implicitReads() {
+    if(operationID == e_undecoded) {
+      return undecoded_registers(archDecodedFrom);
+    }
     SetUpNonOperandData();
 
     return otherRead;
   }
 
   const Operation::registerSet& Operation::implicitWrites() {
+    if(operationID == e_undecoded) {
+      return undecoded_registers(archDecodedFrom);
+    }
     SetUpNonOperandData();
 
     return otherWritten;
@@ -93,9 +107,7 @@ namespace Dyninst { namespace InstructionAPI {
 
   bool Operation::isRead(Expression::Ptr candidate) {
 
-    SetUpNonOperandData();
-
-    for(RegisterAST::Ptr const& r : otherRead) {
+    for(RegisterAST::Ptr const& r : implicitReads()) {
       if(*candidate == *r) {
         return true;
       }
@@ -120,9 +132,7 @@ namespace Dyninst { namespace InstructionAPI {
 
   bool Operation::isWritten(Expression::Ptr candidate) {
 
-    SetUpNonOperandData();
-
-    for(RegisterAST::Ptr const& r : otherWritten) {
+    for(RegisterAST::Ptr const& r : implicitWrites()) {
       if(*candidate == *r) {
         return true;
       }
@@ -275,7 +285,87 @@ namespace Dyninst { namespace InstructionAPI {
     }
   }
 
+  namespace {
+    // True if a RegisterAST can hold the register: its size is one of those
+    // sizeToResult() in Expression.C accepts.  A few aarch64 SVE registers
+    // (p0-p15, ffr) are too large; no instruction names them, so no
+    // analysis tracks them.
+    bool has_ast_size(MachRegister r)
+    {
+      switch (r.size())  {
+        case 0:
+        case 1:
+        case 2:
+        case 4:
+        case 6:
+        case 8:
+        case 10:
+        case 12:
+        case 16:
+        case 32:
+        case 64:
+        case 128:
+          return true;
+        default:
+          return false;
+      }
+    }
+  }
+
+  namespace {
+    // Every register of `arch` an e_undecoded instruction reads and writes:
+    // the base registers a RegisterAST can hold, except the PC.  Such an
+    // instruction, which only an unknown-instruction callback could decode,
+    // has no operands, so it is treated as reading and writing every
+    // register; analyses that use these sets, like liveness and stack
+    // analysis, then stay correct.  The PC is left out: it is never a control
+    // transfer, and dyninstAPI does not relocate a function that contains
+    // one.  Built once per architecture; every e_undecoded Operation returns
+    // this set itself from implicitReads() and implicitWrites().
+    Operation::registerSet const& undecoded_registers(Architecture arch)
+    {
+      // A set is never changed once built, and std::map keeps its elements
+      // in place when another is added, so a reference stays valid without
+      // the lock; each thread remembers the last one it looked up.
+      thread_local Architecture last_arch{Arch_none};
+      thread_local Operation::registerSet const* last_set{nullptr};
+      if (last_set != nullptr && last_arch == arch)  {
+        return *last_set;
+      }
+      static std::mutex lock{};
+      static std::map<Architecture, Operation::registerSet> sets{};
+      std::lock_guard<std::mutex> const guard{lock};
+      auto found = sets.find(arch);
+      if (found == sets.end())  {
+        found = sets.emplace(arch, build_undecoded_registers(arch)).first;
+      }
+      last_arch = arch;
+      last_set = &found->second;
+      return found->second;
+    }
+
+    Operation::registerSet build_undecoded_registers(Architecture arch)
+    {
+      std::set<MachRegister> bases{};
+      for (MachRegister const& r : MachRegister::getAllRegistersForArch(arch))  {
+        MachRegister const base{r.getBaseRegister()};
+        if (!base.isPC() && has_ast_size(base))  {
+          bases.insert(base);
+        }
+      }
+      Operation::registerSet regs{};
+      for (MachRegister const& r : bases)  {
+        regs.insert(makeRegFromID(r));
+      }
+      return regs;
+    }
+  }
+
   void Operation::SetUpNonOperandData() {
+    // e_undecoded uses the shared set from undecoded_registers().
+    if (operationID == e_undecoded)  {
+      return;
+    }
     if(archDecodedFrom != Arch_x86 && archDecodedFrom != Arch_x86_64)
       return;
     std::call_once(data_initialized, [&]() {

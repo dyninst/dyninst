@@ -58,6 +58,7 @@ class mnemonics:
             "ret_far",
             "ret_near",
             "lcall",
+            "undecoded",  # for every architecture; see InstructionDecoder.h
         ]
 
         _ignored = [

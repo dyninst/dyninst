@@ -143,6 +143,15 @@ bool parse_func::isInstrumentable() {
   if(hasUnresolvedCF()) {
     return false;
   }
+
+  // An instruction only an unknown-instruction callback could decode has
+  // no operands, so relocation can't tell whether it uses a PC-relative
+  // address that would need adjusting.
+  for (auto *b : blocks())  {
+    if (static_cast<parse_block *>(b)->hasUndecodedInsn())  {
+      return false;
+    }
+  }
   return true;
 }
 

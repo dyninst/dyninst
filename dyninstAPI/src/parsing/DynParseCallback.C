@@ -2,6 +2,7 @@
 #include "DynCommon.h"
 #include "DynParseCallback.h"
 #include "debug.h"
+#include "entryIDs.h"
 #include "image.h"
 #include "mapped_object.h"
 #include "parse_block.h"
@@ -34,8 +35,12 @@ namespace Dyninst { namespace DyninstAPI {
         ->hasWeirdInsns();
   }
 
-  void DynParseCallback::instruction_cb(ParseAPI::Function *f, ParseAPI::Block *, Address,
+  void DynParseCallback::instruction_cb(ParseAPI::Function *f, ParseAPI::Block *b, Address,
                                         insn_details *det) {
+    if (det->insn->getInstruction().getOperation().getID() == e_undecoded)  {
+      SCAST_PB(b)->setHasUndecodedInsn();
+    }
+
     switch(f->isrc()->getArch()) {
     case Arch_none:
     case Arch_x86:
@@ -117,6 +122,10 @@ namespace Dyninst { namespace DyninstAPI {
     }
     if (SCAST_PB(first)->needsRelocation()) {
       SCAST_PB(second)->markAsNeedingRelocation();
+    }
+    // The flag doesn't say where the instruction is, so both halves keep it.
+    if (SCAST_PB(first)->hasUndecodedInsn())  {
+      SCAST_PB(second)->setHasUndecodedInsn();
     }
     // parse_block::canBeRelocated_ doesn't need to be set, it's only ever
     //  true for the sink block, which is never split
