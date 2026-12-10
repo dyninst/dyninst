@@ -42,6 +42,7 @@ set(
   CACHE STRING
   "The C++ standard library to use; only affects LLVM-based compilers"
 )
+set_property(CACHE DYNINST_CXXSTDLIB PROPERTY STRINGS libstdc++ libc++)
 mark_as_advanced(DYNINST_CXXSTDLIB)
 
 option(

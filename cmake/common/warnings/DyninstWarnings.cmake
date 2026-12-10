@@ -54,6 +54,14 @@ while(DEFINED _dyninst_warning_level_${_max_level})
 endwhile()
 math(EXPR _max_level "${_max_level} - 1")
 
+# The choices for DYNINST_WARNING_LEVEL; empty is the project's default
+set(_levels "")
+foreach(_l RANGE 0 ${_max_level})
+  list(APPEND _levels ${_l})
+endforeach()
+set_property(CACHE DYNINST_WARNING_LEVEL PROPERTY STRINGS "" ${_levels} max)
+unset(_levels)
+
 # The level: DYNINST_WARNING_LEVEL when the user sets it, else the repository's
 # REQUESTED_WARNING_LEVEL, else the highest
 if(NOT "${DYNINST_WARNING_LEVEL}" STREQUAL "")

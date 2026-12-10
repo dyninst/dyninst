@@ -10,7 +10,12 @@
 #
 
 set(DYNINST_CXX_LANGUAGE_STANDARD "11" CACHE STRING "C++ language standard version.")
+set_property(
+  CACHE DYNINST_CXX_LANGUAGE_STANDARD
+  PROPERTY STRINGS 11 14 17 20 23 26
+)
 set(DYNINST_C_LANGUAGE_STANDARD "11" CACHE STRING "C language standard version.")
+set_property(CACHE DYNINST_C_LANGUAGE_STANDARD PROPERTY STRINGS 11 17 23)
 
 #
 # --------  C++ language features ----------------
