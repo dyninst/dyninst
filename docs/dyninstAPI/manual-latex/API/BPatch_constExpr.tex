@@ -17,4 +17,6 @@
   string beginning at the location pointed to by the parameter is copied
   into the application's address space, and the \code{BPatch\_constExpr}
   that is created refers to the location to which the string was copied.
+  Snippets with the same string share one copy; the mutatee should not
+  modify it.
 }
