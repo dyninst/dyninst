@@ -20,6 +20,7 @@ set(
   CACHE STRING
   "Additional warning options to enable if available.  ;-separated without leading '-' (Wopt1[;Wopt2]...)."
 )
+mark_as_advanced(DYNINST_EXTRA_WARNINGS)
 
 option(DYNINST_WARNINGS_AS_ERRORS "Treat compilation warnings as errors" OFF)
 
@@ -29,6 +30,7 @@ set(
   CACHE STRING
   "Warning level: 0 for none up to the highest, or max.  Empty for the project's default."
 )
+mark_as_advanced(DYNINST_WARNING_LEVEL)
 
 set(_project_warning_flags ${REQUESTED_WARNING_FLAGS})
 
