@@ -49,7 +49,7 @@ if(_test_flag STREQUAL "UNIT")
 else()
   message(
     FATAL_ERROR
-    "Unknown test type '${DYNINST_ENABLE_TESTS}'. Must be one of ${_dyninst_test_types}"
+    "Unknown test type '${DYNINST_ENABLE_TESTS}'. Must be one of ${_dyninst_test_types_text}, or ON (UNIT)"
   )
 endif()
 
