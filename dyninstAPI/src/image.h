@@ -259,9 +259,13 @@ class image : public codeRange {
    friend class image_variable;
    friend class Dyninst::DyninstAPI::DynCFGFactory;
  public:
+   // mayExclude is false for a file the caller named: a rewrite instruments
+   // its target even when a pattern matches it.  The executable and the
+   // Dyninst runtime library are never excluded, whatever is passed here.
    static image *parseImage(fileDescriptor &desc, 
                             BPatch_hybridMode mode,
-                            bool parseGaps);
+                            bool parseGaps,
+                            bool mayExclude = true);
 
    // And to get rid of them if we need to re-parse
    static void removeImage(image *img);
@@ -272,11 +276,22 @@ class image : public codeRange {
       return this; 
    }
 
+   // mayExclude as in parseImage above.
    image(fileDescriptor &desc, bool &err, 
          BPatch_hybridMode mode,
-         bool parseGaps);
+         bool parseGaps,
+         bool mayExclude = true);
 
    void analyzeIfNeeded();
+   bool analysisExcluded() const { return analysisExcluded_; }
+   parse_func *parseExcludedFunction(Dyninst::SymtabAPI::Function *symFunc);
+   // The function this image made for symFunc, or nullptr.  Images of the
+   // same file share its Symtab, so one SymtabAPI::Function can have a
+   // parse_func in each of them.
+   parse_func *findParseFunc(Dyninst::SymtabAPI::Function *symFunc) const;
+   void addParseFunc(Dyninst::SymtabAPI::Function *symFunc, parse_func *func);
+   void checkPowerPreamble(parse_func *funct,
+                           const std::map<uint64_t, parse_func *> *overlaps);
    bool isParsed() { return parseState_ == analyzed; }
    parse_func* addFunction(Address functionEntryAddr, const char *name=NULL);
 
@@ -497,11 +512,17 @@ class image : public codeRange {
 
    int refCount;
    imageParseState_t parseState_;
+   // Excluded from analysis: no CFG was built.  A function is parsed when
+   // it is looked up by name.
+   bool analysisExcluded_;
    bool parseGaps_;
    BPatch_hybridMode mode_;
    Dyninst::Architecture arch;
 
    dyn_hash_map<string, parse_func*> plt_parse_funcs;
+
+   // See findParseFunc.
+   std::unordered_map<Dyninst::SymtabAPI::Function *, parse_func *> parseFuncs_;
 
 };
 
