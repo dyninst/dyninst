@@ -29,7 +29,6 @@ endif()
 
 if(PeParse_ROOT_DIR)
   set(pe-parse_ROOT "${PeParse_ROOT_DIR}")
-  mark_as_advanced(pe-parse_ROOT)
   set(_find_path_args NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH)
 endif()
 

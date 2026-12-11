@@ -27,9 +27,7 @@ endif()
 
 if(LibIberty_ROOT_DIR)
   set(LibIberty_NO_SYSTEM_PATHS ON)
-  mark_as_advanced(LibIberty_NO_SYSTEM_PATHS)
   set(LibIberty_ROOT ${LibIberty_ROOT_DIR})
-  mark_as_advanced(LibIberty_ROOT)
 endif()
 
 find_package(LibIberty REQUIRED)

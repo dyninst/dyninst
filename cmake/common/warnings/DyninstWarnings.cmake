@@ -20,6 +20,7 @@ set(
   CACHE STRING
   "Additional warning options to enable if available.  ;-separated without leading '-' (Wopt1[;Wopt2]...)."
 )
+mark_as_advanced(DYNINST_EXTRA_WARNINGS)
 
 option(DYNINST_WARNINGS_AS_ERRORS "Treat compilation warnings as errors" OFF)
 
@@ -29,6 +30,7 @@ set(
   CACHE STRING
   "Warning level: 0 for none up to the highest, or max.  Empty for the project's default."
 )
+mark_as_advanced(DYNINST_WARNING_LEVEL)
 
 set(_project_warning_flags ${REQUESTED_WARNING_FLAGS})
 
@@ -53,6 +55,14 @@ while(DEFINED _dyninst_warning_level_${_max_level})
   math(EXPR _max_level "${_max_level} + 1")
 endwhile()
 math(EXPR _max_level "${_max_level} - 1")
+
+# The choices for DYNINST_WARNING_LEVEL; empty is the project's default
+set(_levels "")
+foreach(_l RANGE 0 ${_max_level})
+  list(APPEND _levels ${_l})
+endforeach()
+set_property(CACHE DYNINST_WARNING_LEVEL PROPERTY STRINGS "" ${_levels} max)
+unset(_levels)
 
 # The level: DYNINST_WARNING_LEVEL when the user sets it, else the repository's
 # REQUESTED_WARNING_LEVEL, else the highest

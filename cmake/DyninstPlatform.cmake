@@ -28,6 +28,9 @@ set(
   "amdgpu_gfx950"
 )
 
+# The choices for the DYNINST_CODEGEN_ARCH option; empty is the host's
+set_property(CACHE DYNINST_CODEGEN_ARCH PROPERTY STRINGS "" ${DYNINST_CODEGEN_ARCHES})
+
 # Also supported are aliases for an architecture, as `uname -m` or DYNINST_CODEGEN_ARCH
 # may give it.
 # For each <alias> of a canonical <arch>, set _dyninst_arch_alias_<alias> to <arch>.
