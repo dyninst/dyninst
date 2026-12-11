@@ -74,3 +74,9 @@ add_library(opcode_tests OBJECT opcode_tests.cpp opcode_tests.h)
 target_compile_options(opcode_tests PRIVATE ${SUPPORTED_CXX_WARNING_FLAGS})
 target_link_libraries(opcode_tests PRIVATE instructionAPI)
 target_include_directories(opcode_tests PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# Reads the .expected and .linkage files beside the PLT stub binaries
+add_library(plt_expectations OBJECT plt_expectations.cpp plt_expectations.h)
+target_compile_options(plt_expectations PRIVATE ${SUPPORTED_CXX_WARNING_FLAGS})
+target_link_libraries(plt_expectations PRIVATE common)
+target_include_directories(plt_expectations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

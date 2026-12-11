@@ -161,6 +161,8 @@ public:
     virtual Offset getInitAddr() const { return 0; }
     virtual Offset getFiniAddr() const { return 0; }
     virtual Offset getDynamicAddr() const { return 0; }
+    // The address DT_PLTGOT gives, or zero when the object has none.
+    virtual Offset getPltGotAddr() const { return 0; }
 
     virtual void *getElfHandle() { return NULL; }
     virtual LineInformation* parseLineInfoForObject(StringTablePtr) { return NULL; }
