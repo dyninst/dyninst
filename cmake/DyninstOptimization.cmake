@@ -71,15 +71,18 @@ if("${CMAKE_CXX_COMPILER_ID}" IN_LIST _linux_compilers)
     endif()
 
     # Split rarely-run code, such as error paths, out of hot functions, as gcc
-    # does by default.  It's an option of LLVM's code generation, so it goes to
-    # the compiler; GNU ld rejects it.  SHELL: keeps CMake from merging this
-    # -mllvm with any other.
-    list(APPEND DYNINST_CXX_FLAGS "SHELL:-mllvm -hot-cold-split=true")
+    # does by default.  The split happens where machine code is made: when
+    # compiling, or, with LTO, when linking.  SHELL: keeps CMake from merging
+    # this -mllvm with any other.
+    foreach(_bt DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+      list(APPEND DYNINST_FLAGS_${_bt} "SHELL:-mllvm -hot-cold-split=true")
+    endforeach()
 
-    # With LTO, code is generated when linking, so give the option to the LTO
-    # plugin.  -plugin-opt works with both GNU ld and lld.
-    if(DYNINST_ENABLE_LTO OR CMAKE_CXX_FLAGS MATCHES "-flto")
-      list(APPEND DYNINST_CXX_LINK_FLAGS "-Wl,-plugin-opt=-hot-cold-split=true")
+    # With LTO, give the option to the LTO plugin as well.  GNU ld takes
+    # -plugin-opt only on an LTO link, and rejects -mllvm.  LTO enabled any
+    # other way than DYNINST_ENABLE_LTO is left alone, unsplit.
+    if(DYNINST_ENABLE_LTO)
+      list(APPEND DYNINST_LINK_FLAGS "-Wl,-plugin-opt=-hot-cold-split=true")
     endif()
   endif()
 
