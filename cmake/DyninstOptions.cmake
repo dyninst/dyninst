@@ -48,10 +48,23 @@ option(
   OFF
 )
 
-set(_dyninst_test_types "ALL REGESSION INTEGRATION UNIT")
-mark_as_advanced(_dyninst_test_types)
+# Each test type includes the ones before it.  ON is accepted as UNIT.
+set(
+  _dyninst_test_types
+  OFF
+  UNIT
+  INTEGRATION
+  REGRESSION
+  ALL
+)
+list(JOIN _dyninst_test_types ", " _dyninst_test_types_text)
 
-set(DYNINST_ENABLE_TESTS "OFF" CACHE STRING "Build tests (${_dyninst_test_types})")
+set(
+  DYNINST_ENABLE_TESTS
+  "OFF"
+  CACHE STRING
+  "Tests to build: ${_dyninst_test_types_text}; each includes the ones before it"
+)
 set_property(CACHE DYNINST_ENABLE_TESTS PROPERTY STRINGS ${_dyninst_test_types})
 
 # Tests that need a feature the test host may lack. Turn one off only where the
