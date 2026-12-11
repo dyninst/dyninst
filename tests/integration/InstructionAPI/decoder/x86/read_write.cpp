@@ -17,8 +17,11 @@
  *  x86/x86_64 register read/write set tests
  *
  *  These verify the register read/write sets produced by the decoder
- *  for a mix of arithmetic, stack, control-flow, mov, SSE, and lea
- *  instructions, in both 32- and 64-bit modes.
+ *  for a mix of arithmetic, stack, control-flow, mov, SSE, lea, and
+ *  prefixed instructions, in both 32- and 64-bit modes.
+ *
+ *  One decoder decodes the whole buffer, so each instruction after a
+ *  prefixed one checks that the prefix does not carry over to it.
  */
 
 namespace di = Dyninst::InstructionAPI;
@@ -26,10 +29,10 @@ namespace di = Dyninst::InstructionAPI;
 namespace {
 
 bool run(Dyninst::Architecture arch) {
-  constexpr auto num_tests = 11;
+  constexpr auto num_tests = 17;
 
   // clang-format off
-  constexpr std::array<const uint8_t, 40> buffer = {{
+  constexpr std::array<const uint8_t, 54> buffer = {{
       0x05, 0xef, 0xbe, 0xad, 0xde,             // add eax, 0xdeadbeef
       0x50,                                     // push eax
       0x74, 0x10,                               // jz +0x10(8)
@@ -40,7 +43,14 @@ bool run(Dyninst::Architecture arch) {
       0x88, 0x55, 0xcc,                         // movb dl, -0x34(ebp)
       0xf2, 0x0f, 0x12, 0xc0,                   // movddup xmm0, xmm0
       0x66, 0x0f, 0x7c, 0xc9,                   // haddpd xmm1, xmm1
-      0x8d, 0x83, 0x18, 0xff, 0xff, 0xff        // lea -0xe8(%ebx), %eax
+      0x8d, 0x83, 0x18, 0xff, 0xff, 0xff,       // lea -0xe8(%ebx), %eax
+      0xf3, 0xa4,                               // rep movsb
+      0xc3,                                     // ret
+      0xf2, 0xae,                               // repnz scasb
+      0xc3,                                     // ret
+      0x64, 0x8b, 0x05, 0x28, 0x00, 0x00, 0x00, // mov %fs:0x28, %eax
+                                                //   (0x28(%rip) in 64-bit)
+      0xc3                                      // ret
   }};
   // clang-format on
 
@@ -75,6 +85,13 @@ bool run(Dyninst::Architecture arch) {
   auto dl = is_64 ? Dyninst::x86_64::dl : Dyninst::x86::dl;
   auto xmm0 = is_64 ? Dyninst::x86_64::xmm0 : Dyninst::x86::xmm0;
   auto xmm1 = is_64 ? Dyninst::x86_64::xmm1 : Dyninst::x86::xmm1;
+  auto cx = is_64 ? Dyninst::x86_64::rcx : Dyninst::x86::ecx;
+  auto si = is_64 ? Dyninst::x86_64::rsi : Dyninst::x86::esi;
+  auto di = is_64 ? Dyninst::x86_64::rdi : Dyninst::x86::edi;
+  auto df = is_64 ? Dyninst::x86_64::df : Dyninst::x86::df;
+  auto ds = is_64 ? Dyninst::x86_64::ds : Dyninst::x86::ds;
+  auto es = is_64 ? Dyninst::x86_64::es : Dyninst::x86::es;
+  auto fs = is_64 ? Dyninst::x86_64::fs : Dyninst::x86::fs;
 
   auto sp = Dyninst::MachRegister::getStackPointer(arch);
   auto ip = Dyninst::MachRegister::getPC(arch);
@@ -128,6 +145,34 @@ bool run(Dyninst::Architecture arch) {
   // lea -0xe8(%ebx), %eax
   expectedRead.push_back(reg_set{ebx});
   expectedWritten.push_back(reg_set{eax});
+
+  // rep movsb
+  expectedRead.push_back(reg_set{df, cx, si, di, ds, es});
+  expectedWritten.push_back(reg_set{cx, si, di});
+
+  // ret: no rep registers from the rep movsb before it
+  expectedRead.push_back(reg_set{sp});
+  expectedWritten.push_back(reg_set{sp, ip});
+
+  // repnz scasb
+  expectedRead.push_back(reg_set{df, cx, zf, al, di, es});
+  expectedWritten.push_back(reg_set{cx, di, zf, cf, sf, of, pf, af});
+
+  // ret: no repnz registers from the repnz scasb before it
+  expectedRead.push_back(reg_set{sp});
+  expectedWritten.push_back(reg_set{sp, ip});
+
+  // mov %fs:0x28, %eax (0x28(%rip) in 64-bit)
+  if(is_64) {
+    expectedRead.push_back(reg_set{fs, ip});
+  } else {
+    expectedRead.push_back(reg_set{fs});
+  }
+  expectedWritten.push_back(reg_set{eax});
+
+  // ret: no %fs from the mov before it
+  expectedRead.push_back(reg_set{sp});
+  expectedWritten.push_back(reg_set{sp, ip});
 
   if(expectedRead.size() != expectedWritten.size()) {
     std::cerr << "FATAL: expectedRead.size() != expectedWritten.size()\n";
