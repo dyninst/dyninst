@@ -2295,7 +2295,7 @@ func_instance *PCProcess::findActiveFuncByAddr(Address addr)
                 for (std::set<block_instance *>::iterator cb_iter = callerBlocks.begin();
                     cb_iter != callerBlocks.end(); ++cb_iter)
                 {
-                    if (!(*cb_iter)->containsCall()) continue;
+                    if (!(*cb_iter)->endsInCall()) continue;
                     // We have a call point; now see if it called the entry of any function
                     // that maps to a curFunc.
                     for (std::set<func_instance *>::iterator cf_iter = curFuncs.begin();

@@ -95,6 +95,10 @@ class block_instance : public Dyninst::PatchAPI::PatchBlock {
 
     func_instance *callee();
     std::string calleeName();
+    // The block ends in a call instruction: it leaves a return address, and
+    // its target can be replaced by modifyCall. containsCall() also counts
+    // system calls and tail calls, which do neither.
+    bool endsInCall() const;
     bool _ignorePowerPreamble;
     int id() const;
 

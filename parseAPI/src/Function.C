@@ -266,14 +266,14 @@ Function::blocks_int()
         if (targets.empty()) exit_func = true;
         for (auto e : targets) {
             Block *t = e->trg();
-            if(e->type() == CALL || e->interproc()) {
+            if(e->isCall() || e->interproc()) {
                 found_call = true;
             }
-            if (e->type() == CALL_FT) {
+            if (e->isCallFallthrough()) {
                 found_call_ft = true;
             }
             
-            if (e->type() == RET || !t || t->obj() != cur->obj()) {
+            if (e->isReturn() || !t || t->obj() != cur->obj()) {
                 exit_func = true;
                 break;
             }
@@ -318,18 +318,19 @@ Function::blocks_int()
                                t->start(), t->end(), (void*)e);
             }
 
-            if (e->type() == CALL_FT) {
+            if (e->isCallFallthrough()) {
                 found_call_ft = true;
             }
 
-            if(e->type() == CALL) {
+            // A system call is a call site.
+            if(e->isCall() || e->isSyscall()) {
                 parsing_printf("\t Call typed\n");
                 _call_edge_list.insert(e);
                 found_call = true;
                 continue;
             }
 
-            if(e->type() == RET) {
+            if(e->isReturn()) {
                 link_return = true;
                 exits_func = true;
                 parsing_printf("Block has return edge\n");
@@ -341,7 +342,7 @@ Function::blocks_int()
             }
 
             /* Handle tailcall edges */
-            if(e->interproc()) {
+            if(e->isTailCall()) {
                 parsing_printf("\t Interprocedural\n");
                 _call_edge_list.insert(e);
                 found_call = true;
@@ -406,6 +407,8 @@ Function::delayed_link_return(CodeObject * o, Block * retblk)
 {
     boost::lock_guard<Function> g(*this);
     bool link_entry = false;
+    // A conditional return (ppc beqlr) may also fall through.
+    bool cond_ret = false;
     Block::edgelist::const_iterator eit;
     dyn_hash_map<Address,bool> linked;
     {
@@ -414,6 +417,8 @@ Function::delayed_link_return(CodeObject * o, Block * retblk)
         for( ; eit != retblk->targets().end(); ++eit) {
             Edge * e = *eit;
             linked[e->trg_addr()] = true;
+            if(e->isReturn() && e->isConditional())
+                cond_ret = true;
         }
 
     }
@@ -422,7 +427,7 @@ Function::delayed_link_return(CodeObject * o, Block * retblk)
     eit = _entry->sources().begin();
     for( ; eit != _entry->sources().end(); ++eit) {
         Edge * e = *eit;
-        if(e->type() == CALL) {
+        if(e->isCall()) {
             parsing_printf("[%s:%d] linking return edge %lx -> %lx\n",
                 FILE__,__LINE__,retblk->lastInsnAddr(),e->src()->end());
 
@@ -446,6 +451,14 @@ Function::delayed_link_return(CodeObject * o, Block * retblk)
     // can't do this during iteration
     if(link_entry)
         o->add_edge(retblk,_entry,RET);
+
+    // A conditional return's edges to its callers are conditional too.
+    if(cond_ret) {
+        boost::lock_guard<Block> blockGuard(*retblk);
+        for(Edge * e : retblk->targets())
+            if(e->isReturn())
+                e->setConditional();
+    }
 }
 
 void
@@ -554,27 +567,21 @@ Function::removeBlock(Block* dead)
          outs.end() != oit; 
          oit++ ) 
     {
-        switch((*oit)->type()) {
-            case CALL: {
-                bool foundEdge = false;
-                for (set<Edge*>::iterator cit = _call_edge_list.begin();
-                     _call_edge_list.end() != cit;
-                     cit++) 
-                {
-                    if (*oit == *cit) {
-                        foundEdge = true;
-                        _call_edge_list.erase(cit);
-                        break;
-                    }
+        if ((*oit)->isCall() || (*oit)->isSyscall()) {
+            bool foundEdge = false;
+            for (set<Edge*>::iterator cit = _call_edge_list.begin();
+                 _call_edge_list.end() != cit;
+                 cit++) 
+            {
+                if (*oit == *cit) {
+                    foundEdge = true;
+                    _call_edge_list.erase(cit);
+                    break;
                 }
-                assert(foundEdge || (*oit)->sinkEdge());
-                break;
             }
-            case RET:
-	      _retBL.erase(dead->start());
-	      break;
-            default:
-                break;
+            assert(foundEdge || (*oit)->sinkEdge());
+        } else if ((*oit)->isReturn()) {
+            _retBL.erase(dead->start());
         }
     }
     // remove dead block from block map
