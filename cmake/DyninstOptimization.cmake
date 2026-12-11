@@ -69,7 +69,12 @@ if("${CMAKE_CXX_COMPILER_ID}" IN_LIST _linux_compilers)
       list(APPEND DYNINST_CXX_FLAGS -stdlib=${DYNINST_CXXSTDLIB})
       list(APPEND DYNINST_CXX_LINK_FLAGS -stdlib=${DYNINST_CXXSTDLIB})
     endif()
-    list(APPEND DYNINST_LINK_FLAGS "-Wl-mllvm,-hot-cold-split=true")
+
+    # Split rarely-run code, such as error paths, out of hot functions, as gcc
+    # does by default.  It's an option of LLVM's code generation, so it goes to
+    # the compiler; GNU ld rejects it.  SHELL: keeps CMake from merging this
+    # -mllvm with any other.
+    list(APPEND DYNINST_CXX_FLAGS "SHELL:-mllvm -hot-cold-split=true")
   endif()
 
   if(DYNINST_FORCE_RUNPATH)
