@@ -473,13 +473,32 @@ bool LivenessAnalyzer::query(Location loc, Type type, const MachRegister& machRe
 }
 
 
-// The ABI's syscall sets describe one instruction per architecture. On x86_64
-// that is `syscall`; `int N` (including the 32-bit `int 0x80` interface, which
-// passes its arguments in ebx, ecx, edx, esi, edi and ebp) and int3 follow no
-// such convention, so they read every register and kill none.
+// The vector of Linux's 32-bit x86 system call interface, `int 0x80`.
+static constexpr uint8_t linux_i386_syscall_vector = 0x80;
+
+static bool isInt80(Instruction const& insn) {
+  if (insn.getOperation().getID() != e_int) return false;
+  Result const vector = insn.getOperand(0).getValue()->eval();
+  return vector.defined && vector.convert<uint8_t>() == linux_i386_syscall_vector;
+}
+
+// The ABI's syscall sets describe one instruction per architecture: `syscall`
+// on x86_64, `int 0x80` on i386 and `ecall` on riscv64. Every other trap
+// (`int N`, int3, int1, into, ebreak, and `int 0x80` in 64-bit code, which
+// passes its arguments in ebx, ecx, edx, esi, edi and ebp) follows no such
+// convention and may stop in a debugger, so it reads every register and kills
+// none.
 static bool usesSyscallConvention(Instruction const& insn, Architecture arch) {
-  if (arch == Arch_x86_64) return insn.getOperation().getID() == e_syscall;
-  return true;
+  switch (arch) {
+    case Arch_x86_64:
+      return insn.getOperation().getID() == e_syscall;
+    case Arch_x86:
+      return isInt80(insn);
+    case Arch_riscv64:
+      return insn.getOperation().getID() == riscv64_op_ecall;
+    default:
+      return false;
+  }
 }
 
 static bool isMMX(MachRegister reg) {
