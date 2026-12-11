@@ -146,7 +146,7 @@ namespace Dyninst { namespace DyninstAPI {
       return main_addr_t{}.invalid();
     }();
 
-    if(!main.is_valid) {
+    if(!main.is_valid || main.addr == Dyninst::ADDRESS_INVALID) {
       startup_printf("find_main: unable to find valid entry for 'main'\n");
     } else {
       startup_printf("find_main: found 'main' at 0x%lx\n", main.addr);
