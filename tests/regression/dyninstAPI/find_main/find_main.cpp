@@ -60,6 +60,7 @@ int main(int argc, char **argv) {
         } else {
           // If the section exists but there is no symbol, then
           // the symbol inserted by 'add_missing_symbols' will point
+          // to the section.
           sym.expected = reg->getMemOffset();
         }
       }
