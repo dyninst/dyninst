@@ -10,7 +10,7 @@ dyninst_add_test(
   REQUIRES test_binaries
 )
 
-# The programs are x86_64 and i386 assembly; the tests only parse them.
+# The programs are assembly for the host; the tests only parse them.
 dyninst_add_test_executable(
   liveness_x86_64_insns
   SOURCE_FILES x86_64_insns.c
@@ -20,7 +20,7 @@ dyninst_add_test_executable(
 dyninst_add_test(
   liveness_x86_64
   TYPE regression
-  SOURCE_FILES x86.cpp
+  SOURCE_FILES liveness.cpp
   DEPS parseAPI
   ARGS $<TARGET_FILE:liveness_x86_64_insns>
   REQUIRES host:x86_64
@@ -40,8 +40,38 @@ endif()
 dyninst_add_test(
   liveness_i386
   TYPE regression
-  SOURCE_FILES x86.cpp
+  SOURCE_FILES liveness.cpp
   DEPS parseAPI
   ARGS $<TARGET_FILE:liveness_i386_insns>
   REQUIRES host:x86_64
+)
+
+dyninst_add_test_executable(
+  liveness_aarch64_insns
+  SOURCE_FILES aarch64_insns.c
+  REQUIRES host:aarch64
+)
+
+dyninst_add_test(
+  liveness_aarch64
+  TYPE regression
+  SOURCE_FILES liveness.cpp
+  DEPS parseAPI
+  ARGS $<TARGET_FILE:liveness_aarch64_insns>
+  REQUIRES host:aarch64
+)
+
+dyninst_add_test_executable(
+  liveness_ppc64_insns
+  SOURCE_FILES ppc64_insns.c
+  REQUIRES host:ppc64le
+)
+
+dyninst_add_test(
+  liveness_ppc64
+  TYPE regression
+  SOURCE_FILES liveness.cpp
+  DEPS parseAPI
+  ARGS $<TARGET_FILE:liveness_ppc64_insns>
+  REQUIRES host:ppc64le
 )
