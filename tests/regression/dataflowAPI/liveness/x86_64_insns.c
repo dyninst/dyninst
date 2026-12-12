@@ -59,6 +59,26 @@ __asm__(
     "  movd %mm3, %eax\n"
     "  emms\n"
     "  ret\n"
-    ".size liveness_mmx, .-liveness_mmx\n");
+    ".size liveness_mmx, .-liveness_mmx\n"
+
+    // Two functions sharing their last block, which ends in a jump the parser
+    // cannot resolve. Every register the function writes is live at such a
+    // jump, and the shared block writes r11, so r11 is live before the jump in
+    // both functions.
+    ".globl liveness_shared_a\n"
+    ".type liveness_shared_a, @function\n"
+    "liveness_shared_a:\n"
+    "  mov $1, %eax\n"
+    "  jmp .Lliveness_shared\n"
+    ".size liveness_shared_a, .-liveness_shared_a\n"
+
+    ".globl liveness_shared_b\n"
+    ".type liveness_shared_b, @function\n"
+    "liveness_shared_b:\n"
+    "  mov $2, %eax\n"
+    ".Lliveness_shared:\n"
+    "  mov $3, %r11d\n"
+    "  jmp *%rax\n"
+    ".size liveness_shared_b, .-liveness_shared_b\n");
 
 int main(void) { return 0; }

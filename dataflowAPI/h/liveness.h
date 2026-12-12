@@ -50,17 +50,21 @@ struct livenessData{
 };
 
 class DYNINST_EXPORT LivenessAnalyzer{
-	std::map<Dyninst::ParseAPI::Block*, livenessData> blockLiveInfo;
+	// Per function: a block shared by several functions has a different
+	// liveness in each, because what is live at a sink edge depends on the
+	// function (funcRegsDefined).
+	std::map<Dyninst::ParseAPI::Function*, std::map<Dyninst::ParseAPI::Block*, livenessData>> blockLiveInfo;
 	std::map<Dyninst::ParseAPI::Function*, bool> liveFuncCalculated;
         std::map<Dyninst::ParseAPI::Function*, Dyninst::LivenessSet> funcRegsDefined;
 	InstructionCache cachedLivenessInfo;
 
-	const Dyninst::LivenessSet& getLivenessIn(Dyninst::ParseAPI::Block *block);
-	const Dyninst::LivenessSet& getLivenessOut(Dyninst::ParseAPI::Block *block, Dyninst::LivenessSet &allRegsDefined);
-	void processEdgeLiveness(Dyninst::ParseAPI::Edge* e, livenessData& data, Dyninst::ParseAPI::Block* block, const Dyninst::LivenessSet& allRegsDefined);
+	livenessData& blockData(Dyninst::ParseAPI::Function *func, Dyninst::ParseAPI::Block *block);
+	const Dyninst::LivenessSet& getLivenessIn(Dyninst::ParseAPI::Function *func, Dyninst::ParseAPI::Block *block);
+	const Dyninst::LivenessSet& getLivenessOut(Dyninst::ParseAPI::Function *func, Dyninst::ParseAPI::Block *block, Dyninst::LivenessSet &allRegsDefined);
+	void processEdgeLiveness(Dyninst::ParseAPI::Edge* e, Dyninst::ParseAPI::Function* func, livenessData& data, Dyninst::ParseAPI::Block* block, const Dyninst::LivenessSet& allRegsDefined);
 	
 	void summarizeBlockLivenessInfo(Dyninst::ParseAPI::Function* func, Dyninst::ParseAPI::Block *block, Dyninst::LivenessSet &allRegsDefined);
-	bool updateBlockLivenessInfo(Dyninst::ParseAPI::Block *block, Dyninst::LivenessSet &allRegsDefined);
+	bool updateBlockLivenessInfo(Dyninst::ParseAPI::Function *func, Dyninst::ParseAPI::Block *block, Dyninst::LivenessSet &allRegsDefined);
 	
 	ReadWriteInfo calcRWSets(Dyninst::InstructionAPI::Instruction curInsn, Dyninst::ParseAPI::Block *blk, Dyninst::Address a);
 
