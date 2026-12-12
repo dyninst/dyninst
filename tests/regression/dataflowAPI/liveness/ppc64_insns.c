@@ -15,6 +15,23 @@ __asm__(
     "  li 3, 1\n"
     "  sc\n"
     "  blr\n"
-    ".size liveness_sc, .-liveness_sc\n");
+    ".size liveness_sc, .-liveness_sc\n"
+
+    // A trap's handler gets every register, even r11, which nothing here
+    // reads or writes and no call or return reads (it is volatile).
+    ".globl liveness_trap\n"
+    ".type liveness_trap, @function\n"
+    "liveness_trap:\n"
+    "  trap\n"
+    "  blr\n"
+    ".size liveness_trap, .-liveness_trap\n"
+
+    // So does a conditional trap's (twi: when r3 is 0), which may be taken.
+    ".globl liveness_twi\n"
+    ".type liveness_twi, @function\n"
+    "liveness_twi:\n"
+    "  tweqi 3, 0\n"
+    "  blr\n"
+    ".size liveness_twi, .-liveness_twi\n");
 
 int main(void) { return 0; }

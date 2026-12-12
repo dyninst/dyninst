@@ -497,8 +497,8 @@ static bool isInt80(Instruction const& insn) {
 // immediate), `sc` on ppc64 and `ecall` on riscv64. Every other trap
 // (`int N`, int3, int1, into, ebreak, and `int 0x80` in 64-bit code, which
 // passes its arguments in ebx, ecx, edx, esi, edi and ebp) follows no such
-// convention and may stop in a debugger, so it reads every register and kills
-// none.
+// convention. It passes control to a handler (a signal handler or a tracer)
+// that gets every register, so it reads every register and kills none.
 static bool usesSyscallConvention(Instruction const& insn, Architecture arch) {
   switch (arch) {
     case Arch_x86_64:
@@ -512,6 +512,21 @@ static bool usesSyscallConvention(Instruction const& insn, Architecture arch) {
       return insn.getOperation().getID() == power_op_svcs;
     case Arch_riscv64:
       return insn.getOperation().getID() == riscv64_op_ecall;
+    default:
+      return false;
+  }
+}
+
+// Traps the decoders do not categorize as interrupts. Conditional ones (all
+// but `trap` on ppc64) are included: the comparison is not known statically,
+// so the trap may be taken. The x86 and riscv64 traps are interrupts.
+static bool isUncategorizedTrap(Instruction const& insn, Architecture arch) {
+  auto const id = insn.getOperation().getID();
+  switch (arch) {
+    case Arch_aarch64:
+      return id == aarch64_op_brk;
+    case Arch_ppc64:
+      return id == power_op_tw || id == power_op_twi || id == power_op_td || id == power_op_tdi;
     default:
       return false;
   }
@@ -590,7 +605,8 @@ ReadWriteInfo LivenessAnalyzer::calcRWSets(Instruction curInsn, Block *blk, Addr
     if (usesSyscallConvention(curInsn, abi->getArchitecture())) {
       ret.read |= (abi->getSyscallReadRegisters());
       ret.written |= (abi->getSyscallWrittenRegisters());
-    } else if (curInsn.isInterrupt() || curInsn.isSyscall()) {
+    } else if (curInsn.isInterrupt() || curInsn.isSyscall() ||
+               isUncategorizedTrap(curInsn, abi->getArchitecture())) {
       ret.read |= (abi->getAllRegs());
     }
   }
