@@ -15,6 +15,15 @@ __asm__(
     "  mov x0, #1\n"
     "  svc #0\n"
     "  ret\n"
-    ".size liveness_svc, .-liveness_svc\n");
+    ".size liveness_svc, .-liveness_svc\n"
+
+    // brk traps to a handler, which gets every register.
+    ".globl liveness_brk\n"
+    ".type liveness_brk, %function\n"
+    "liveness_brk:\n"
+    "  mov x9, #1\n"
+    "  brk #0\n"
+    "  ret\n"
+    ".size liveness_brk, .-liveness_brk\n");
 
 int main(void) { return 0; }

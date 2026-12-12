@@ -67,12 +67,15 @@ namespace {
     {"liveness_svc", 2, a::x8, true},    // svc reads the system call number
     {"liveness_svc", 2, a::x1, true},    // and its arguments
     {"liveness_svc", 2, a::x9, false},   // and no other register
+    {"liveness_brk", 1, a::x9, true},    // brk's handler gets every register
   };
 
   std::vector<Expectation> const expected_ppc64 = {
     {"liveness_sc", 2, p::r0, true},     // sc reads the system call number
     {"liveness_sc", 2, p::r4, true},     // and its arguments
     {"liveness_sc", 2, p::r9, false},    // and no other register
+    {"liveness_trap", 0, p::r11, true},  // a trap's handler gets every register
+    {"liveness_twi", 0, p::r11, true},   // even when the trap is conditional
   };
 
   std::vector<Expectation> const* expectationsFor(Dyninst::Architecture arch) {
