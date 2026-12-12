@@ -63,6 +63,25 @@ foreach(arch IN ITEMS x86_64 ppc64le)
   )
 endforeach()
 
+# The .rela.dyn relocation for &foo. That table is private
+# (ObjectELF::getDynRelocs), so the check includes Object-elf.h, which needs the
+# internal ELF and DWARF headers.
+dyninst_add_test_executable(
+  rela_dyn_symbol_version_check
+  SOURCE_FILES rela_dyn_symbol_version.cpp
+  DEPS symtabAPI dynElf dynDwarf
+)
+foreach(arch IN ITEMS x86_64 ppc64le)
+  dyninst_add_test(
+    symtabAPI_rela_dyn_symbol_version_${arch}
+    TYPE regression
+    COMMAND
+      rela_dyn_symbol_version_check
+      "${DYNINST_TEST_BINARIES_DIR}/symtabAPI/dynsym_version/${arch}/libsymver_addr.so"
+    REQUIRES test_binaries
+  )
+endforeach()
+
 # An IRELATIVE relocation in .rela.plt, which names no symbol, beside an unnamed
 # dynamic symbol. The IRELATIVE entry's symbol must stay the resolver.
 dyninst_add_test_executable(

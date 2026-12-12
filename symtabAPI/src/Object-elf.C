@@ -1119,11 +1119,14 @@ bool ObjectELF::get_relocationDyn_entries(unsigned rel_scnp_index,
                 relocationEntry re(offset, string(&strs[sym.st_name(index)]), NULL, type);
                 re.setAddend(addend);
                 re.setRegionType(rtype);
+                // The relocation names its symbol by index; several dynamic symbols can share
+                // its name (foo@V1 and foo@@V2).  A relocation that names no symbol (index 0)
+                // gets none.
                 dyn_c_hash_map<std::string, std::vector<Symbol*>>::accessor a;
-                if (symbols_.find(a, &strs[sym.st_name(index)])) {
+                if (index != 0 && symbols_.find(a, &strs[sym.st_name(index)])) {
                     vector<Symbol *> &syms = a->second;
                     for (auto s: syms) {
-                        if (!s->isInDynSymtab())
+                        if (!s->isInDynSymtab() || s->getIndex() != static_cast<int>(index))
                             continue;
                         re.addDynSym(s);
                         break;
