@@ -40,3 +40,41 @@ dyninst_add_test(
     ext_func 0x2a0 ext_tls "${CMAKE_CURRENT_BINARY_DIR}/libtlsdesc.rewritten.so"
   REQUIRES test_binaries native
 )
+
+# Libraries in test_binaries (symtabAPI/dynsym_version) whose relocations name
+# one of two versions of a function, foo@V1 and foo@@V2, both dynamic symbols
+# named "foo". They are prebuilt, since which relocations a library gets
+# depends on the linker, and read, never run, so every architecture's file is
+# checked on any host. Each relocation's symbol must be the one it names by
+# index.
+dyninst_add_test_executable(
+  plt_symbol_version_check
+  SOURCE_FILES plt_symbol_version.cpp
+  DEPS symtabAPI
+)
+foreach(arch IN ITEMS x86_64 ppc64le)
+  dyninst_add_test(
+    symtabAPI_plt_symbol_version_${arch}
+    TYPE regression
+    COMMAND
+      plt_symbol_version_check
+      "${DYNINST_TEST_BINARIES_DIR}/symtabAPI/dynsym_version/${arch}/libsymver.so"
+    REQUIRES test_binaries
+  )
+endforeach()
+
+# An IRELATIVE relocation in .rela.plt, which names no symbol, beside an unnamed
+# dynamic symbol. The IRELATIVE entry's symbol must stay the resolver.
+dyninst_add_test_executable(
+  plt_irelative_check
+  SOURCE_FILES plt_irelative.cpp
+  DEPS symtabAPI
+)
+dyninst_add_test(
+  symtabAPI_plt_irelative
+  TYPE regression
+  COMMAND
+    plt_irelative_check
+    "${DYNINST_TEST_BINARIES_DIR}/symtabAPI/dynsym_version/x86_64/libirelative.so"
+  REQUIRES test_binaries
+)
