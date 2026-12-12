@@ -1389,8 +1389,10 @@ bool ObjectELF::get_relocation_entries(Elf_X_Shdr *&rel_plt_scnp,
                 // against, so we must search through all symbols to find these names.
                 //
 
-                // First, build a map of the .rela.plt symbol name -> .rela.plt offset:
-                dyn_hash_map<std::string, Offset> plt_rel_map;
+                // First, map each .rela.plt relocation's symbol index to the GOT slot it
+                // relocates.  The index, not the name, says which symbol: two versions of a
+                // function (foo@V1 and foo@@V2) are both named "foo".
+                std::unordered_map<long, Offset> plt_slot_by_index;
 
                 // I'm not a fan of code duplication, but merging this into the
                 // loop below would be ugly and difficult to maintain.
@@ -1426,7 +1428,7 @@ bool ObjectELF::get_relocation_entries(Elf_X_Shdr *&rel_plt_scnp,
                         continue;
                     }
 
-                    plt_rel_map[_name] = _offset;
+                    plt_slot_by_index[_index] = _offset;
                 }
                 // End code duplication.
 
@@ -1451,34 +1453,63 @@ bool ObjectELF::get_relocation_entries(Elf_X_Shdr *&rel_plt_scnp,
                         std::string::size_type pos = name.rfind('+');
                         if (pos != std::string::npos) name.erase(pos);
 
-                        // Remove possible version number.
+                        // Split off the version (foo@V1, foo@@V2).
+                        std::string version{};
                         pos = name.find('@');
-                        if (pos != std::string::npos) name.erase(pos);
+                        if (pos != std::string::npos) {
+                            std::string::size_type const ver_start{name.find_first_not_of('@', pos)};
+                            if (ver_start != std::string::npos)
+                                version = name.substr(ver_start);
+                            name.erase(pos);
+                        }
 
-                        // Find the dynamic symbol this linker stub branches to.
-                        Symbol *targ_sym = NULL;
+                        // Find the dynamic symbol this linker stub branches to: the one
+                        // with this name and version.  Without a version in the stub's
+                        // name, only a single dynamic symbol of this name will do.
+                        Symbol *targ_sym = nullptr;
+                        unsigned candidates{0};
                         {
                         dyn_c_hash_map<std::string,std::vector<Symbol*>>::const_accessor ca;
                         if (symbols_.find(ca, name))
-                            for (unsigned i = 0; i < ca->second.size(); ++i)
-                                if (ca->second[i]->isInDynSymtab())
-                                    targ_sym = ca->second[i];
+                            for (Symbol *s : ca->second) {
+                                if (!s->isInDynSymtab())
+                                    continue;
+                                std::vector<std::string> *vers{nullptr};
+                                if (!version.empty() &&
+                                    (!s->getVersions(vers) || vers->empty() || vers->front() != version))
+                                    continue;
+                                targ_sym = s;
+                                ++candidates;
+                            }
                         }
 
                         // If a corresponding target symbol cannot be found for a
                         // named linker stub, then ignore it.  We'll find it during
-                        // parsing.
-                        if (!targ_sym) continue;
+                        // parsing.  None found, or several that the name cannot
+                        // tell apart: no entry.
+                        if (candidates != 1) {
+                            create_printf("%s[%d]: linker stub %s: %u dynamic symbols "
+                                          "match %s%s%s, no binding recorded\n",
+                                          FILE__, __LINE__, iter->first.c_str(), candidates,
+                                          name.c_str(), version.empty() ? "" : "@",
+                                          version.c_str());
+                            continue;
+                        }
 
                         if (iter->second.size() != 1)
                             continue;
-                        dyn_hash_map<string, Offset>::iterator pltrel_iter = plt_rel_map.find(name);
-                        if (pltrel_iter == plt_rel_map.end())
+                        auto const slot = plt_slot_by_index.find(targ_sym->getIndex());
+                        if (slot == plt_slot_by_index.end()) {
+                            create_printf("%s[%d]: linker stub %s: no .rela.plt relocation "
+                                          "for dynamic symbol %d, no binding recorded\n",
+                                          FILE__, __LINE__, iter->first.c_str(),
+                                          targ_sym->getIndex());
                             continue;
+                        }
 
                         Symbol *stub_sym = iter->second[0];
                         relocationEntry re(stub_sym->getOffset(),
-                                           pltrel_iter->second,
+                                           slot->second,
                                            name,
                                            targ_sym);
                         fbt_.push_back(re);
