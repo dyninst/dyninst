@@ -3,6 +3,8 @@
 #include "Location.h"
 #include "liveness.h"
 #include "registers/LivenessSet.h"
+#include "registers/aarch64_regs.h"
+#include "registers/ppc64_regs.h"
 #include "registers/x86_64_regs.h"
 #include "registers/x86_regs.h"
 
@@ -15,8 +17,9 @@
 
 /*
  * Liveness before chosen instructions of the assembly functions in
- * x86_64_insns.c or i386_insns.c, which name each instruction by its position
- * in the function. The program's architecture picks the table.
+ * x86_64_insns.c, i386_insns.c, aarch64_insns.c or ppc64_insns.c, which name
+ * each instruction by its position in the function. The program's
+ * architecture picks the table.
  */
 
 namespace {
@@ -30,6 +33,8 @@ namespace {
 
   namespace x = Dyninst::x86_64;
   namespace i = Dyninst::x86;
+  namespace a = Dyninst::aarch64;
+  namespace p = Dyninst::ppc64;
 
   std::vector<Expectation> const expected_x86_64 = {
     {"liveness_int80", 4, x::rcx, true},   // int $0x80 reads ecx
@@ -58,6 +63,28 @@ namespace {
     {"liveness_int81", 1, i::xmm1, true},   // only vector 0x80 is a system call
   };
 
+  std::vector<Expectation> const expected_aarch64 = {
+    {"liveness_svc", 2, a::x8, true},    // svc reads the system call number
+    {"liveness_svc", 2, a::x1, true},    // and its arguments
+    {"liveness_svc", 2, a::x9, false},   // and no other register
+  };
+
+  std::vector<Expectation> const expected_ppc64 = {
+    {"liveness_sc", 2, p::r0, true},     // sc reads the system call number
+    {"liveness_sc", 2, p::r4, true},     // and its arguments
+    {"liveness_sc", 2, p::r9, false},    // and no other register
+  };
+
+  std::vector<Expectation> const* expectationsFor(Dyninst::Architecture arch) {
+    switch(arch) {
+      case Dyninst::Arch_x86_64: return &expected_x86_64;
+      case Dyninst::Arch_x86: return &expected_i386;
+      case Dyninst::Arch_aarch64: return &expected_aarch64;
+      case Dyninst::Arch_ppc64: return &expected_ppc64;
+      default: return nullptr;
+    }
+  }
+
   using Insns = std::vector<std::pair<Dyninst::ParseAPI::Block *, std::pair<Dyninst::Address, Dyninst::InstructionAPI::Instruction>>>;
 
   // The function's instructions in address order, with their blocks.
@@ -80,7 +107,7 @@ namespace {
 
 int main(int argc, char **argv) {
   if(argc != 2) {
-    std::fprintf(stderr, "Usage: %s <x86_64_insns program>\n", argv[0]);
+    std::fprintf(stderr, "Usage: %s <program with the liveness_* functions>\n", argv[0]);
     return EXIT_FAILURE;
   }
 
@@ -94,11 +121,11 @@ int main(int argc, char **argv) {
   }
 
   auto const arch = sts->getArch();
-  if(arch != Dyninst::Arch_x86_64 && arch != Dyninst::Arch_x86) {
-    std::fprintf(stderr, "FAILED: %s is neither x86_64 nor i386\n", argv[1]);
+  auto const *expected = expectationsFor(arch);
+  if(!expected) {
+    std::fprintf(stderr, "FAILED: no expectations for the architecture of %s\n", argv[1]);
     return EXIT_FAILURE;
   }
-  auto const &expected = arch == Dyninst::Arch_x86_64 ? expected_x86_64 : expected_i386;
 
   LivenessAnalyzer la(arch, sts->getAddressWidth());
   auto check = [&](Expectation const &e) {
@@ -127,7 +154,7 @@ int main(int argc, char **argv) {
   };
 
   bool ok = true;
-  for(auto const &e : expected) {
+  for(auto const &e : *expected) {
     ok = check(e) && ok;
   }
 

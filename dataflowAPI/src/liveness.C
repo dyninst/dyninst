@@ -493,7 +493,8 @@ static bool isInt80(Instruction const& insn) {
 }
 
 // The ABI's syscall sets describe one instruction per architecture: `syscall`
-// on x86_64, `int 0x80` on i386 and `ecall` on riscv64. Every other trap
+// on x86_64, `int 0x80` on i386, `svc` on aarch64 (Linux ignores its
+// immediate), `sc` on ppc64 and `ecall` on riscv64. Every other trap
 // (`int N`, int3, int1, into, ebreak, and `int 0x80` in 64-bit code, which
 // passes its arguments in ebx, ecx, edx, esi, edi and ebp) follows no such
 // convention and may stop in a debugger, so it reads every register and kills
@@ -504,6 +505,11 @@ static bool usesSyscallConvention(Instruction const& insn, Architecture arch) {
       return insn.getOperation().getID() == e_syscall;
     case Arch_x86:
       return isInt80(insn);
+    case Arch_aarch64:
+      return insn.getOperation().getID() == aarch64_op_svc;
+    case Arch_ppc64:
+      // The decoder names sc power_op_svcs; it never produces power_op_sc.
+      return insn.getOperation().getID() == power_op_svcs;
     case Arch_riscv64:
       return insn.getOperation().getID() == riscv64_op_ecall;
     default:
@@ -579,13 +585,13 @@ ReadWriteInfo LivenessAnalyzer::calcRWSets(Instruction curInsn, Block *blk, Addr
     }
   }
   else {
-    if (curInsn.isInterrupt() || curInsn.isSyscall()) {
-      if (usesSyscallConvention(curInsn, abi->getArchitecture())) {
-        ret.read |= (abi->getSyscallReadRegisters());
-        ret.written |= (abi->getSyscallWrittenRegisters());
-      } else {
-        ret.read |= (abi->getAllRegs());
-      }
+    // Checked before the categories: the aarch64 and ppc decoders give `svc`
+    // and `sc` none.
+    if (usesSyscallConvention(curInsn, abi->getArchitecture())) {
+      ret.read |= (abi->getSyscallReadRegisters());
+      ret.written |= (abi->getSyscallWrittenRegisters());
+    } else if (curInsn.isInterrupt() || curInsn.isSyscall()) {
+      ret.read |= (abi->getAllRegs());
     }
   }
   return ret;
