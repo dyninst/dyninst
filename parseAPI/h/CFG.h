@@ -109,15 +109,15 @@ class DYNINST_EXPORT Edge {
 
     // What transfer the edge represents. Whether it is conditional or
     // indirect, and whether a branch is a tail call, are separate fields.
-    enum Kind : uint8_t {
-        K_CALL,
-        K_SYSCALL,
-        K_RET,
-        K_BRANCH,       // taken path of a jump
-        K_FALLTHROUGH,  // to the next instruction
-        K_CALL_FT,      // to the instruction after a call
-        K_CATCH,
-        K_NOEDGE
+    enum class Kind : uint8_t {
+        CALL,
+        SYS_CALL,
+        RET,
+        BRANCH,       // taken path of a jump
+        FALLTHROUGH,  // to the next instruction
+        CALL_FT,      // to the instruction after a call
+        CATCH,
+        NOEDGE
     };
 
     struct EdgeType {
@@ -154,19 +154,19 @@ class DYNINST_EXPORT Edge {
     EdgeTypeEnum type() const;
 
     // The kind of transfer.
-    bool isCall() const { return _type._kind == K_CALL; }
+    bool isCall() const { return _type._kind == Kind::CALL; }
     // A system call. isCall() is false for it, but it is a call site: it is
     // in Function::callEdges(), and its block has call points.
-    bool isSyscall() const { return _type._kind == K_SYSCALL; }
-    bool isReturn() const { return _type._kind == K_RET; }
+    bool isSyscall() const { return _type._kind == Kind::SYS_CALL; }
+    bool isReturn() const { return _type._kind == Kind::RET; }
     // The taken path of a jump: conditional or not, direct or not.
-    bool isBranch() const { return _type._kind == K_BRANCH; }
+    bool isBranch() const { return _type._kind == Kind::BRANCH; }
     // To the next instruction: the not-taken path of a conditional
     // instruction, or the end of a block that has no control flow.
-    bool isFallthrough() const { return _type._kind == K_FALLTHROUGH; }
+    bool isFallthrough() const { return _type._kind == Kind::FALLTHROUGH; }
     // To the instruction after a call.
-    bool isCallFallthrough() const { return _type._kind == K_CALL_FT; }
-    bool isCatch() const { return _type._kind == K_CATCH; }
+    bool isCallFallthrough() const { return _type._kind == Kind::CALL_FT; }
+    bool isCatch() const { return _type._kind == Kind::CATCH; }
 
     // The source instruction may fall through instead of transferring. All
     // out-edges of a conditional instruction say so, the not-taken one too.

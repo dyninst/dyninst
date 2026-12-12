@@ -76,18 +76,18 @@ std::string ParseAPI::format(EdgeTypeEnum e) {
  */
 
 Edge::EdgeType::EdgeType(EdgeTypeEnum t, bool s)
-    : _kind(K_NOEDGE), _sink(s), _conditional(false), _indirect(false), _tailCall(false) {
+    : _kind(Kind::NOEDGE), _sink(s), _conditional(false), _indirect(false), _tailCall(false) {
     switch (t) {
-        case CALL: _kind = K_CALL; break;
-        case SYS_CALL: _kind = K_SYSCALL; break;
-        case COND_TAKEN: _kind = K_BRANCH; _conditional = true; break;
-        case COND_NOT_TAKEN: _kind = K_FALLTHROUGH; _conditional = true; break;
-        case INDIRECT: _kind = K_BRANCH; _indirect = true; break;
-        case DIRECT: _kind = K_BRANCH; break;
-        case FALLTHROUGH: _kind = K_FALLTHROUGH; break;
-        case CATCH: _kind = K_CATCH; break;
-        case CALL_FT: _kind = K_CALL_FT; break;
-        case RET: _kind = K_RET; _indirect = true; break;
+        case CALL: _kind = Kind::CALL; break;
+        case SYS_CALL: _kind = Kind::SYS_CALL; break;
+        case COND_TAKEN: _kind = Kind::BRANCH; _conditional = true; break;
+        case COND_NOT_TAKEN: _kind = Kind::FALLTHROUGH; _conditional = true; break;
+        case INDIRECT: _kind = Kind::BRANCH; _indirect = true; break;
+        case DIRECT: _kind = Kind::BRANCH; break;
+        case FALLTHROUGH: _kind = Kind::FALLTHROUGH; break;
+        case CATCH: _kind = Kind::CATCH; break;
+        case CALL_FT: _kind = Kind::CALL_FT; break;
+        case RET: _kind = Kind::RET; _indirect = true; break;
         default: break;
     }
 }
@@ -95,15 +95,15 @@ Edge::EdgeType::EdgeType(EdgeTypeEnum t, bool s)
 EdgeTypeEnum Edge::type() const {
     bool cond = isConditional();
     switch (_type._kind) {
-        case K_CALL: return CALL;
-        case K_SYSCALL: return SYS_CALL;
-        case K_RET: return cond ? COND_TAKEN : RET;
-        case K_BRANCH:
+        case Kind::CALL: return CALL;
+        case Kind::SYS_CALL: return SYS_CALL;
+        case Kind::RET: return cond ? COND_TAKEN : RET;
+        case Kind::BRANCH:
             if (cond) return COND_TAKEN;
             return isIndirect() ? INDIRECT : DIRECT;
-        case K_FALLTHROUGH: return cond ? COND_NOT_TAKEN : FALLTHROUGH;
-        case K_CALL_FT: return CALL_FT;
-        case K_CATCH: return CATCH;
+        case Kind::FALLTHROUGH: return cond ? COND_NOT_TAKEN : FALLTHROUGH;
+        case Kind::CALL_FT: return CALL_FT;
+        case Kind::CATCH: return CATCH;
         default: return NOEDGE;
     }
 }
