@@ -37,7 +37,6 @@
 #include "entryIDs.h"
 #include "dyninst_visibility.h"
 
-#include <mutex>
 #include <set>
 #include <string>
 
@@ -57,12 +56,9 @@ namespace Dyninst { namespace InstructionAPI {
     friend class InstructionDecoder_x86;
 
   public:
-    Operation(const Operation& o);
     Operation() = default;
     Operation(entryID id, std::string m, Architecture arch)
       : operationID(id), archDecodedFrom(arch), mnemonic{std::move(m)} {}
-
-    const Operation& operator=(const Operation& o);
 
     const registerSet& implicitReads();
     const registerSet& implicitWrites();
@@ -85,14 +81,6 @@ namespace Dyninst { namespace InstructionAPI {
     bool isVectorInsn{};
 
   private:
-    std::once_flag data_initialized;
-    void SetUpNonOperandData();
-
-    mutable registerSet otherRead;
-    mutable registerSet otherWritten;
-    mutable VCSet otherEffAddrsRead;
-    mutable VCSet otherEffAddrsWritten;
-
     mutable entryID operationID{};
     Architecture archDecodedFrom{};
     prefixEntryID prefixID{};
