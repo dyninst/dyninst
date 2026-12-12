@@ -43,6 +43,11 @@ namespace {
     {"liveness_partial", 0, x::rsi, false},  // a 32-bit write zero-extends
     {"liveness_mmx", 0, x::mm3, true},       // a write to mm3 is part of st3
     {"liveness_mmx", 1, x::mm3, true},
+    // One analyzer answers for both functions sharing a block, in this order:
+    // b must not reuse what was found for a, nor overwrite it.
+    {"liveness_shared_a", 3, x::r11, true},
+    {"liveness_shared_b", 2, x::r11, true},
+    {"liveness_shared_a", 3, x::r11, true},
   };
 
   std::vector<Expectation> const expected_i386 = {
@@ -96,19 +101,16 @@ int main(int argc, char **argv) {
   auto const &expected = arch == Dyninst::Arch_x86_64 ? expected_x86_64 : expected_i386;
 
   LivenessAnalyzer la(arch, sts->getAddressWidth());
-  bool ok = true;
-  for(auto const &e : expected) {
+  auto check = [&](Expectation const &e) {
     auto const fi = funcs.find(e.func);
     if(fi == funcs.end()) {
       std::fprintf(stderr, "FAILED: no function %s\n", e.func);
-      ok = false;
-      continue;
+      return false;
     }
     auto const insns = instructionsOf(fi->second);
     if(e.insn >= insns.size()) {
       std::fprintf(stderr, "FAILED: %s has %zu instructions, no #%u\n", e.func, insns.size(), e.insn);
-      ok = false;
-      continue;
+      return false;
     }
     auto const &i = insns[e.insn];
     Dyninst::ParseAPI::Location loc(fi->second, Dyninst::ParseAPI::InsnLoc(i.first, i.second.first, i.second.second));
@@ -119,8 +121,20 @@ int main(int argc, char **argv) {
                    !live.isValid() ? "no result"
                    : live.getABI()->getIndex(e.reg) < 0 ? "untracked"
                    : live.contains(e.reg) ? "live" : "dead");
-      ok = false;
+      return false;
     }
+    return true;
+  };
+
+  bool ok = true;
+  for(auto const &e : expected) {
+    ok = check(e) && ok;
+  }
+
+  // After clean(func) the function is analyzed again, with the same result.
+  if(arch == Dyninst::Arch_x86_64 && funcs.count("liveness_shared_a")) {
+    la.clean(funcs["liveness_shared_a"]);
+    ok = check({"liveness_shared_a", 3, x::r11, true}) && ok;
   }
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

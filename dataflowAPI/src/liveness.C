@@ -101,17 +101,26 @@ int LivenessAnalyzer::getIndex(MachRegister machReg){
    return abi->getIndex(machReg);
 }
 
-const LivenessSet& LivenessAnalyzer::getLivenessIn(Block *block) {
+// The liveness data of `block` as part of `func`; analyze(func) must have
+// summarized it.
+livenessData& LivenessAnalyzer::blockData(Function *func, Block *block) {
+    auto const f = blockLiveInfo.find(func);
+    assert(f != blockLiveInfo.end());
+    auto const b = f->second.find(block);
+    assert(b != f->second.end());
+    return b->second;
+}
+
+const LivenessSet& LivenessAnalyzer::getLivenessIn(Function *func, Block *block) {
     // Calculate if it hasn't been done already
     liveness_cerr << endl << "LivenessAnalyzer::getLivenessIn()" << endl;
     liveness_cerr << "Getting liveness for block " << hex << block->start() << dec << endl;
-    assert(blockLiveInfo.find(block) != blockLiveInfo.end());
-    livenessData& data = blockLiveInfo[block];
+    livenessData& data = blockData(func, block);
     assert(data.in.getABI());
     return data.in;
 }
 
-void LivenessAnalyzer::processEdgeLiveness(Edge* e, livenessData& data, Block* block,
+void LivenessAnalyzer::processEdgeLiveness(Edge* e, Function* func, livenessData& data, Block* block,
 					   const LivenessSet& allRegsDefined)
 {
   // covered by Intraproc predicate
@@ -125,16 +134,15 @@ void LivenessAnalyzer::processEdgeLiveness(Edge* e, livenessData& data, Block* b
   }
   
   // TODO: multiple entry functions and you?
-  data.out |= getLivenessIn(e->trg());
+  data.out |= getLivenessIn(func, e->trg());
   liveness_cerr << "Accumulating from block " << hex << (e->trg())->start() << dec << endl;
   liveness_cerr << data.out << endl;
 }
 
 
-const LivenessSet& LivenessAnalyzer::getLivenessOut(Block *block, LivenessSet &allRegsDefined) {
+const LivenessSet& LivenessAnalyzer::getLivenessOut(Function *func, Block *block, LivenessSet &allRegsDefined) {
        
-	assert(blockLiveInfo.find(block) != blockLiveInfo.end());
-	livenessData &data = blockLiveInfo[block];
+	livenessData &data = blockData(func, block);
 	data.out = abi->makeEmpty();
 	// ignore call, return edges
 	Intraproc epred;
@@ -151,6 +159,7 @@ const LivenessSet& LivenessAnalyzer::getLivenessOut(Block *block, LivenessSet &a
 		  boost::bind(&LivenessAnalyzer::processEdgeLiveness, 
 			      this, 
 				  boost::placeholders::_1,
+			      func,
 			      boost::ref(data), 
 			      block,
 			      boost::ref(allRegsDefined)));
@@ -164,12 +173,13 @@ const LivenessSet& LivenessAnalyzer::getLivenessOut(Block *block, LivenessSet &a
 
 void LivenessAnalyzer::summarizeBlockLivenessInfo(Function* func, Block *block, LivenessSet &allRegsDefined) 
 {
-   if (blockLiveInfo.find(block) != blockLiveInfo.end()){
+   auto &funcBlocks = blockLiveInfo[func];
+   if (funcBlocks.find(block) != funcBlocks.end()){
    	return;
    }
    liveness_printf("\tsummarize block info at block %lx\n", block->start());
  
-   livenessData &data = blockLiveInfo[block];
+   livenessData &data = funcBlocks[block];
    data.use = data.def = data.in = abi->makeEmpty();
 
    using namespace Dyninst::InstructionAPI;
@@ -217,15 +227,15 @@ void LivenessAnalyzer::summarizeBlockLivenessInfo(Function* func, Block *block, 
 
 /* This is used to do fixed point iteration until 
    the in and out don't change anymore */
-bool LivenessAnalyzer::updateBlockLivenessInfo(Block* block, LivenessSet &allRegsDefined) 
+bool LivenessAnalyzer::updateBlockLivenessInfo(Function* func, Block* block, LivenessSet &allRegsDefined) 
 {
   bool change = false;
-  livenessData &data = blockLiveInfo[block];
+  livenessData &data = blockData(func, block);
 
   // old_IN = IN(X)
   LivenessSet oldIn = data.in;
   // tmp is an accumulator
-  getLivenessOut(block, allRegsDefined);
+  getLivenessOut(func, block, allRegsDefined);
   
   // Liveness is a reverse dataflow algorithm
  
@@ -285,7 +295,7 @@ void LivenessAnalyzer::analyze(Function *func) {
     while (!worklist.empty()) {
         Block *block = blocksByAddr.at(*worklist.begin());
         worklist.erase(worklist.begin());
-        if (!updateBlockLivenessInfo(block, regsDefined)) continue;
+        if (!updateBlockLivenessInfo(func, block, regsDefined)) continue;
 
         Block::edgelist sources;
         block->copy_sources(sources);
@@ -338,7 +348,7 @@ LivenessSet LivenessAnalyzer::query(Location loc, Type type) {
       // instruction of a CFG element.
       case Location::function_:
       	 if (type == Before){
-	 	return getLivenessIn(loc.func->entry());
+	 	return getLivenessIn(loc.func, loc.func->entry());
 	 }
 	 assert(0);
       case Location::block_:
@@ -346,7 +356,7 @@ LivenessSet LivenessAnalyzer::query(Location loc, Type type) {
       case Location::blockInstance_:
          
 	 if (type == Before) {
-	 	return getLivenessIn(loc.block);
+	 	return getLivenessIn(loc.func, loc.block);
 	 }
 	 addr = loc.block->lastInsnAddr()-1;
 	 break;
@@ -357,29 +367,29 @@ LivenessSet LivenessAnalyzer::query(Location loc, Type type) {
 
          if (type == Before) {
 	 	if (loc.offset == loc.block->start()) {
-			return getLivenessIn(loc.block);
+			return getLivenessIn(loc.func, loc.block);
 		}
 		addr = loc.offset - 1;
 	 }
 	 if (type == After) {
 	 	if (loc.offset == loc.block->lastInsnAddr()) {
-                   return blockLiveInfo[loc.block].out;
+                   return blockData(loc.func, loc.block).out;
 		}
 	 	addr = loc.offset;
 	}
 	 break;
 
       case Location::edge_:
-         return getLivenessIn(loc.edge->trg());
+         return getLivenessIn(loc.func, loc.edge->trg());
       case Location::entry_:
       	 if (type == Before) {
-	 	return getLivenessIn(loc.block);
+	 	return getLivenessIn(loc.func, loc.block);
 	 }
 	 assert(0);
       case Location::call_:
 	 if (type == Before) addr = loc.block->lastInsnAddr()-1;
 	 if (type == After) {
-            return blockLiveInfo[loc.block].out;
+            return blockData(loc.func, loc.block).out;
 	 }
 	 break;
       case Location::exit_:
@@ -396,7 +406,7 @@ LivenessSet LivenessAnalyzer::query(Location loc, Type type) {
 	
    // We know: 
    //    liveness _out_ at the block level:
-   LivenessSet working = blockLiveInfo[loc.block].out;
+   LivenessSet working = blockData(loc.func, loc.block).out;
    assert(working.getABI());
 
    // We now want to do liveness analysis for straight-line code. 
@@ -606,19 +616,15 @@ void LivenessAnalyzer::clean(){
 
 	blockLiveInfo.clear();
 	liveFuncCalculated.clear();
+	funcRegsDefined.clear();
 	cachedLivenessInfo.clean();
 }
 
 void LivenessAnalyzer::clean(Function *func){
 
-	if (liveFuncCalculated.find(func) != liveFuncCalculated.end()){		
-		liveFuncCalculated.erase(func);
-		Function::blocklist::iterator sit = func->blocks().begin();
-		for( ; sit != func->blocks().end(); sit++) {
-			blockLiveInfo.erase(*sit);
-		}
-
-	}
+	blockLiveInfo.erase(func);
+	liveFuncCalculated.erase(func);
+	funcRegsDefined.erase(func);
 	if (cachedLivenessInfo.getCurFunc() == func) cachedLivenessInfo.clean();
 
 }
