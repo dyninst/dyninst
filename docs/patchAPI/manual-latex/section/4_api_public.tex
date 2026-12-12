@@ -545,7 +545,7 @@ ParseAPI::EdgeTypeEnum type() const;
 \end{apient}
 
 \apidesc{
-Returns the edge type (ParseAPI::EdgeTypeEnum, please see \href{ftp://ftp.cs.wisc.edu/paradyn/releases/release7.0/doc/parseapi.pdf}{ParseAPI Manual}).
+Returns the edge type (ParseAPI::EdgeTypeEnum).
 }
 
 \begin{apient}
@@ -575,6 +575,11 @@ bool isTailCall() const;
 The edge's properties: the source instruction may fall through instead; the
 target comes from a register or memory; a branch leaves the function. They
 return the same as the ParseAPI Edge methods of the same name.
+
+\vspace{1ex}
+\noindent\fbox{\parbox{\dimexpr\linewidth-\leftskip-2\fboxsep-2\fboxrule\relax}{\large\textbf{A tail call is always
+interprocedural: isTailCall() implies interproc(). A branch that stays in its
+function is never a tail call.}}}
 }
 
 \begin{apient}
