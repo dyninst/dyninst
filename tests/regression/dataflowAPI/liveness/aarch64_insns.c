@@ -12,7 +12,7 @@ __asm__(
     ".type liveness_svc, %function\n"
     "liveness_svc:\n"
     "  mov x8, #64\n"
-    "  mov x0, #1\n"
+    "  mov x2, #1\n"
     "  svc #0\n"
     "  ret\n"
     ".size liveness_svc, .-liveness_svc\n"
