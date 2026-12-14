@@ -1,0 +1,51 @@
+These are known issues with incorrect behavior or incomplete implementations with dyninstAPI features.
+
+\definecolor{darkgreen}{RGB}{0, 153, 51}
+\newcommand{\cmark}{\color{darkgreen}\ding{52}\color{black}}
+\newcommand{\xmark}{\color{red}\ding{55}\color{black}}
+
+\setlength{\leftskip}{0.5cm}
+
+  \textbf{Locating main function}
+
+  Some analyses require knowing where the \code{main} function is located in a binary
+  (e.g., setting a breakpoint) at the beginning of a program. This table enumerates which
+  types of binaries are supported.
+  
+  \begin{table}[t]
+    \caption{
+      Support for finding the address of \code{main} symbol for binaries by architecture and
+      file type. \textbf{dyn}: dynamically linked, \textbf{stat}: statically linked,
+      \textbf{pie}: position-independent executable 
+    }
+    \vspace{4mm}
+    \begin{center}
+      \label{tab:findmain}
+      \begin{tabular}{lcccc}
+        \multicolumn{1}{c}{arch} & dyn & dyn pie   & static & static pie   \\ \hline
+        x86                      & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        x86\_stripped            & \xmark & \xmark      & \xmark & \xmark  \\ \hline
+        x86\_64                  & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        x86\_64\_stripped        & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        ppc64le                  & \cmark & \cmark      & \cmark & DNE$^1$ \\ \hline
+        ppc64le\_stripped        & \cmark & \cmark      & \cmark & DNE$^1$ \\ \hline
+        aarch64                  & \cmark & \cmark      & \cmark & \cmark  \\ \hline
+        aarch64\_stripped        & \xmark & \xmark      & \xmark & \xmark  \\ \hline
+        riscv64                  & \cmark & \cmark      & \cmark & DNE$^3$ \\ \hline
+        riscv64\_stripped        & \xmark & \cmark $^2$ & \xmark & DNE$^3$ \\ \hline
+      \end{tabular}
+    \end{center}
+  \footnotesize{
+    $^1$ static PIE doesn't exist on ppc64le. It seems the changes never made it into
+    \href{https://sourceware.org/pipermail/libc-alpha/2022-April/137649.html}{glibc}.
+    \\
+    $^2$ On RISCV64 PIE binaries, \code{main} is contained in .dynsym so it's present even in
+    stripped binaries.
+    \\
+    $^3$ glibc static-pie support for RISC-V was added in
+    \href{https://sourceware.org/pipermail/glibc-cvs/2024q1/083923.html}{2.39}
+    \\
+  }
+  \end{table}
+
+\setlength{\leftskip}{0cm}
