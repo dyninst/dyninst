@@ -57,7 +57,7 @@ namespace Dyninst { namespace DyninstAPI {
   main_addr_t find_main(st::Symtab *);
 
   namespace aarch64 {
-    main_addr_t find_main();
+    main_addr_t find_main(st::Symtab *, pa::Block *, pa::SymtabCodeSource const &, pa::Function *);
   }
 
   namespace ppc {

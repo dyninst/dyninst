@@ -2,11 +2,10 @@ include_guard(GLOBAL)
 
 set(
   _tests
-  # find_main doesn't work for stripped aarch64 binaries
-  #  "aarch64/dyn.nopie"
-  #  "aarch64/dyn.pie"
-  #  "aarch64/stat.nopie"
-  #  "aarch64/stat.pie"
+  "aarch64/dyn.nopie"
+  "aarch64/dyn.pie"
+  "aarch64/stat.nopie"
+  "aarch64/stat.pie"
   # find_main doesn't work for stripped 32-bit x86 binaries
   #  "i686/dyn.nopie"
   #  "i686/dyn.pie"

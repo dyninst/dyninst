@@ -125,7 +125,9 @@ namespace Dyninst { namespace DyninstAPI {
         }
 
         case Arch_aarch64: {
-          return DyninstAPI::aarch64::find_main();
+          auto *reg = *code_regions.begin();
+          pa::Block *entryBlock = code_object->findBlockByEntry(reg, entry_address);
+          return DyninstAPI::aarch64::find_main(linkedFile, entryBlock, scs, entry_point);
         }
 
         case Arch_riscv64: {
