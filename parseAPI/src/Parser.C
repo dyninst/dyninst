@@ -1671,7 +1671,6 @@ Parser::parse_frame_one_iteration(ParseFrame &frame, bool recursive) {
                     // the call fallthrough edges are assumed to exist
                     Address target = call_elem->target();
                     Function * ct = _parse_data->findFunc(frame.codereg,target);
-                    assert(ct);
                     bool is_plt = false;
 
                     // check if associated call edge's return status is still unknown
