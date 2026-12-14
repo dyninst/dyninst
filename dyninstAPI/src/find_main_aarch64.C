@@ -7,7 +7,10 @@
 #include "dyntypes.h"
 #include "find_main.h"
 #include "Graph.h"
+#include "Instruction.h"
+#include "InstructionDecoder.h"
 #include "registers/aarch64_regs.h"
+#include "Result.h"
 #include "slicing.h"
 #include "SymEval.h"
 #include "Symtab.h"
@@ -44,6 +47,13 @@
  * usual stripped PIE), or R_AARCH64_GLOB_DAT / R_AARCH64_ABS64 against main
  * when it is. A static non-PIE link resolves the word at link time, so with no
  * relocation its contents are main.
+ *
+ * __wrap_main is a stub start.S defines right after _start:
+ *
+ *     __wrap_main:  b     main
+ *
+ * From glibc 2.33 on, a hint comes before the branch: bti c, or nop in a glibc
+ * built without BTI (2.34 to 2.41); 2.27 to 2.32 have the bare branch.
  *
  * A _start built for BTI begins with bti c, which writes no register and is
  * passed over like the other argument setup.
@@ -353,6 +363,53 @@ namespace {
     return static_cast<Dyninst::Address>(df::ConstantAST::convert(result)->val().val);
   }
 
+  // How far after the entry point __wrap_main may lie. It follows _start
+  // directly, and glibc's _start is about 14 instructions; the limit leaves room
+  // for alignment padding while keeping a main that starts with a tail call,
+  // further away, from being taken for the stub.
+  constexpr Dyninst::Address wrap_main_max_distance{256};
+
+  // If addr is a __wrap_main stub close behind the entry point, where it
+  // branches; otherwise addr.
+  Dyninst::Address follow_wrap_main(st::Symtab *linkedFile, Dyninst::Address entry,
+                                    Dyninst::Address addr) {
+    if(addr <= entry || addr - entry > wrap_main_max_distance) {
+      return addr;
+    }
+    // two instructions at most: an optional hint, then the branch
+    constexpr unsigned insn_size{4};
+    constexpr unsigned max_len{2 * insn_size};
+    unsigned len{max_len};
+    void const *code{file_bytes(linkedFile, addr, len)};
+    if(code == nullptr) {
+      len = insn_size;
+      code = file_bytes(linkedFile, addr, len);
+    }
+    if(code == nullptr) {
+      return addr;
+    }
+    ia::InstructionDecoder dec(code, len, Dyninst::Arch_aarch64);
+
+    Dyninst::Address pc{addr};
+    ia::Instruction insn{dec.decode()};
+    if(insn.isValid() && (insn.getOperation().getID() == aarch64_op_hint ||
+                          insn.getOperation().getID() == aarch64_op_nop_hint)) {
+      pc += insn.size();
+      insn = dec.decode();
+    }
+    if(!insn.isValid() || insn.getOperation().getID() != aarch64_op_b_uncond) {
+      return addr;
+    }
+    ia::Expression::Ptr target{insn.getControlFlowTarget()};
+    if(!target) {
+      return addr;
+    }
+    ia::RegisterAST thePC(Dyninst::MachRegister::getPC(Dyninst::Arch_aarch64));
+    target->bind(&thePC, ia::Result(ia::u64, pc));
+    ia::Result res{target->eval()};
+    return res.defined ? res.convert<Dyninst::Address>() : addr;
+  }
+
 }
 
 namespace Dyninst { namespace DyninstAPI { namespace aarch64 {
@@ -360,8 +417,9 @@ namespace Dyninst { namespace DyninstAPI { namespace aarch64 {
   /*
    * As on ppc64: try _start's entry block, which makes the __libc_start_main
    * call in glibc's _start, then each call-edge source, until one yields an
-   * address in code. A value outside the code, such as a string a different
-   * _start passes, or a .plt stub, is not main.
+   * address in code. A __wrap_main stub is followed to main. A value outside
+   * the code, such as a string a different _start passes, or a .plt stub, is
+   * not main.
    */
   main_addr_t find_main(st::Symtab *linkedFile, pa::Block *entryBlock,
                         pa::SymtabCodeSource const &scs, pa::Function *f) {
@@ -379,10 +437,11 @@ namespace Dyninst { namespace DyninstAPI { namespace aarch64 {
     linkedFile->findRegion(plt, ".plt");
 
     for(pa::Block *b : candidates) {
-      Dyninst::Address const cand{evaluate_main_address(linkedFile, f, b)};
+      Dyninst::Address cand{evaluate_main_address(linkedFile, f, b)};
       if(cand == Dyninst::ADDRESS_INVALID) {
         continue;
       }
+      cand = follow_wrap_main(linkedFile, f->addr(), cand);
       if(!scs.isValidAddress(cand) || !is_code_address(linkedFile, cand) ||
          (plt != nullptr && plt->isOffsetInRegion(cand))) {
         startup_printf("find_main: aarch64: 0x%lx is not code\n", cand);
