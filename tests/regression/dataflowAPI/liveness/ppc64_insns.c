@@ -12,7 +12,7 @@ __asm__(
     ".type liveness_sc, @function\n"
     "liveness_sc:\n"
     "  li 0, 4\n"
-    "  li 3, 1\n"
+    "  li 5, 1\n"
     "  sc\n"
     "  blr\n"
     ".size liveness_sc, .-liveness_sc\n"
