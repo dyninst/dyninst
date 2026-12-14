@@ -1,4 +1,3 @@
-#
 # See the dyninst/COPYRIGHT file for copyright information.
 #
 # We provide the Paradyn Tools (below described as "Paradyn")
@@ -26,54 +25,38 @@
 # You should have received a copy of the GNU Lesser General Public
 # License along with this library; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
-#
 
-import re
+"""
+Mnemonics for RISCV-64
+"""
 
-
-def _read_capstone_mnemonics(file: str):
-    reg = re.compile(r'\s+{\s*.*,\s*"(.*)"')
-    mnemonics = []
-    with open(file, "r") as f:
-        for line in f:
-            matches = reg.search(line)
-            if matches:
-                mnemonic = matches.group(1).replace(".", "_").replace("aqrl", "aq_rl")
-                mnemonics.append(mnemonic)
-    return sorted(mnemonics)
+from capstone import mnemonics as capm
+from dyninst import mnemonics as dynm
+from Instruction.mnemonics import Mnemonic, MnemonicParser
 
 
-def _read_dyninst_mnemonics(file: str, dyninst_prefix: str):
-    mnemonics = []
-    with open(file, "r") as f:
-        for line in f:
-            entry = line.split(",", 1)[0]
-            if "=" in entry:
-                name, alias = [e.strip() for e in entry.split("=")]
-                for n in [name, alias]:
-                    if n.startswith(dyninst_prefix):
-                        n = n[len(dyninst_prefix) + 1 :]
-                    if n != "INVALID":
-                        mnemonics.append(n)
-            else:
-                e = entry.strip()
-                if e.startswith(dyninst_prefix):
-                    e = e[len(dyninst_prefix) + 1 :]
-                if e != "INVALID":
-                    mnemonics.append(e)
+class MnemonicParserRISCV64(MnemonicParser):
+    """The mnemonic parser for RISCV-64"""
 
-    return sorted(mnemonics)
-
-
-class mnemonics:
     def __init__(self, cap_dir: str, dyn_dir: str):
-        self.dyninst_prefix = "riscv64_op"
-        self.missing = []
-        self.pseudo = []
-        self.external = _read_capstone_mnemonics(
-            cap_dir + "/arch/RISCV/RISCVGenInsnNameMaps.inc"
-        )
-        self.dyninst = _read_dyninst_mnemonics(
-            dyn_dir + "/common/h/mnemonics/riscv64_entryIDs.h", self.dyninst_prefix
-        )
-        self.aliases = []
+        super(MnemonicParserRISCV64, self).__init__()
+        self.external_ = capm.load(cap_dir, "riscv")
+        self.dyninst_ = dynm.load(dyn_dir, "riscv64", self.dyninst_prefix)
+        self.aliases_ = capm.load_aliases(cap_dir, "riscv")
+        self.pseudo_ = [Mnemonic("INVALID")]
+
+        for m in self.external_:
+            if "aqrl" in m.name:
+                m.name = m.name.replace("aqrl", "aq_rl")
+
+        idx_invalid = self.dyninst_.index("INVALID")
+        if idx_invalid != -1:
+            del self.dyninst_[idx_invalid]
+
+    @property
+    def dyninst_prefix(self) -> str:
+        return "riscv64_op"
+
+
+def load(cap_dir: str, dyn_dir: str) -> MnemonicParserRISCV64:
+    return MnemonicParserRISCV64(cap_dir, dyn_dir)
