@@ -82,6 +82,8 @@ It serves as a container of \code{BPatch\_module} objects.
   If the incUninstrumentable flag is set, the returned table of
   procedures will include uninstrumentable functions. The
   default behavior is to omit these functions.
+  A PLT stub, which jumps to a function in another object, can't be
+  instrumented, so it is reported only when this flag is set.
 
   [NOTE: If name is not found to match any demangled function names
     in the \code{BPatch\_object}, the search is repeated as if
