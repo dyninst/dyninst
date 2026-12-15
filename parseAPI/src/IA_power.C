@@ -90,7 +90,8 @@ bool IA_power::isThunk() const {
 
 bool IA_power::isTailCall(const Function* context, EdgeTypeEnum type, unsigned int, const set<Address>& knownTargets) const
 {
-   // Collapse down to "branch" or "fallthrough"
+    // Only a branch edge can be a tail call; the tests below judge the
+    // branch target (getCFT). Branch kinds share one cached verdict.
     switch(type) {
        case COND_TAKEN:
        case DIRECT:
@@ -98,12 +99,10 @@ bool IA_power::isTailCall(const Function* context, EdgeTypeEnum type, unsigned i
        case RET:
           type = DIRECT;
           break;
+       case CALL:
        case COND_NOT_TAKEN:
        case FALLTHROUGH:
        case CALL_FT:
-          type = FALLTHROUGH;
-          break;
-       case CALL:
        default:
           return false;
     }
