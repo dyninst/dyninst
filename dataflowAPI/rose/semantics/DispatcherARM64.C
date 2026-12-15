@@ -1520,7 +1520,8 @@ namespace rose {
                                       InsnProcessor::B raw) {
                     int const op = d->opcode(raw);
                     unsigned const pos = IntegerOps::extract2<uint32_t>(21, 22, raw) << 4;
-                    BaseSemantics::SValuePtr base = (op == InsnProcessor::MoveWideOp_K) ? d->read(args[0]) : d->Zeros(64);
+                    // MOVZ and MOVN start from zero at the width of the destination, 32 bits for Wd
+                    BaseSemantics::SValuePtr base = (op == InsnProcessor::MoveWideOp_K) ? d->read(args[0]) : d->Zeros(args[0]->get_nBits());
                     size_t const width = base->get_width();
                     uint64_t const field = uint64_t{0xffff} << pos;
                     uint64_t const keep = (width < 64 ? (uint64_t{1} << width) - 1 : ~uint64_t{0}) & ~field;

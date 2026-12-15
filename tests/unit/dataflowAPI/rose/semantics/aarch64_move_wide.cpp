@@ -13,8 +13,9 @@ int main() {
   // at address 0x1000. The 16-bit immediate goes to bits [pos+15:pos], pos = hw * 16: MOVZ
   // and MOVN start from zero, MOVK keeps the other bits of the destination, and MOVN
   // inverts the result. The immediate prints already shifted into place (<shl>(imm, pos)), as
-  // the decoder gives it; the shift amount prints with a size of 2^64-1, the width shift
-  // amounts are read with.
+  // the decoder gives it; the immediate and the shift amount both print with a size of
+  // 2^64-1, the width SymEval reads a shifted operand with. On a W register the value is
+  // 32 bits wide.
 
   // clang-format off
   exact_case const cases[] = {
@@ -30,6 +31,12 @@ int main() {
     // MOVN inverts: ~1.
     {"movn  x0, #0x1", 0x92800020, reg(a64::x0),
      "<invert>(<or>(<and>(<0:64>,<18446744073709486080:64>,),<shl>(<1:18446744073709551615>,<0:18446744073709551615>,),),)"},
+    // MOVZ on a W register: 32-bit zero with the field cleared (0x0000ffff), or 0x1234 << 16.
+    {"movz  w0, #0x1234, lsl #16", 0x52A24680, reg(a64::w0),
+     "<or>(<and>(<0:32>,<65535:32>,),<shl>(<4660:18446744073709551615>,<16:18446744073709551615>,),)"},
+    // MOVN on a W register inverts a 32-bit value: 0xfffffffe, not 0xfffffffffffffffe.
+    {"movn  w0, #0x1", 0x12800020, reg(a64::w0),
+     "<invert>(<or>(<and>(<0:32>,<4294901760:32>,),<shl>(<1:18446744073709551615>,<0:18446744073709551615>,),),)"},
     // MOVK on a W register keeps bits 15:0 of the 32-bit value.
     {"movk  w0, #0x1, lsl #16", 0x72A00020, reg(a64::w0),
      "<or>(<and>(<V([w0]:1000)>,<65535:32>,),<shl>(<1:18446744073709551615>,<16:18446744073709551615>,),)"},
