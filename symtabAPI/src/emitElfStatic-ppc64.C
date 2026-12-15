@@ -145,6 +145,19 @@ static bool computeCtorDtorAddress(relocationEntry &rel, Offset globalOffset,
 }
 
 
+// The TOC pointer that code of the target at 'func' runs with. Only ELFv1 binaries
+// record it per function (in .opd); for ELFv2 use the linker-defined .TOC. symbol,
+// which is .got + 0x8000 by convention.
+static Offset targetTOC(Symtab *target, Offset func) {
+  if (Offset toc{target->getTOCoffset(func)}) return toc;
+  std::vector<Symbol *> syms;
+  if (target->findSymbol(syms, ".TOC.", Symbol::ST_UNKNOWN, mangledName) && !syms.empty())
+    return syms.front()->getOffset();
+  Region *got{nullptr};
+  if (target->findRegion(got, ".got") && got) return got->getMemOffset() + 0x8000;
+  return 0;
+}
+
 bool emitElfStatic::archSpecificRelocation(Symtab* targetSymtab, Symtab* srcSymtab,
 					   char *targetData, relocationEntry &rel,
 					   Offset dest, Offset relOffset, Offset globalOffset, LinkMap &lmap,
@@ -218,7 +231,7 @@ bool emitElfStatic::archSpecificRelocation(Symtab* targetSymtab, Symtab* srcSymt
 	// through a stub that switches r2. handleInterModuleSpecialCase returns false if
 	// the call site can't take a stub (no nop after the call to restore r2 into).
 	if (rel.getRelType() == R_PPC64_REL24 && dynsym && dynsym->getSymtab() == targetSymtab) {
-	  Offset const calleeTOC = targetSymtab->getTOCoffset(symbolOffset);
+	  Offset const calleeTOC{targetTOC(targetSymtab, symbolOffset)};
 	  if (calleeTOC != 0 && calleeTOC != curTOCoffset &&
 	      handleInterModuleSpecialCase(targetSymtab, srcSymtab, lmap,
 					   targetData, rel,
@@ -1142,8 +1155,8 @@ bool emitElfStatic::handleInterModuleSpecialCase(Symtab *target,
   rewrite_printf("Handling TOC set stub, using stub offset 0x%lx, curr addr 0x%lx so branch is 0x%lx \n", 
 		 stubOffset, relOffset, branchOffset);
   rewrite_printf("\t Raw original call is 0x%x...", call);
-  // 6 bits in, 24 bits long
-  call = setBits(call, 6, 24, (unsigned) (branchOffset));
+  // The LI field of "bl": bits 2..25 counting from the least significant bit
+  call = setBits(call, 2, 24, (unsigned) (branchOffset));
   rewrite_printf("and patched 0x%x\n", call);
   
   // And set the TOC restore
