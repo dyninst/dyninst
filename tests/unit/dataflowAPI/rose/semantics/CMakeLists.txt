@@ -22,6 +22,13 @@ dyninst_add_test(
 )
 
 dyninst_add_test(
+  rose_semantics_aarch64_move_wide
+  TYPE unit
+  SOURCE_FILES aarch64_move_wide.cpp
+  DEPS parseAPI
+)
+
+dyninst_add_test(
   rose_semantics_riscv64_store
   TYPE unit
   SOURCE_FILES riscv64_store.cpp
