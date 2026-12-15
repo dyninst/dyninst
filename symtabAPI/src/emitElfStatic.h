@@ -366,7 +366,7 @@ class emitElfStatic {
      *
      * Calculate new TOC values if we care (PPC64)
      */
-    bool calculateTOCs(Symtab *target, deque<Region *> &regions, Offset GOTbase, Offset newGOToffset, Offset globalOffset);
+    bool calculateTOCs(Symtab *target, std::vector<Symtab *> &relocatableObjects, deque<Region *> &regions, Offset GOTbase, Offset newGOToffset, Offset globalOffset);
 
     /**
      * Somewhat architecture specific
