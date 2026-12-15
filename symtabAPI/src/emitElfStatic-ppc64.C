@@ -1043,7 +1043,7 @@ Offset emitElfStatic::allocStubRegions(LinkMap &lmap, Offset globalOffset) {
   // 16 (4*insnsize) bytes for each. 
   //
   // 16: stub code pattern is:
-  //   std   r2, 40(r1)
+  //   std   r2, 24(r1)
   //   addis r2, r2, <hi(new TOC - old TOC)>
   //   addi  r2, r2, <lo(new TOC - old TOC)>
   //   b     <destination>
@@ -1160,8 +1160,6 @@ bool emitElfStatic::handleInterModuleSpecialCase(Symtab *target,
   rewrite_printf("and patched 0x%x\n", call);
   
   // And set the TOC restore
-  // Post better be a noop. Assert for now, return false after devel is done. 
-  assert(post == 0x60000000);   
   // ld r2, 24(r1)
   post = 0xe8410018;
 
