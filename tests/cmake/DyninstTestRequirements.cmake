@@ -34,7 +34,8 @@ dyninst_test_requirement(
 dyninst_test_requirement(
   static_link_objects
   WHEN DYNINST_CODEGEN_ARCH_X86_64 OR DYNINST_CODEGEN_ARCH_PPC64LE
-  REASON "linking objects into a static executable is implemented only for x86_64 and ppc64le"
+  REASON
+    "linking objects into a static executable is implemented only for x86_64 and ppc64le"
 )
 dyninst_test_requirement(
   static_lib:<arg>

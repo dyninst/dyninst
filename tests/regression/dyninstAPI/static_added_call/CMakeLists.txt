@@ -19,7 +19,10 @@ endif()
 
 # The archive the rewriter links into it. Its function calls back into the program
 # and into the program's libc.
-dyninst_test_skip_reason(_no_static REQUIRES static_exe static_link_objects host:ppc64le native)
+dyninst_test_skip_reason(
+  _no_static
+  REQUIRES static_exe static_link_objects host:ppc64le native
+)
 if("${_no_static}" STREQUAL "")
   add_library(static_added_call_lib STATIC added.c)
 endif()
