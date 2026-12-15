@@ -44,7 +44,13 @@ parseGaps should be used for this purpose.}
 void parse(Address target,
            bool recursive);
 \end{apient}
-\apidesc{Parses the binary starting with the instruction at the provided target address. If \code{recursive} is \code{true}, recursive traversal parsing is used as in the default \code{parse()} method; otherwise only instructions reachable through intraprocedural control flow are visited.}
+\apidesc{Parses the binary starting with the instruction at the provided target address. If \code{recursive} is \code{true}, recursive traversal parsing is used as in the default \code{parse()} method; otherwise only instructions reachable through intraprocedural control flow are visited.
+
+\medskip\noindent A non-recursive parse does not create Functions for the callees
+of the code it visits. If a callee's Function has already been parsed, its
+return status is used; otherwise the call is assumed to return unless the
+CodeSource reports the callee as non-returning. A callee that could be found
+non-returning only by parsing it is not detected.}
 
 \begin{apient}
 void parse(CodeRegion* cr,
@@ -55,7 +61,8 @@ void parse(CodeRegion* cr,
 instruction at the provided target address. If \code{recursive} is
 \code{true}, recursive traversal parsing is used as in the default
 \code{parse()} method; otherwise only instructions reachable through
-intraprocedural control flow are visited.
+intraprocedural control flow are visited. A non-recursive parse handles calls
+as described for \code{parse(Address, bool)}.
 }
 
 \begin{apient}
