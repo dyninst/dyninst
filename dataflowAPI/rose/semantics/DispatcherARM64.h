@@ -295,10 +295,11 @@ namespace rose {
                         MemOp_LOAD
                     };
 
+                    // the opc field (bits 30:29) of a move wide immediate, which opcode() returns
                     enum MoveWideOp {
-                        MoveWideOp_N,
-                        MoveWideOp_Z,
-                        MoveWideOp_K
+                        MoveWideOp_N = 0,
+                        MoveWideOp_Z = 2,
+                        MoveWideOp_K = 3
                     };
 
                     enum LogicalOp {
