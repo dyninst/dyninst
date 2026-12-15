@@ -40,5 +40,5 @@ dyninst_add_test(
   PROPERTIES ENVIRONMENT "DYNINSTAPI_RT_LIB=$<TARGET_FILE:dyninstAPI_RT>"
 )
 if(TARGET dyninstAPI_static_added_call)
-  add_dependencies(dyninstAPI_static_added_call dyninstAPI_RT)
+  add_dependencies(dyninstAPI_static_added_call dyninstAPI_RT dyninstAPI_RT_static)
 endif()
