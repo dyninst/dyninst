@@ -21,14 +21,21 @@ CodeObject(CodeSource* cs,
 \end{apient}
 \apidesc{Constructs a new CodeObject from the provided CodeSource and
 optional object factory and callback handlers. Any parsing hints provided
-by the CodeSource are processed, but the binary is not parsed when this
-constructor returns. The passed CodeSource is \textbf{not} owned by this
-object. However, it must have the same lifetime as the CodeObject.
+by the CodeSource are processed. Unless \code{ignoreParse} is \code{true}, the
+constructor then parses the binary from all hints, as \code{parse()} does. The
+passed CodeSource is \textbf{not} owned by this object. However, it must have
+the same lifetime as the CodeObject.
 
 \medskip\noindent The \code{defensiveMode}
 parameter optionally trades off coverage for safety; this mode is not
 recommended for most applications as it makes very conservative assumptions
-about control flow transfer instructions (see Section~\ref{sec:defmode}).}
+about control flow transfer instructions (see Section~\ref{sec:defmode}).
+
+\medskip\noindent If \code{ignoreParse} is \code{true}, the binary is not
+parsed when this constructor returns. A Function is created for each hint and
+appears in \code{funcs()}, but none of them is parsed. Use this to parse only
+selected code with \code{parse(Address, bool)}; otherwise every function has
+already been parsed before that call.}
 
 \begin{apient}
 void parse();
