@@ -820,6 +820,10 @@ void InstructionDecoder_aarch64::set32Mode()
       isRdRead = true;
     // for SIMD/Scalar vector indexed set, some instructions read Rd and some don't. This can be
     // determined from the highest bit of the opcode field (bit 15)
+
+    // movk replaces one 16-bit field of Rd and keeps the rest
+    if(operationID == aarch64_op_movk)
+      isRdRead = true;
     add_operand(reg, isRdRead, true);
   }
 
