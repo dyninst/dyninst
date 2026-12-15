@@ -34,7 +34,9 @@
  */
 
 #include <cstdlib>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <cassert>
 #include <iostream>
 #include <set>
@@ -211,15 +213,19 @@ bool emitElfStatic::archSpecificRelocation(Symtab* targetSymtab, Symtab* srcSymt
             addend = rel.addend();
         }
 
-	// Handle TOC-changing inter-module calls
-	// handleInterModule returns false if it's not its problem. 
-	if (rel.getRelType() == R_PPC64_REL24 &&
-	    newTOCoffset != curTOCoffset && 
-	    handleInterModuleSpecialCase(targetSymtab, srcSymtab, lmap,
-					 targetData, rel,
-					 newTOCoffset, curTOCoffset, dest, 
-					 relOffset, globalOffset)) {
-	  return true;
+	// A call from the added object into a function of the target binary runs with the
+	// added object's TOC in r2, but the callee expects the target's TOC. Route the call
+	// through a stub that switches r2. handleInterModuleSpecialCase returns false if
+	// the call site can't take a stub (no nop after the call to restore r2 into).
+	if (rel.getRelType() == R_PPC64_REL24 && dynsym && dynsym->getSymtab() == targetSymtab) {
+	  Offset const calleeTOC = targetSymtab->getTOCoffset(symbolOffset);
+	  if (calleeTOC != 0 && calleeTOC != curTOCoffset &&
+	      handleInterModuleSpecialCase(targetSymtab, srcSymtab, lmap,
+					   targetData, rel,
+					   calleeTOC, curTOCoffset, dest,
+					   relOffset, globalOffset)) {
+	    return true;
+	  }
 	}
 
 	// If symbol is .toc, we must return the got offset
@@ -1063,7 +1069,24 @@ Offset emitElfStatic::allocStubRegions(LinkMap &lmap, Offset globalOffset) {
 }
 
 
-bool emitElfStatic::handleInterModuleSpecialCase(Symtab * /*target*/,
+// The stub has already set r2 to the callee's TOC, so it must enter the callee after
+// the global entry's TOC setup: "addis r2,r12,hi; addi r2,r2,lo" (or "lis r2,hi;
+// addi r2,r2,lo" in a non-PIC executable). A function without that pair has a single
+// entry point.
+static Offset localEntry(Symtab *target, Offset func) {
+  Region *reg{target->findEnclosingRegion(func)};
+  if (!reg || !reg->getPtrToRawData()) return func;
+  Offset const off{func - reg->getMemOffset()};
+  if (off + 8 > reg->getDiskSize()) return func;
+  uint32_t insn[2];
+  memcpy(insn, static_cast<char const *>(reg->getPtrToRawData()) + off, sizeof insn);
+  bool const setsHigh{(insn[0] & 0xffff0000) == 0x3c4c0000 ||  // addis r2,r12,hi
+                       (insn[0] & 0xffff0000) == 0x3c400000};    // lis r2,hi
+  bool const setsLow{(insn[1] & 0xffff0000) == 0x38420000};     // addi r2,r2,lo
+  return (setsHigh && setsLow) ? func + 8 : func;
+}
+
+bool emitElfStatic::handleInterModuleSpecialCase(Symtab *target,
 						 Symtab * /*src*/,
 						 LinkMap &lmap,
 						 char *data,
@@ -1086,14 +1109,14 @@ bool emitElfStatic::handleInterModuleSpecialCase(Symtab * /*target*/,
   // We want:
   //
   // call <stub>
-  // ld r2, 40(r1)
+  // ld r2, 24(r1)
   //
   // stub code:
-  // 
-  // std    r2, 40(r1)
+  //
+  // std    r2, 24(r1)          (the ELFv2 TOC save slot)
   // addis  r2, r2(hi(newTOC - oldTOC))
   // addi   r2, r2(lo(newTOC - oldTOC))
-  // b <target>
+  // b <target's local entry>
   //
   // So this needs to either look up existing stub code and reuse it 
   // or create it. 
@@ -1113,7 +1136,8 @@ bool emitElfStatic::handleInterModuleSpecialCase(Symtab * /*target*/,
     return false;
   }
 
-  Offset stubOffset = findOrCreateStub(rel.getDynSym(), lmap, newTOC, oldTOC, data, globalOffset);
+  Offset stubOffset = findOrCreateStub(rel.getDynSym(), lmap, newTOC, oldTOC, data, globalOffset,
+                                       localEntry(target, rel.getDynSym()->getOffset()));
   Offset branchOffset = stubOffset - relOffset;
   rewrite_printf("Handling TOC set stub, using stub offset 0x%lx, curr addr 0x%lx so branch is 0x%lx \n", 
 		 stubOffset, relOffset, branchOffset);
@@ -1125,13 +1149,13 @@ bool emitElfStatic::handleInterModuleSpecialCase(Symtab * /*target*/,
   // And set the TOC restore
   // Post better be a noop. Assert for now, return false after devel is done. 
   assert(post == 0x60000000);   
-  // And ld r2, 40(r1). Always the same instruction. 
-  post = 0xe8410028; 
+  // ld r2, 24(r1)
+  post = 0xe8410018;
 
   return true;
 }
 
-Offset emitElfStatic::findOrCreateStub(Symbol *sym, LinkMap &lmap, Offset newTOC, Offset oldTOC, char *data, Offset globalOffset) {
+Offset emitElfStatic::findOrCreateStub(Symbol *sym, LinkMap &lmap, Offset newTOC, Offset oldTOC, char *data, Offset globalOffset, Offset dest) {
   // Easy case
   std::map<Symbol *, TOCstub>::iterator iter = stubMap.find(sym);
   if (iter != stubMap.end() &&
@@ -1145,7 +1169,7 @@ Offset emitElfStatic::findOrCreateStub(Symbol *sym, LinkMap &lmap, Offset newTOC
   assert(stubOffset);
 
   unsigned stub[4];
-  createStub(stub, stubOffset, newTOC, oldTOC, sym->getOffset());
+  createStub(stub, stubOffset, newTOC, oldTOC, dest);
   
   char *td = data + stubOffset - globalOffset;
   rewrite_printf("Creating stub at 0x%lx (0x%lx in buffer)\n",
@@ -1167,7 +1191,7 @@ void emitElfStatic::createStub(unsigned *stub, Offset stubOffset, Offset newTOC,
 		 deltaTOClo, newTOC, oldTOC,
 		 deltaAddr, dest, stubOffset);
 
-  stub[0] = 0xf8410028; // std
+  stub[0] = 0xf8410018; // std r2, 24(r1)
   stub[1] = 0x3c420000 | (deltaTOChi & 0xffff);
   stub[2] = 0x38420000 | (deltaTOClo & 0xffff);
 
