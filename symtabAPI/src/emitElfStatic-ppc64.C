@@ -145,11 +145,44 @@ static bool computeCtorDtorAddress(relocationEntry &rel, Offset globalOffset,
 }
 
 
-// The TOC pointer that code of the target at 'func' runs with. Only ELFv1 binaries
-// record it per function (in .opd); for ELFv2 use the linker-defined .TOC. symbol,
-// which is .got + 0x8000 by convention.
+// The global entry of an ELFv2 function sets r2 to the function's TOC with
+// "addis r2,r12,hi; addi r2,r2,lo" (r12 holds the entry address) or, in a non-PIC
+// executable, "lis r2,hi; addi r2,r2,lo". A function without that pair has a single
+// entry point and does not set r2.
+namespace {
+struct GlobalEntry {
+  Offset toc;         // the TOC the pair sets r2 to
+  Offset localEntry;  // the first instruction after the pair
+};
+}
+
+static bool decodeGlobalEntry(Symtab *target, Offset func, GlobalEntry &entry) {
+  Region *reg{target->findEnclosingRegion(func)};
+  if (!reg || !reg->getPtrToRawData()) return false;
+  Offset const off{func - reg->getMemOffset()};
+  if (off + 8 > reg->getDiskSize()) return false;
+  uint32_t insn[2];
+  memcpy(insn, static_cast<char const *>(reg->getPtrToRawData()) + off, sizeof insn);
+  bool const pcRelative{(insn[0] & 0xffff0000) == 0x3c4c0000};  // addis r2,r12,hi
+  bool const absolute{(insn[0] & 0xffff0000) == 0x3c400000};    // lis r2,hi
+  bool const setsLow{(insn[1] & 0xffff0000) == 0x38420000};     // addi r2,r2,lo
+  if (!(pcRelative || absolute) || !setsLow) return false;
+  int64_t const hi{static_cast<int16_t>(insn[0] & 0xffff)};
+  int64_t const lo{static_cast<int16_t>(insn[1] & 0xffff)};
+  Offset const base{pcRelative ? func : 0};
+  entry.toc = base + static_cast<Offset>(hi * 0x10000 + lo);
+  entry.localEntry = func + 8;
+  return true;
+}
+
+// The TOC pointer that code of the target at 'func' runs with. ELFv1 binaries record
+// it per function (in .opd). An ELFv2 function with a global entry computes its own,
+// which is the only reliable source when ld split a large .got into several TOCs. For
+// any other function fall back to the linker-defined .TOC. symbol (the first TOC).
 static Offset targetTOC(Symtab *target, Offset func) {
   if (Offset toc{target->getTOCoffset(func)}) return toc;
+  GlobalEntry entry{};
+  if (decodeGlobalEntry(target, func, entry)) return entry.toc;
   std::vector<Symbol *> syms;
   if (target->findSymbol(syms, ".TOC.", Symbol::ST_UNKNOWN, mangledName) && !syms.empty())
     return syms.front()->getOffset();
@@ -1083,20 +1116,10 @@ Offset emitElfStatic::allocStubRegions(LinkMap &lmap, Offset globalOffset) {
 
 
 // The stub has already set r2 to the callee's TOC, so it must enter the callee after
-// the global entry's TOC setup: "addis r2,r12,hi; addi r2,r2,lo" (or "lis r2,hi;
-// addi r2,r2,lo" in a non-PIC executable). A function without that pair has a single
-// entry point.
+// the global entry's TOC setup.
 static Offset localEntry(Symtab *target, Offset func) {
-  Region *reg{target->findEnclosingRegion(func)};
-  if (!reg || !reg->getPtrToRawData()) return func;
-  Offset const off{func - reg->getMemOffset()};
-  if (off + 8 > reg->getDiskSize()) return func;
-  uint32_t insn[2];
-  memcpy(insn, static_cast<char const *>(reg->getPtrToRawData()) + off, sizeof insn);
-  bool const setsHigh{(insn[0] & 0xffff0000) == 0x3c4c0000 ||  // addis r2,r12,hi
-                       (insn[0] & 0xffff0000) == 0x3c400000};    // lis r2,hi
-  bool const setsLow{(insn[1] & 0xffff0000) == 0x38420000};     // addi r2,r2,lo
-  return (setsHigh && setsLow) ? func + 8 : func;
+  GlobalEntry entry{};
+  return decodeGlobalEntry(target, func, entry) ? entry.localEntry : func;
 }
 
 bool emitElfStatic::handleInterModuleSpecialCase(Symtab *target,
