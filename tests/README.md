@@ -26,7 +26,7 @@ Tests are enabled with `DYNINST_ENABLE_TESTS=VALUE` where `VALUE` determines whi
 | UNIT | Same as `ON` |
 | INTEGRATION | Enable integration and unit tests |
 | REGRESSION | Enable regression, integration, and unit tests| 
-| ALL | Enable all tests | 
+| ALL | Enable all tests, cloning test_binaries if needed (see `test_binaries` below) | 
 
 When more than one type of test is enabled (e.g., `VALUE=ALL`), each type can be run separately using `ctest -L [unit,integration,regression]`. See the ctest [docs](https://cmake.org/cmake/help/latest/manual/ctest.1.html#cmdoption-ctest-L) for details on labels.
 
@@ -59,12 +59,15 @@ targets in the tree, such as `parseAPI`.
 ### Requirements
 
 A requirement is a condition, known when CMake runs, that a test needs.
-They are defined in `tests/cmake/DyninstTestRequirements.cmake`, each
-with the reason a test prints when it is not met:
+They are defined in `tests/cmake/DyninstTestRequirements.cmake` and, for
+the ones external-tests can also name (`test_binaries`, `dynamic`,
+`static_exe`, `codegen:`, `host:` and `native`), in
+`cmake/common/ctest/DyninstCommonTestRequirements.cmake`. Each has the
+reason a test prints when it is not met:
 
 | Requirement        | Met when                               |
 | :----------------- | :------------------------------------- |
-| `test_binaries`    | `DYNINST_ENABLE_TESTS=ALL`             |
+| `test_binaries`    | a test_binaries checkout is found      |
 | `capstone`         | `DYNINST_ENABLE_CAPSTONE`              |
 | `objdump`          | objdump was found                      |
 | `static_exe`       | the toolchain links static executables |
@@ -75,9 +78,12 @@ with the reason a test prints when it is not met:
 | `dynamic`          | `DYNINST_ENABLE_DYNAMIC_TESTS`         |
 | `userns`           | `DYNINST_ENABLE_USERNS_TESTS`          |
 
-- `test_binaries`: The test_binaries repository, which
-  `DYNINST_ENABLE_TESTS=ALL` downloads; its path is
-  `${DYNINST_TEST_BINARIES_DIR}`.
+- `test_binaries`: The test_binaries repository, at
+  `${DYNINST_TEST_BINARIES_DIR}`. `DYNINST_ENABLE_TESTS=ALL` clones it
+  into `<build>/tests/test_binaries`, or uses `DYNINST_TEST_BINARIES_DIR`
+  if that is set. At any other level, setting `DYNINST_TEST_BINARIES_DIR`
+  to an existing checkout turns these tests on.
+  [`cmake/common/README.md`](../cmake/common/README.md) has the details.
 
 - `static_lib:<lib>`: `<lib>` is any Dyninst library.
   `ENABLE_STATIC_LIBS` builds the static ones.

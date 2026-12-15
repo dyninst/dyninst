@@ -11,8 +11,6 @@ list(
 # dyninst_add_test's TYPE, which becomes its label
 set(DYNINST_TEST_TYPES unit integration regression)
 
-include(DyninstTestRequirements)
-
 string(TOUPPER ${DYNINST_ENABLE_TESTS} _test_flag)
 
 # If a TRUE "truthy" value was given, enable unit tests only
@@ -20,12 +18,15 @@ if("${_test_flag}")
   set(_test_flag "UNIT")
 endif()
 
+# ALL is REGRESSION with the test_binaries repository, cloned into the build tree
+# unless DYNINST_TEST_BINARIES_DIR names a checkout
 if(_test_flag STREQUAL "ALL")
-  # Enable tests that need to download the test binary repo
-  set(DYNINST_ENABLE_EXTERNAL_BINARY_TESTS ON)
+  set(DYNINST_TEST_BINARIES_CLONE_REQUESTED TRUE)
+endif()
 
-  include(DyninstBinaryTests)
+include(DyninstTestRequirements)
 
+if(_test_flag STREQUAL "ALL")
   # Implicitly enable regression tests
   set(_test_flag "REGRESSION")
 endif()

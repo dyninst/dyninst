@@ -1,6 +1,7 @@
 include_guard(GLOBAL)
 
-include(DyninstCheckCompilerFlag)
+include(CheckCCompilerFlag)
+include(CheckCXXCompilerFlag)
 
 # Check if the CMAKE_<LANG>_COMPILER supports static linking executables
 #
@@ -41,7 +42,16 @@ function(dyninst_check_static_exe_supported)
         continue()
       endif()
 
-      dyninst_check_compiler_flag(${_lang} ${_flag} ${_is_supported_name})
+      if(_lang STREQUAL "C")
+        check_c_compiler_flag(${_flag} ${_is_supported_name})
+      elseif(_lang STREQUAL "CXX")
+        check_cxx_compiler_flag(${_flag} ${_is_supported_name})
+      else()
+        message(
+          FATAL_ERROR
+          "dyninst_check_static_exe_supported: unsupported language '${_lang}'"
+        )
+      endif()
 
       if(${_is_supported_name})
         set(
