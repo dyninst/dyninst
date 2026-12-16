@@ -27,19 +27,17 @@ if("${_no_static}" STREQUAL "")
   add_library(static_added_call_lib STATIC added.c)
 endif()
 
-# The tests run the rewritten program, so the generated code must be for the host.
-# A static rewrite links the runtime library's dependencies from the host's libc.a,
-# so even the prebuilt program needs static_exe.
+# The driver builds on every host; the tests carry the requirements. They run the
+# rewritten program, so the generated code must be for the host. A static rewrite
+# links the runtime library's dependencies from the host's libc.a, so even the
+# prebuilt program needs static_exe.
 dyninst_add_test_executable(
   static_added_call
   SOURCE_FILES static_added_call.cpp
   DEPS dyninstAPI
-  REQUIRES static_exe static_link_objects host:ppc64le native
 )
-if(TARGET static_added_call)
-  # The rewrite links libdyninstAPI_RT.a in place of the shared library.
-  add_dependencies(static_added_call dyninstAPI_RT dyninstAPI_RT_static)
-endif()
+# The rewrite links libdyninstAPI_RT.a in place of the shared library.
+add_dependencies(static_added_call dyninstAPI_RT dyninstAPI_RT_static)
 
 dyninst_add_test(
   dyninstAPI_static_added_call
