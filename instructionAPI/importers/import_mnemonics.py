@@ -1,8 +1,7 @@
+from Instruction.mnemonics import Mnemonic
+
 import argparse
-import zydis.mnemonics
-import capstone.aarch64.mnemonics
-import capstone.ppc.mnemonics
-import capstone.riscv64.mnemonics
+
 
 parser = argparse.ArgumentParser(
     description="Import third-party instruction decoder entries into Dyninst",
@@ -32,90 +31,103 @@ args = parser.parse_args()
 print("Processing mnemonics for {0:s}".format(args.arch))
 
 if args.arch == "x86":
-    mnemonics = zydis.mnemonics.mnemonics(args.decoder_dir, args.dyninst_dir)
+    from zydis import mnemonics
+
+    parser = mnemonics.load(args.decoder_dir, args.dyninst_dir)
 elif args.arch == "aarch64":
-    mnemonics = capstone.aarch64.mnemonics.mnemonics(args.decoder_dir, args.dyninst_dir)
+    from capstone.aarch64 import mnemonics as capm
+
+    parser = capm.load(args.decoder_dir, args.dyninst_dir)
+
 elif args.arch == "ppc":
-    mnemonics = capstone.ppc.mnemonics.mnemonics(args.decoder_dir, args.dyninst_dir)
+    from capstone.ppc import mnemonics as capm
+
+    parser = capm.load(args.decoder_dir, args.dyninst_dir)
 elif args.arch == "riscv64":
-    mnemonics = capstone.riscv64.mnemonics.mnemonics(args.decoder_dir, args.dyninst_dir)
+    from capstone.riscv64 import mnemonics as capm
+
+    parser = capm.load(args.decoder_dir, args.dyninst_dir)
+else:
+    raise argparse.ArgumentError(f"Unknown arch '{args.arch}'")
+
+
+# Check for duplicates
+if True:
+    all_mnemonics: set[Mnemonic] = set()
+    srcs = [
+        parser.external,
+        parser.missing,
+        parser.aliases,
+        parser.pseudo,
+        parser.dyninst,
+    ]
+    for src in srcs:
+        for m in src:
+            if m in all_mnemonics:
+                raise RuntimeError(f"Duplicate mnemonic: '({m.name},{m.alias})'")
+    del all_mnemonics
+
 
 with open("mnemonics.{0:s}".format(args.arch), "w") as f:
-    for p in mnemonics.pseudo:
-        f.write(
-            "{0:s}_{1:s}, /* pseudo mnemonic */\n".format(
-                mnemonics.dyninst_prefix, p
-            )
-        )
+    prefix = parser.dyninst_prefix
+    for p in parser.pseudo:
+        f.write(f"{prefix}_{p.name}, /* pseudo mnemonic */\n")
+        if p.alias:
+            f.write(f"{prefix}_{p.alias} = {prefix}_{p.name}, /* pseudo mnemonic */\n")
 
     all_mnemonics = sorted(
-        (set(mnemonics.external) | set(mnemonics.missing)) - set(mnemonics.pseudo)
+        (set(parser.external) | set(parser.missing) | set(parser.aliases))
+        - set(parser.pseudo)
     )
 
+    seen: set[str] = set()
     for m in all_mnemonics:
-        if m not in mnemonics.aliases:
-            f.write("{0:s}_{1:s},\n".format(mnemonics.dyninst_prefix, m))
-            continue
+        if not m.name in seen:
+            seen.add(m.name)
+            f.write(f"{prefix}_{m.name}")
+            if m.comment:
+                f.write(f", {m.comment}\n")
+            else:
+                f.write(",\n")
 
-        if not mnemonics.aliases[m]["seen"]:
-            f.write("{0:s}_{1:s},\n".format(mnemonics.dyninst_prefix, m))
-            mnemonics.aliases[m]["seen"] = True
-            for a in mnemonics.aliases[m]["values"]:
-                f.write(
-                    "{0:s}_{1:s} = {0:s}_{2:s},\n".format(
-                        mnemonics.dyninst_prefix, a, m
-                    )
-                )
-                mnemonics.aliases[a]["seen"] = True
+        if m.alias:
+            f.write(f"{prefix}_{m.alias} = {prefix}_{m.name},\n")
+    del all_mnemonics
 
-# New mnemonics added from third-party decoder
+
 print("New mnemonics added from third-party decoder: ")
-externalset = set(mnemonics.external)
-dynset = set(mnemonics.dyninst)
-new_mnemonics = externalset - dynset
-if len(new_mnemonics) > 0:
-    for m in sorted(new_mnemonics):
-        print("    {0:s}".format(m))
-else:
-    print("None")
-
-# Missing aliases
-if mnemonics.aliases is not None:
-    print("\nKnown aliases not in third-party decoder: ")
-    unseen_aliases = [a for a in mnemonics.aliases if not mnemonics.aliases[a]["seen"]]
-    if len(unseen_aliases) > 0:
-        for a in sorted(unseen_aliases):
-            print(
-                "    Didn't find '{0:s}', aliased with ".format(a),
-                mnemonics.aliases[a]["values"],
-            )
+if True:
+    new_mnemonics = set(parser.external) - set(parser.dyninst)
+    if len(new_mnemonics) > 0:
+        for m in sorted(new_mnemonics):
+            print("    {0:s}".format(m))
     else:
         print("None")
+    del new_mnemonics
 
-# Known mnemonics missing from third-party decoder
-if mnemonics.missing is not None:
-    print("\nMnemonics known to be missing from third-party decoder: ")
-    if len(mnemonics.missing) > 0:
-        for m in sorted(mnemonics.missing):
+
+print("\nMnemonics known to be missing from third-party decoder: ")
+if True:
+    if len(parser.missing) > 0:
+        for m in sorted(parser.missing):
             print("    {0:s}".format(m))
     else:
         print("None")
 
-# In Dyninst, but not third-party decoder
+
 print("\nMnemonics found in Dyninst, but not third-party decoder (likely an error!!): ")
-missing = dynset - externalset  # implicitly ignores pseudo registers
-
-if mnemonics.aliases is not None:
-    # Ignore seen aliases
-    missing -= set([a for a in mnemonics.aliases if mnemonics.aliases[a]["seen"]])
-
-if mnemonics.missing is not None:
-    # Ignore known missing
-    missing -= set(mnemonics.missing)
-
-if len(missing) > 0:
-    print()
-    for m in sorted(missing):
-        print("    {0:s}".format(m))
-else:
-    print("None")
+if True:
+    missing = (
+        set(parser.dyninst)
+        - set(parser.aliases)
+        - set(parser.external)
+        - set(parser.missing)
+        - set(parser.pseudo)
+    )
+    if len(missing) > 0:
+        print()
+        for m in sorted(missing):
+            print(f"    ({m.name}, alias='{m.alias}')")
+    else:
+        print("None")
+    del missing
