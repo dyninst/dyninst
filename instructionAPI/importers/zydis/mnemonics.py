@@ -164,6 +164,9 @@ def _load_zydis(zydis_dir: str) -> [Mnemonic]:
     file = f"{zydis_dir}/include/Zydis/Generated/EnumMnemonic.h"
     with open(file, "r", encoding="utf-8") as f:
         for line in f:
+            if "ZYDIS_MNEMONIC_MAX_VALUE" in line:
+              break
+
             line = re.sub(r"\s", "", line)
             matches = reg.search(line)
             if not matches:
