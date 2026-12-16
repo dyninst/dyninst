@@ -53,11 +53,10 @@ else:
 
 # Check for duplicates
 if True:
-    all_mnemonics: set[Mnemonic] = set()
+    all_mnemonics: list[Mnemonic] = []
     srcs = [
         parser.external,
         parser.missing,
-        parser.aliases,
         parser.pseudo,
         parser.dyninst,
     ]
@@ -65,6 +64,7 @@ if True:
         for m in src:
             if m in all_mnemonics:
                 raise RuntimeError(f"Duplicate mnemonic: '({m.name},{m.alias})'")
+            all_mnemonics.append(m)
     del all_mnemonics
 
 
