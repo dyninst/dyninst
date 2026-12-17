@@ -6,6 +6,13 @@ set(
   "aarch64/dyn.pie"
   "aarch64/stat.nopie"
   "aarch64/stat.pie"
+  # aarch64 _start forms the four above don't have (see the README in findMain)
+  "aarch64/start.adrp"
+  "aarch64/start.literal"
+  "aarch64/start.movz"
+  "aarch64/start.not_glibc"
+  "aarch64/start.wrap_main"
+  "aarch64/start.wrap_main_bti"
   # find_main doesn't work for stripped 32-bit x86 binaries
   #  "i686/dyn.nopie"
   #  "i686/dyn.pie"
@@ -59,12 +66,19 @@ foreach(_t IN ITEMS ${_tests})
     list(APPEND _extra_requires "capstone")
   endif()
 
+  # This _start passes a string to its first call, not main
+  if("${_t}" MATCHES "not_glibc")
+    set(_no_main no-main)
+  endif()
+
   dyninst_add_test(
     "${_name}"
     TYPE regression
-    COMMAND "$<TARGET_FILE:find_main>" "${_file}.nostripped" "${_file}.stripped"
+    COMMAND
+      "$<TARGET_FILE:find_main>" "${_file}.nostripped" "${_file}.stripped" ${_no_main}
     REQUIRES test_binaries ${_extra_requires}
   )
 
   unset(_extra_requires)
+  unset(_no_main)
 endforeach()
