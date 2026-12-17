@@ -85,7 +85,7 @@ bool IA_amdgpu::isThunk() const
     return false;
 }
 
-bool IA_amdgpu::isTailCall(const Function*, EdgeTypeEnum , unsigned int,
+bool IA_amdgpu::isTailCall(const Function*, EdgeTypeEnum , Address, unsigned int,
         const std::set<Address>&  ) const
 {
    return false;

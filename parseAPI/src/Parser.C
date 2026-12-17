@@ -38,6 +38,7 @@
 #include <vector>
 #include <limits>
 #include <algorithm>
+#include <memory>
 // For Mutex
 
 #include "dyntypes.h"
@@ -1756,7 +1757,7 @@ Parser::parse_frame_one_iteration(ParseFrame &frame, bool recursive) {
             parsing_printf("... continue parse indirect jump at %lx\n", work_ah->getAddr());
             ProcessCFInsn(frame,NULL,work->ah());
             // We only re-parse jump tables
-            if (!work_ah->isTailCall(frame.func, INDIRECT, frame.num_insns, frame.knownTargets))
+            if (!work_ah->isTailCall(frame.func, INDIRECT, Dyninst::ADDRESS_INVALID, frame.num_insns, frame.knownTargets))
                 frame.value_driven_jump_tables.insert(work_ah->getAddr());
             continue;
         }
@@ -2758,12 +2759,33 @@ bool Parser::inspect_value_driven_jump_tables(ParseFrame &frame) {
         for (auto eit = block->targets().begin(); eit != block->targets().end(); ++eit) {
             existing.insert((*eit)->trg_addr());
         }
+        // Judge each new slot by its own target, as ProcessCFInsn does for the slots
+        // of the first read: a slot that enters another function is a tail call.
+        std::unique_ptr<InstructionAdapter_t> jah{};
         for (auto oit = outEdges.begin(); oit != outEdges.end(); ++oit) {
             if (existing.find(oit->first) != existing.end()) continue;
             // Find a new target and push it into work list
             ret = true;
             parsing_printf("Finding new target from block [%lx, %lx) to %lx\n", block->start(), block->end(), oit->first);
+            if (!jah) {
+                // Walk from the block's start, so the adapter's instructions are
+                // those ProcessCFInsn had when it judged the first read's slots.
+                auto const *buf{static_cast<unsigned char const *>(
+                    block->region()->getPtrToInstruction(block->start()))};
+                InstructionDecoder dec{buf, block->end() - block->start(), block->region()->getArch()};
+                jah.reset(InstructionAdapter_t::makePlatformIA_IAPI(obj().cs()->getArch(), dec,
+                          block->start(), frame.func->obj(), block->region(), frame.func->isrc(), block));
+                while (jah->getAddr() < block->last()) {
+                    jah->advance();
+                }
+            }
+            bool const tailcall{jah->isTailCall(frame.func, oit->second, oit->first,
+                                                frame.num_insns, frame.knownTargets)};
             ParseAPI::Edge* newedge = link_tempsink(block, oit->second);
+            if (tailcall) {
+                parsing_printf("Setting re-read edge (0x%lx/0x%lx) to tail call\n", block->start(), oit->first);
+                newedge->setTailCall(true);
+            }
             frame.knownTargets.insert(oit->first);
 
             frame.pushWork(frame.mkWork(
@@ -2772,7 +2794,7 @@ bool Parser::inspect_value_driven_jump_tables(ParseFrame &frame) {
                         block->last(),
                         oit->first,
                         true,
-                        false)
+                        tailcall)
                     );
 
         }

@@ -581,7 +581,7 @@ bool Parser::ProcessCFInsn(
             }
         }
 
-        if (ah->isTailCall(frame.func, curEdge->second, frame.num_insns, frame.knownTargets)) {
+        if (ah->isTailCall(frame.func, curEdge->second, curEdge->first, frame.num_insns, frame.knownTargets)) {
             tailcall = true;
             parsing_printf("Setting edge 0x%p (0x%lx/0x%lx) to tail call\n",
                            (void*)newedge,
