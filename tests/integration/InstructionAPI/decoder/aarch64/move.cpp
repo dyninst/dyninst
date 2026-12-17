@@ -91,7 +91,7 @@ std::vector<math_test> make_tests() {
       {0x01, 0x20, 0xe0, 0xf2},
       di::opcode_test(aarch64_op_movk, "movk x1, #100, lsl #30"), // WRONG: should be 'movk x1, #256, lsl #48'
       di::register_rw_test {
-        reg_set{},
+        reg_set{x1},
         reg_set{x1},
       },
     },
