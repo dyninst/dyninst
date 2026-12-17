@@ -38,7 +38,6 @@ namespace {
                      std::vector<mcs::Func> const &funcs, Address def, Address use, Slice &out) {
     auto *src = new mcs::Source(arch, insns, funcs);
     auto *co = new pa::CodeObject(src);
-    co->parse();
     bool ok = false;
     pa::Function *f = co->findFuncByEntry(src->region(), 0);
     if(!f) {

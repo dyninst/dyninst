@@ -84,7 +84,6 @@ int main() {
 
   auto *src = new mcs::Source(Dyninst::Arch_x86_64, insns, funcs);
   auto *co = new pa::CodeObject(src);
-  co->parse();
   pa::Function *f_calls = co->findFuncByEntry(src->region(), 0x000);
   pa::Function *f_tail = co->findFuncByEntry(src->region(), 0x080);
   if(!f_calls || !f_tail) {

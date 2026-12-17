@@ -457,7 +457,6 @@ namespace {
   bool run(Arch const &a) {
     auto *src = new mcs::Source(a.arch, a.insns, a.funcs, a.catches);
     auto *co = new pa::CodeObject(src);
-    co->parse();
     bool ok = check_edges(*co, *src, a);
     if(a.arch == Dyninst::Arch_ppc64) {
       ok = check_ppc_conditional_returns(*co, *src) && ok;

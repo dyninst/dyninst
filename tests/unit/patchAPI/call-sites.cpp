@@ -207,7 +207,6 @@ namespace {
   bool run(Arch const &a) {
     auto *src = new mcs::Source(a.arch, a.insns, a.funcs);
     auto *co = new pa::CodeObject(src);
-    co->parse();
     auto *obj = pp::PatchObject::create(co, 0);
     bool ok = check_cases(a, *co, *obj);
     ok = check_consistency(a, *co, *obj) && ok;

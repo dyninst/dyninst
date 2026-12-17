@@ -66,7 +66,6 @@ int main() {
 
   auto *src = new mcs::Source(Dyninst::Arch_x86_64, insns, funcs);
   auto *co = new pa::CodeObject(src);
-  co->parse();
 
   bool ok = true;
   pa::Block *tail_entry = block_at(*co, *src, 0x080);
