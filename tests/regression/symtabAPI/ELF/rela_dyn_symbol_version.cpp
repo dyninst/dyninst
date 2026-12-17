@@ -1,9 +1,10 @@
 // A dynamic relocation's symbol must be the dynamic symbol the relocation names by index, not
 // another dynamic symbol with the same name.  The library (test_binaries, symtabAPI/dynsym_version/
 // <arch>/libsymver_addr.so) defines foo@V1 and foo@@V2, both dynamic symbols named "foo", and
-// takes foo's address, which needs a relocation in .rela.dyn that names foo@@V2.  The expected symbol is read from the file: the address of the dynamic symbol at the
-// relocation's index, keyed by the slot the relocation writes.  Symtab keeps these relocations in
-// a private table (ObjectELF::getDynRelocs) that the rewriter rebuilds .rela.dyn from.
+// takes foo's address, which needs a relocation in .rela.dyn that names foo@@V2.  The expected
+// symbol is read from the file: the address of the dynamic symbol at the relocation's index,
+// keyed by the slot the relocation writes.  Symtab keeps these relocations in a private table
+// (ObjectELF::getDynRelocs) that the rewriter rebuilds .rela.dyn from.
 #include "Symbol.h"
 #include "Symtab.h"
 #include "relocationEntry.h"
