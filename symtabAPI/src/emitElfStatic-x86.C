@@ -276,7 +276,6 @@ bool emitElfStatic::archSpecificRelocation(Symtab *, Symtab *, char *targetData,
                 break;
             case R_X86_64_PLT32:
             case R_X86_64_PC32:
-            case R_X86_64_REX_GOTPCRELX:
                 fieldSize = sizeof(Elf64_Word);
                 relocation = symbolOffset + addend - relOffset;
                 break;
@@ -303,6 +302,8 @@ bool emitElfStatic::archSpecificRelocation(Symtab *, Symtab *, char *targetData,
             case R_X86_64_TLSGD: 
             case R_X86_64_GOTTPOFF:
             case R_X86_64_GOTPCREL:
+            case R_X86_64_GOTPCRELX:
+            case R_X86_64_REX_GOTPCRELX:
                 fieldSize = sizeof(Elf64_Word);
 
                 result = lmap.gotSymbols.find(rel.getDynSym());
@@ -473,6 +474,8 @@ bool emitElfStatic::isGOTRelocation(unsigned long relType) {
             case R_X86_64_GOTTPOFF:
             case R_X86_64_GOT32:
             case R_X86_64_GOTPCREL:
+            case R_X86_64_GOTPCRELX:
+            case R_X86_64_REX_GOTPCRELX:
                 return true;
                 break;
             default:

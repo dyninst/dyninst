@@ -29,6 +29,14 @@ dyninst_test_requirement(
   WHEN DYNINST_CXX_STATIC_EXE_SUPPORTED
   REASON "the toolchain cannot link a static executable"
 )
+# symtabAPI/src/emitElfStatic-<arch>.C: only x86 and ppc64 implement linking an
+# object into a static executable; the other architectures assert.
+dyninst_test_requirement(
+  static_link_objects
+  WHEN DYNINST_CODEGEN_ARCH_X86_64 OR DYNINST_CODEGEN_ARCH_PPC64LE
+  REASON
+    "linking objects into a static executable is implemented only for x86_64 and ppc64le"
+)
 dyninst_test_requirement(
   static_lib:<arg>
   WHEN TARGET <arg>_static

@@ -687,7 +687,7 @@ bool emitElfStatic::createLinkMap(Symtab *target,
         currentOffset += lmap.gotSize;
         layoutRegions(lmap.gotRegions, lmap.regionAllocs,
 		      lmap.gotRegionOffset + gotLayoutOffset, globalOffset);
-	calculateTOCs(target, lmap.gotRegions, lmap.gotRegionOffset, gotLayoutOffset, globalOffset);
+	calculateTOCs(target, relocatableObjects, lmap.gotRegions, lmap.gotRegionOffset, gotLayoutOffset, globalOffset);
     }
 
     // Calculate the space necessary for stub code; normally this will be 0,
@@ -1612,7 +1612,7 @@ bool emitElfUtils::updateHeapVariables(Symtab *obj, unsigned long newSecsEndAddr
 }
 
 
-bool emitElfStatic::calculateTOCs(Symtab *target, deque<Region *> &regions, Offset GOTstart, Offset newStart, Offset globalOffset) {
+bool emitElfStatic::calculateTOCs(Symtab *target, vector<Symtab *> &relocatableObjects, deque<Region *> &regions, Offset GOTstart, Offset newStart, Offset globalOffset) {
   rewrite_printf("Calculating TOCs for merged GOT sections, base is 0x%lx, new regions at 0x%lx\n",
 		 GOTstart + globalOffset,
 		 GOTstart + newStart + globalOffset);
@@ -1641,6 +1641,13 @@ bool emitElfStatic::calculateTOCs(Symtab *target, deque<Region *> &regions, Offs
     }
     symtab->setTOCOffset(currentTOC);
     current = end;
+  }
+  // An added object without a GOT region of its own got no TOC above, but its code
+  // still sets r2 from .TOC. and addresses its data relative to it.
+  for (Symtab *obj : relocatableObjects) {
+    if (obj->getTOCoffset((Offset) 0) == 0) {
+      obj->setTOCOffset(currentTOC);
+    }
   }
   return true;
 }
