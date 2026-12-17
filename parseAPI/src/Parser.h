@@ -211,8 +211,6 @@ namespace Dyninst {
 
             bool finalize(Function *f);
 
-            ParseData *parse_data() { return _parse_data; }
-
         private:
             void parse_vanilla();
             void cleanup_frames();

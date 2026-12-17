@@ -101,7 +101,6 @@ class DYNINST_EXPORT Edge {
  protected:
     boost::atomic<Block *> _source;
     Block * _target;
-    ParseData* index;
     Offset _target_off;
     bool _from_index;
 

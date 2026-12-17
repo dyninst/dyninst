@@ -166,7 +166,6 @@ class CodeObject {
      * Hacky "for insertion" method
      */
     DYNINST_EXPORT Address getFreeAddr() const;
-    ParseData* parse_data();
 
  private:
     void process_hints();
