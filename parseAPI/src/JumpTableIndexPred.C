@@ -332,6 +332,9 @@ bool JumpTableIndexPred::modifyCurrentFrame(Slicer::SliceFrame &frame, Graph::Pt
 
 bool JumpTableIndexPred::ignoreEdge(ParseAPI::Edge *e) {
     // Assume that jump tables are independent
-    if (e->isBranch() && e->isIndirect()) return true;
+    if (e->isBranch() && e->isIndirect()) {
+        ignoredIndirectEdge = true;
+        return true;
+    }
     return false;
 }

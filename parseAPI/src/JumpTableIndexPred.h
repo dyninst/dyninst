@@ -26,6 +26,9 @@ class JumpTableIndexPred : public Slicer::Predicates {
 public:
     bool unknownInstruction;
     bool findBound;
+    // The slice reached an edge of another jump table and did not follow it,
+    // so the bound misses the paths that enter through that edge.
+    bool ignoredIndirectEdge{false};
     StridedInterval bound;
     std::set<Assignment::Ptr> currentAssigns;
     virtual bool addNodeCallback(AssignmentPtr ap, std::set<ParseAPI::Edge*> &visitedEdges);
