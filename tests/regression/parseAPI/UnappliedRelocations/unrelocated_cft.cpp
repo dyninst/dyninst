@@ -28,7 +28,6 @@ int main(int argc, char **argv) {
 
   SymtabCodeSource source(symtab);
   CodeObject co(&source);
-  co.parse();
 
   // Mirror image::analyzeImage(): gap-parse each text region.
   for(auto *region : source.regions()) {

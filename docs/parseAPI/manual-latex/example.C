@@ -30,12 +30,10 @@ int main(int argc, char* argv[])
   SymtabCodeSource* sts;
   CodeObject* co;
 
-  // Create a new binary code object from the filename argument
+  // Create and parse a new binary code object from the filename argument
   sts = new SymtabCodeSource(argv[1]);
   co = new CodeObject(sts);
 
-  // Parse the binary
-  co->parse();
   cout << "digraph G {" << endl;
 
   // Print the control flow graph

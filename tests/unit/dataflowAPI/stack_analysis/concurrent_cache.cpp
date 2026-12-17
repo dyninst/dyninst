@@ -72,7 +72,6 @@ int main() {
   }
   auto *source = new pa::SymtabCodeSource(libc_file.c_str());
   auto *code = new pa::CodeObject(source);
-  code->parse();
 
   std::vector<pa::Function *> funcs(code->funcs().begin(), code->funcs().end());
   if (funcs.empty()) {
