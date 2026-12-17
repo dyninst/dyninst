@@ -72,7 +72,7 @@ IA_IAPI::IA_IAPI(const IA_IAPI &rhs)
     validLinkerStubState(rhs.validLinkerStubState),
     cachedLinkerStubState(rhs.cachedLinkerStubState),
     hascftstatus(rhs.hascftstatus),
-    tailCalls(rhs.tailCalls) {
+    forcedTailCalls(rhs.forcedTailCalls) {
         curInsnIter = allInsns.end()-1;
     }
 
@@ -85,7 +85,7 @@ IA_IAPI &IA_IAPI::operator=(const IA_IAPI &rhs) {
     validLinkerStubState = rhs.validLinkerStubState;
     cachedLinkerStubState = rhs.cachedLinkerStubState;
     hascftstatus = rhs.hascftstatus;
-    tailCalls = rhs.tailCalls;
+    forcedTailCalls = rhs.forcedTailCalls;
 
     // InstructionAdapter members
     current = rhs.current;
@@ -198,7 +198,7 @@ IA_IAPI::IA_IAPI(InstructionDecoder dec_,
     cachedLinkerStubState(false)
 {
     hascftstatus.first = false;
-    tailCalls.clear();
+    forcedTailCalls.clear();
 
     curInsnIter =
         allInsns.insert(
@@ -225,7 +225,7 @@ IA_IAPI::reset(
     cachedCFT = make_pair(false, 0);
     validLinkerStubState = false; 
     hascftstatus.first = false;
-    tailCalls.clear();
+    forcedTailCalls.clear();
 
     allInsns.clear();
 
@@ -251,7 +251,7 @@ void IA_IAPI::advance()
     validCFT = false;
     validLinkerStubState = false;
     hascftstatus.first = false;
-    tailCalls.clear();
+    forcedTailCalls.clear();
 }
 
 bool IA_IAPI::retreat()
@@ -278,7 +278,7 @@ bool IA_IAPI::retreat()
     validCFT = false;
     validLinkerStubState = false;
     hascftstatus.first = false;
-    tailCalls.clear();
+    forcedTailCalls.clear();
     return true;
 } 
 
@@ -659,7 +659,7 @@ void IA_IAPI::getNewEdges(std::vector<std::pair< Address, EdgeTypeEnum> >& outEd
         if (valid) 
         {
 
-            if(!isTailCall(context, DIRECT, num_insns, knownTargets))
+            if(!isTailCall(context, DIRECT, target, num_insns, knownTargets))
             {
                 if(plt_entries->find(target) == plt_entries->end())
                 {
@@ -671,7 +671,7 @@ void IA_IAPI::getNewEdges(std::vector<std::pair< Address, EdgeTypeEnum> >& outEd
                             FILE__, __LINE__, target,
                             (*plt_entries)[target].c_str());
                     outEdges.push_back(std::make_pair(target, DIRECT));
-                    tailCalls[DIRECT] = true;
+                    forcedTailCalls.insert(target);
                 }
             }
             else
@@ -691,8 +691,7 @@ void IA_IAPI::getNewEdges(std::vector<std::pair< Address, EdgeTypeEnum> >& outEd
             parsing_printf("%s[%d]: tail call to unresolved relocation target at 0x%lx\n",
                     FILE__, __LINE__, current);
             outEdges.push_back(std::make_pair(Dyninst::ADDRESS_INVALID, INDIRECT));
-            tailCalls[INDIRECT] = true;
-            tailCalls[DIRECT] = true;
+            forcedTailCalls.insert(Dyninst::ADDRESS_INVALID);
             return;
         }
         else if(isReturn(context, currBlk))
@@ -760,9 +759,7 @@ void IA_IAPI::getNewEdges(std::vector<std::pair< Address, EdgeTypeEnum> >& outEd
                     parsing_printf("%s[%d]: indirect tail call %s at 0x%lx\n", FILE__, __LINE__,
                             ci.format().c_str(), current);
                     outEdges.push_back(std::make_pair(Dyninst::ADDRESS_INVALID,INDIRECT));
-                    tailCalls[INDIRECT]=true;
-                    // Fix the cache, because we're dumb.
-                    tailCalls[DIRECT]=true;
+                    forcedTailCalls.insert(Dyninst::ADDRESS_INVALID);
                     return;
                 }
                 else
@@ -771,11 +768,10 @@ void IA_IAPI::getNewEdges(std::vector<std::pair< Address, EdgeTypeEnum> >& outEd
                     return;
                 }
             }
-            if(isTailCall(context, INDIRECT, num_insns, knownTargets)) {
+            if(isTailCall(context, INDIRECT, Dyninst::ADDRESS_INVALID, num_insns, knownTargets)) {
                 parsing_printf("%s[%d]: indirect tail call %s at 0x%lx\n", FILE__, __LINE__,
                         ci.format().c_str(), current);
                 outEdges.push_back(std::make_pair(Dyninst::ADDRESS_INVALID,INDIRECT));
-                tailCalls[INDIRECT] = true;
                 return;
             }
             parsing_printf("%s[%d]: jump table candidate %s at 0x%lx\n", FILE__, __LINE__,
@@ -859,6 +855,74 @@ bool IA_IAPI::isIPRelativeBranch() const
 const Instruction & IA_IAPI::curInsn() const
 {
     return curInsnIter->second;
+}
+
+ParseAPI::Function *IA_IAPI::tailCallCallee(Address target, ParseAPI::Block *&targetBlock) const
+{
+    targetBlock = _obj->findBlockByEntry(_cr, target);
+    return _obj->findFuncByEntry(_cr, target);
+}
+
+bool IA_IAPI::tailCallByInsns(const ParseAPI::Function *) const
+{
+    return false;
+}
+
+// Each edge is judged by its own target, so the slots of one jump table can differ:
+// a slot that enters another function is a tail call, the others are not.
+bool IA_IAPI::isTailCall(const Function *context, EdgeTypeEnum type, Address target,
+                         unsigned int, const std::set<Address> &knownTargets) const
+{
+    switch(type) {
+       case COND_TAKEN:
+       case DIRECT:
+       case INDIRECT:
+          break;
+       default:
+          return false;
+    }
+
+    parsing_printf("Checking for tail call to 0x%lx\n", target);
+    context->obj()->cs()->incrementCounter(PARSE_TAILCALL_COUNT);
+
+    if(forcedTailCalls.count(target)) {
+        parsing_printf("\ttarget already judged a tail call, TAIL CALL\n");
+        return true;
+    }
+
+    bool const valid = (target != Dyninst::ADDRESS_INVALID);
+    if(valid) {
+        Block *targetBlock = nullptr;
+        Function *callee = tailCallCallee(target, targetBlock);
+        if(curInsn().isBranch() &&
+           callee &&
+           callee != context &&
+           // We can only trust entry points from hints
+           callee->src() == HINT &&
+           // the target can either be not parsed or not within the current context
+           (targetBlock == nullptr || !context->contains(targetBlock)))
+        {
+            parsing_printf("\tjump to 0x%lx, TAIL CALL\n", target);
+            return true;
+        }
+
+        if(target > 0 && !context->region()->contains(target)) {
+            parsing_printf("\tjump to 0x%lx in other regions, TAIL CALL\n", target);
+            return true;
+        }
+
+        if(curInsn().isBranch() && !callee && knownTargets.count(target)) {
+            parsing_printf("\tjump to 0x%lx is known target in this function, NOT TAIL CALL\n", target);
+            context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
+            return false;
+        }
+    }
+
+    if(tailCallByInsns(context)) {
+        return true;
+    }
+    context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
+    return false;
 }
 
 bool IA_IAPI::isLeave() const

@@ -107,8 +107,9 @@ class IA_IAPI : public InstructionAdapter {
         virtual bool isRelocatable(InstrumentableLevel lvl) const;
         virtual bool isTailCall(const ParseAPI::Function *,
                                 Dyninst::ParseAPI::EdgeTypeEnum,
+                                Address,
                                 unsigned int,
-                                const std::set<Address> &) const = 0;
+                                const std::set<Address> &) const;
         virtual std::pair<bool, Address> getCFT() const;
         // True if the current instruction is a direct branch or call whose
         // displacement carries an unapplied relocation (unlinked object
@@ -153,6 +154,11 @@ protected:
 	virtual void parseSyscall(std::vector<std::pair<Address, Dyninst::ParseAPI::EdgeTypeEnum> >& outEdges) const;
 	virtual void parseSysEnter(std::vector<std::pair<Address, Dyninst::ParseAPI::EdgeTypeEnum> >& outEdges) const;
         std::pair<bool, Address> getFallthrough() const;
+        // The function a branch to target enters, if any, and the block at target.
+        virtual ParseAPI::Function *tailCallCallee(Address target, ParseAPI::Block *&targetBlock) const;
+        // Tail-call rules that look at the current instruction and the ones before
+        // it, not at the target. They apply to every edge of the instruction.
+        virtual bool tailCallByInsns(const ParseAPI::Function *context) const;
 
         Dyninst::InstructionAPI::InstructionDecoder dec;
 
@@ -180,7 +186,9 @@ protected:
         mutable bool cachedLinkerStubState;
         mutable std::pair<bool, bool> hascftstatus;
 
-        mutable std::map<ParseAPI::EdgeTypeEnum, bool> tailCalls;
+        // Targets that getNewEdges decided are tail calls (a PLT entry, an unknown
+        // target); ADDRESS_INVALID stands for the targets of an unresolved indirect jump.
+        mutable std::set<Address> forcedTailCalls;
 
         static std::once_flag ptrInit;
         static std::map<Architecture, Dyninst::InstructionAPI::RegisterAST::Ptr> framePtr;

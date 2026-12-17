@@ -1756,7 +1756,7 @@ Parser::parse_frame_one_iteration(ParseFrame &frame, bool recursive) {
             parsing_printf("... continue parse indirect jump at %lx\n", work_ah->getAddr());
             ProcessCFInsn(frame,NULL,work->ah());
             // We only re-parse jump tables
-            if (!work_ah->isTailCall(frame.func, INDIRECT, frame.num_insns, frame.knownTargets))
+            if (!work_ah->isTailCall(frame.func, INDIRECT, Dyninst::ADDRESS_INVALID, frame.num_insns, frame.knownTargets))
                 frame.value_driven_jump_tables.insert(work_ah->getAddr());
             continue;
         }

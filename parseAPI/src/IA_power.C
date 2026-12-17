@@ -88,99 +88,28 @@ bool IA_power::isThunk() const {
     return false;
 }
 
-bool IA_power::isTailCall(const Function* context, EdgeTypeEnum type, unsigned int, const set<Address>& knownTargets) const
+// A ppc64 ELFv2 branch may enter a function past its two-instruction global-entry
+// preamble, so the function may start 8 bytes before the target.
+Function *IA_power::tailCallCallee(Address target, Block *&targetBlock) const
 {
-    // Only a branch edge can be a tail call; the tests below judge the
-    // branch target (getCFT). Branch kinds share one cached verdict.
-    switch(type) {
-       case COND_TAKEN:
-       case DIRECT:
-       case INDIRECT:
-       case RET:
-          type = DIRECT;
-          break;
-       case CALL:
-       case COND_NOT_TAKEN:
-       case FALLTHROUGH:
-       case CALL_FT:
-       default:
-          return false;
-    }
+    Function *callee = _obj->findFuncByEntry(_cr, target);
+    targetBlock = _obj->findBlockByEntry(_cr, target);
 
-    parsing_printf("Checking for Tail Call for powerpc\n");
-    context->obj()->cs()->incrementCounter(PARSE_TAILCALL_COUNT); 
-
-    if (tailCalls.find(type) != tailCalls.end()) {
-        parsing_printf("\tReturning cached tail call check result: %d\n", tailCalls[type]);
-        if (tailCalls[type]) {
-            context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
-            return true;
-        }
-        return false;
-    }
-
-    bool valid; Address addr;
-    boost::tie(valid, addr) = getCFT();
-
-    Function* callee = _obj->findFuncByEntry(_cr, addr);
-    Block* target = _obj->findBlockByEntry(_cr, addr);
-
-    Function *preambleCallee = _obj->findFuncByEntry(_cr, addr - 8);
-    Block* preambleTarget = _obj->findBlockByEntry(_cr, addr - 8);
-
+    Function *preambleCallee = _obj->findFuncByEntry(_cr, target - 8);
     if (callee == NULL || (preambleCallee != NULL && callee->src() != HINT && preambleCallee->src() == HINT)) {
         callee = preambleCallee;
-        target = preambleTarget;
+        targetBlock = _obj->findBlockByEntry(_cr, target - 8);
     }
-    if(curInsn().isBranch() &&
-       valid &&
-       callee && 
-       callee != context &&
-       // We can only trust entry points from hints
-       callee->src() == HINT &&
-       /* the target can either be not parsed or not within the current context */
-       ((target == NULL) || (target && !context->contains(target)))
-       )
-    {
-      parsing_printf("\tjump to 0x%lx, TAIL CALL\n", addr);
-      tailCalls[type] = true;
-      return true;
-    }
+    return callee;
+}
 
-    if (valid && addr > 0 && !context->region()->contains(addr)) {
-      parsing_printf("\tjump to 0x%lx in other regions, TAIL CALL\n", addr);
-      tailCalls[type] = true;
-      return true;
-    }    
-
-    if (curInsn().isBranch() &&
-            valid &&
-            !callee) {
-    if (knownTargets.find(addr) != knownTargets.end()) {
-	    parsing_printf("\tjump to 0x%lx is known target in this function, NOT TAIL CALL\n", addr);
-	    tailCalls[type] = false;
-	    return false;
-	}
+// A branch that is the only instruction of the entry block is a tail call.
+bool IA_power::tailCallByInsns(const Function *context) const
+{
+    if(allInsns.size() < 2 && context->addr() == _curBlk->start() && curInsn().isBranch()) {
+        parsing_printf("\tjump as only insn in entry block, TAIL CALL\n");
+        return true;
     }
-
-    if(allInsns.size() < 2) {
-      if(context->addr() == _curBlk->start() && curInsn().isBranch())
-      {
-	parsing_printf("\tjump as only insn in entry block, TAIL CALL\n");
-	tailCalls[type] = true;
-	return true;
-      }
-      else
-      {
-        parsing_printf("\ttoo few insns to detect tail call\n");
-        context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
-        tailCalls[type] = false;
-        return false;
-      }
-    }
-   
-    tailCalls[type] = false;
-    context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
     return false;
 }
 
