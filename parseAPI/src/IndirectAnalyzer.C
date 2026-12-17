@@ -208,10 +208,12 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
 	        StridedInterval target;
 	        jtip.IsIndexBounded(g, bfc, target);
         }
-        if (jtip.findBound && jtip.ignoredIndirectEdge) {
+        if (jtip.findBound && jtip.ignoredIndirectEdge && jtip.bound.stride != 1) {
             // The bound comes only from the paths the slice could follow; the index
-            // also reaches the jump through another jump table's edge, so the bound
-            // may be too narrow. Read the bound's entries and also scan the table.
+            // also reaches the jump through another jump table's edge. A bound that is
+            // not a contiguous range (here a few constants met along those paths) is not
+            // a range check, so it is likely incomplete: read its entries and also scan
+            // the table. A contiguous bound comes from a compare and is kept as is.
             parsing_printf(" bound %s for %lx ignores paths through another jump table, also scan the table\n",
                            jtip.bound.format().c_str(), block->last());
             alsoScan = true;
