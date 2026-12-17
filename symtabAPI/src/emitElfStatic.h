@@ -203,7 +203,7 @@ class emitElfStatic {
 				      Offset dest,
 				      Offset relOffset,
 				      Offset globalOffset);
-    Offset findOrCreateStub(Symbol *sym, LinkMap &lmap, Offset newTOC, Offset oldTOC, char *data, Offset global);
+    Offset findOrCreateStub(Symbol *sym, LinkMap &lmap, Offset newTOC, Offset oldTOC, char *data, Offset global, Offset dest);
     void createStub(unsigned *stub, Offset stubOffset, Offset newTOC, Offset oldTOC, Offset dest);
 
     // Functions for dealing with special sections (GOT, TLS, CTORS, DTORS, etc) //
@@ -366,7 +366,7 @@ class emitElfStatic {
      *
      * Calculate new TOC values if we care (PPC64)
      */
-    bool calculateTOCs(Symtab *target, deque<Region *> &regions, Offset GOTbase, Offset newGOToffset, Offset globalOffset);
+    bool calculateTOCs(Symtab *target, std::vector<Symtab *> &relocatableObjects, deque<Region *> &regions, Offset GOTbase, Offset newGOToffset, Offset globalOffset);
 
     /**
      * Somewhat architecture specific
