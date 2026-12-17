@@ -206,6 +206,14 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
 	        StridedInterval target;
 	        jtip.IsIndexBounded(g, bfc, target);
         }
+        if (jtip.findBound && jtip.ignoredIndirectEdge) {
+            // The bound comes only from the paths the slice could follow; the index
+            // also reaches the jump through another jump table's edge, so the bound
+            // may be too narrow. Scan the table instead.
+            parsing_printf(" bound %s for %lx ignores paths through another jump table, scan the table\n",
+                           jtip.bound.format().c_str(), block->last());
+            jtip.findBound = false;
+        }
         if (jtip.findBound) {
             parsing_printf(" find bound %s for %lx\n", jtip.bound.format().c_str(), block->last());
 	        b = jtip.bound;
