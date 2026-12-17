@@ -96,9 +96,7 @@ PatchEdge::sinkEdge() const {
 
 bool
 PatchEdge::interproc() const {
-  return edge_->interproc() ||
-         (edge_->type() == ParseAPI::CALL) ||
-         (edge_->type() == ParseAPI::RET);
+  return edge_->interproc();
 }
 
 void PatchEdge::remove(Point *p) {

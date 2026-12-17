@@ -119,7 +119,7 @@ bool CFGModifier::redirect(Edge *edge, Block *target) {
 
    // And if this was an interprocedural edge, mark the target as a function entry
    // and create a function for it
-   if (edge->type() == CALL) {
+   if (edge->isCall()) {
       makeEntry(target);
    }
 
@@ -264,8 +264,9 @@ bool CFGModifier::remove(vector<Block*> &blks, bool force) {
             // callbacks
             pcb->removeEdge(b, edge, ParseCallback::source);
             edge->src()->obj()->_pcb->removeEdge(edge->src(), edge, ParseCallback::target);
-            // clear up _call_edge_list vector in the caller function         
-            if (edge->type() == CALL) {
+            // A call or tail call into the block is in its source function's
+            // callEdges(); a system call's edge never enters a real block.
+            if (edge->isCall() || edge->isTailCall()) {
                std::vector<Function *> funcs;
                edge->src()->getFuncs(funcs);
                for (unsigned k = 0; k < funcs.size(); ++k) {

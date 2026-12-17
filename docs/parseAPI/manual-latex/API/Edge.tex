@@ -26,9 +26,21 @@ FALLTHROUGH & direct fallthrough (no branch) \\
 CATCH & exception handler \\
 CALL\_FT & post-call fallthrough \\
 RET & return \\
+SYS\_CALL & system call; the target is the sink \\
 \bottomrule
 \end{tabular}
 \end{center}
+
+An edge has one kind (call, system call, return, branch, fallthrough,
+post-call fallthrough or catch) and three independent properties: whether it is
+conditional, whether it is indirect, and whether a branch is a tail call.
+\code{type()} is derived from them. Test an edge with the predicates below
+rather than by comparing \code{type()}: a conditional tail call, for example,
+has \code{type()} COND\_TAKEN, and \code{isTailCall()} tells it apart from a
+conditional branch inside the function. A ppc conditional return (e.g.
+\code{beqlr}) is a return edge that is conditional, so its \code{type()} is
+COND\_TAKEN, and its block also has a COND\_NOT\_TAKEN edge. All out-edges of
+a conditional instruction are conditional, the not-taken one too.
 
 \begin{tabularx}{\textwidth}{llX}
 \toprule
@@ -36,9 +48,27 @@ Method name & Return type & Method description \\
 \midrule
 src & Block * & Source of the edge. \\
 trg & Block * & Target of the edge. \\
-type & EdgeTypeEnum & Type of the edge. \\
+type & EdgeTypeEnum & Type of the edge, derived from its kind and its
+conditional and indirect properties. \\
+isCall & bool & True for a call. \\
+isSyscall & bool & True for a system call. \code{isCall()} is false for it,
+but it is a call site: it is in \code{Function::callEdges()}. \\
+isReturn & bool & True for a return, conditional or not. \\
+isBranch & bool & True for the taken path of a jump: conditional or not,
+direct or not, a tail call or not. \\
+isFallthrough & bool & True for an edge to the next instruction: the not-taken
+path of a conditional instruction, or the end of a block that has no control
+flow. \\
+isCallFallthrough & bool & True for an edge to the instruction after a call. \\
+isCatch & bool & True for an edge to an exception handler. \\
+isConditional & bool & True if the source instruction may fall through
+instead. \\
+isIndirect & bool & True if the target comes from a register or memory.
+Always true for a return. \\
+isTailCall & bool & True for a branch that leaves the function. Only a branch
+can be a tail call. \\
 sinkEdge & bool & True if the target is the sink block. \\
-interproc & bool & True if the edge should be interpreted as interprocedural
-(e.g. calls, returns, unconditional or conditional tail calls). \\
+interproc & bool & True if the edge should be interpreted as interprocedural:
+calls, system calls, returns and tail calls. \\
 \bottomrule
 \end{tabularx}

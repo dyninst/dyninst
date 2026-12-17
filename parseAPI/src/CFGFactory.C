@@ -62,6 +62,8 @@ std::string ParseAPI::format(EdgeTypeEnum e) {
          return "ret";
       case NOEDGE:
          return "noedge";
+      case SYS_CALL:
+         return "syscall";
       default:
          return "<unknown>";
    }
@@ -72,6 +74,39 @@ std::string ParseAPI::format(EdgeTypeEnum e) {
     override the default CFG interfaces, or might
     use pooled allocators, etc.
  */
+
+Edge::EdgeType::EdgeType(EdgeTypeEnum t, bool s)
+    : _kind(Kind::NOEDGE), _sink(s), _conditional(false), _indirect(false), _tailCall(false) {
+    switch (t) {
+        case CALL: _kind = Kind::CALL; break;
+        case SYS_CALL: _kind = Kind::SYS_CALL; break;
+        case COND_TAKEN: _kind = Kind::BRANCH; _conditional = true; break;
+        case COND_NOT_TAKEN: _kind = Kind::FALLTHROUGH; _conditional = true; break;
+        case INDIRECT: _kind = Kind::BRANCH; _indirect = true; break;
+        case DIRECT: _kind = Kind::BRANCH; break;
+        case FALLTHROUGH: _kind = Kind::FALLTHROUGH; break;
+        case CATCH: _kind = Kind::CATCH; break;
+        case CALL_FT: _kind = Kind::CALL_FT; break;
+        case RET: _kind = Kind::RET; _indirect = true; break;
+        default: break;
+    }
+}
+
+EdgeTypeEnum Edge::type() const {
+    bool cond = isConditional();
+    switch (_type._kind) {
+        case Kind::CALL: return CALL;
+        case Kind::SYS_CALL: return SYS_CALL;
+        case Kind::RET: return cond ? COND_TAKEN : RET;
+        case Kind::BRANCH:
+            if (cond) return COND_TAKEN;
+            return isIndirect() ? INDIRECT : DIRECT;
+        case Kind::FALLTHROUGH: return cond ? COND_NOT_TAKEN : FALLTHROUGH;
+        case Kind::CALL_FT: return CALL_FT;
+        case Kind::CATCH: return CATCH;
+        default: return NOEDGE;
+    }
+}
 
 Edge::Edge(Block *source, Block *target, EdgeTypeEnum type)
 : _source(source),
