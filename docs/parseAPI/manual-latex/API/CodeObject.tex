@@ -34,8 +34,9 @@ about control flow transfer instructions (see Section~\ref{sec:defmode}).
 \medskip\noindent If \code{ignoreParse} is \code{true}, the binary is not
 parsed when this constructor returns. A Function is created for each hint and
 appears in \code{funcs()}, but none of them is parsed. Use this to parse only
-selected code with \code{parse(Address, bool)}; otherwise every function has
-already been parsed before that call.}
+selected code with one of the \code{parse} methods that take a target and a
+\code{recursive} flag; otherwise every function has already been parsed before
+that call.}
 
 \begin{apient}
 void parse();
