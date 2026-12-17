@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "dyntypes.h"
 #include "IndirectAnalyzer.h"
 
@@ -188,6 +189,7 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
     }
 
     StridedInterval b;
+    bool alsoScan = false;
     if (!variableArguFormat) {
         Slicer indexSlicer(jtfp.indexLoc, jtfp.indexLoc->block(), func, false, false);
 	    JumpTableIndexPred jtip(func, block, jtfp.index, se);
@@ -209,10 +211,10 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
         if (jtip.findBound && jtip.ignoredIndirectEdge) {
             // The bound comes only from the paths the slice could follow; the index
             // also reaches the jump through another jump table's edge, so the bound
-            // may be too narrow. Scan the table instead.
-            parsing_printf(" bound %s for %lx ignores paths through another jump table, scan the table\n",
+            // may be too narrow. Read the bound's entries and also scan the table.
+            parsing_printf(" bound %s for %lx ignores paths through another jump table, also scan the table\n",
                            jtip.bound.format().c_str(), block->last());
-            jtip.findBound = false;
+            alsoScan = true;
         }
         if (jtip.findBound) {
             parsing_printf(" find bound %s for %lx\n", jtip.bound.format().c_str(), block->last());
@@ -244,6 +246,27 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
               inst.tableEnd,
               inst.indexStride,
               inst.tableEntryMap);
+    if (alsoScan) {
+        StridedInterval scan(1, 0, 255);
+        std::vector<std::pair<Address, Dyninst::ParseAPI::EdgeTypeEnum> > scanEdges;
+        int scanStride = 0;
+        ReadTable(jtfp.jumpTargetExpr,
+                  jtfp.index,
+                  scan,
+                  inst.memoryReadSize,
+                  inst.isZeroExtend,
+                  jtfp.constAddr,
+                  scanEdges,
+                  inst.tableStart,
+                  inst.tableEnd,
+                  scanStride,
+                  inst.tableEntryMap);
+        if (inst.indexStride == 0) inst.indexStride = scanStride;
+        for (auto const &e : scanEdges) {
+            if (std::find(jumpTableOutEdges.begin(), jumpTableOutEdges.end(), e) == jumpTableOutEdges.end())
+                jumpTableOutEdges.push_back(e);
+        }
+    }
 
     inst.tableEnd += inst.indexStride;
     if (jumpTableOutEdges.size() > 0 && inst.indexStride > 0)
