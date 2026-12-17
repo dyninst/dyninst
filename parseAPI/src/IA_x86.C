@@ -286,84 +286,20 @@ bool IA_x86::isThunk() const {
     return false;
 }
 
-bool IA_x86::isTailCall(const Function *context, EdgeTypeEnum type, unsigned int,
-                        const set<Address> &knownTargets) const
+// A jump that is the only instruction of the entry block, or that follows the
+// teardown of the frame (leave, a pop of a callee-saved register, or an add to
+// the stack pointer that doesn't follow a call), is a tail call.
+bool IA_x86::tailCallByInsns(const Function *context) const
 {
-   // Collapse down to "branch" or "fallthrough"
-    switch(type) {
-       case COND_TAKEN:
-       case DIRECT:
-       case INDIRECT:
-          type = DIRECT;
-          break;
-       case CALL:
-       case RET:
-       case COND_NOT_TAKEN:
-       case FALLTHROUGH:
-       case CALL_FT:
-       default:
-          return false;
-    }
-
-    parsing_printf("Checking for Tail Call for x86\n");
-    context->obj()->cs()->incrementCounter(PARSE_TAILCALL_COUNT); 
-    if (tailCalls.find(type) != tailCalls.end()) {
-        parsing_printf("\tReturning cached tail call check result: %d\n", tailCalls[type]);
-        if (tailCalls[type]) {
-            context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
-            return true;
-        }
-        return false;
-    }
-    
-    bool valid; Address addr;
-    boost::tie(valid, addr) = getCFT();
-
-    Function* callee = _obj->findFuncByEntry(_cr, addr);
-    Block* target = _obj->findBlockByEntry(_cr, addr);
-    if(curInsn().isBranch() &&
-       valid &&
-       callee && 
-       callee != context &&
-       // We can only trust entry points from hints
-       callee->src() == HINT &&
-       /* the target can either be not parsed or not within the current context */
-       ((target == NULL) || (target && !context->contains(target)))
-       )
-    {
-      parsing_printf("\tjump to 0x%lx, TAIL CALL\n", addr);
-      tailCalls[type] = true;
-      return true;
-    }
-
-    if (valid && addr > 0 && !context->region()->contains(addr)) {
-      parsing_printf("\tjump to 0x%lx in other regions, TAIL CALL\n", addr);
-      tailCalls[type] = true;
-      return true;
-    }    
-
-    if (curInsn().isBranch() &&
-            valid &&
-            !callee) {
-    if (knownTargets.find(addr) != knownTargets.end()) {
-	    parsing_printf("\tjump to 0x%lx is known target in this function, NOT TAIL CALL\n", addr);
-	    tailCalls[type] = false;
-	    return false;
-	}
-    }
-
     if(allInsns.size() < 2) {
       if(context->addr() == _curBlk->start() && curInsn().isBranch())
       {
 	parsing_printf("\tjump as only insn in entry block, TAIL CALL\n");
-	tailCalls[type] = true;
 	return true;
       }
       else
       {
         parsing_printf("\ttoo few insns to detect tail call\n");
-        context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
-        tailCalls[type] = false;
         return false;
       }
     }
@@ -387,7 +323,6 @@ bool IA_x86::isTailCall(const Function *context, EdgeTypeEnum type, unsigned int
         if(prevInsn.getOperation().getID() == e_leave)
         {
            parsing_printf("\tprev insn was leave, TAIL CALL\n");
-           tailCalls[type] = true;
            return true;
         }
         else if(prevInsn.getOperation().getID() == e_pop)
@@ -407,7 +342,6 @@ bool IA_x86::isTailCall(const Function *context, EdgeTypeEnum type, unsigned int
                 int index = abi->getIndex(popReg);
                 if (index != -1 && callWritten[index] == false) {
                     parsing_printf("\tprev insn was %s, TAIL CALL\n", prevInsn.format().c_str());
-                    tailCalls[type] = true;
                     return true;
                 }
             }
@@ -432,7 +366,6 @@ bool IA_x86::isTailCall(const Function *context, EdgeTypeEnum type, unsigned int
                                    prevInsn.format().c_str());
 				}	else {
 					parsing_printf("\tprev insn was %s, TAIL CALL\n", prevInsn.format().c_str());
-					tailCalls[type] = true;
 					return true;
 				}
 			} else
@@ -440,10 +373,9 @@ bool IA_x86::isTailCall(const Function *context, EdgeTypeEnum type, unsigned int
         }
     }
 
-    tailCalls[type] = false;
-    context->obj()->cs()->incrementCounter(PARSE_TAILCALL_FAIL);
     return false;
 }
+
 
 bool IA_x86::savesFP() const
 {

@@ -52,8 +52,6 @@ class IA_riscv64 : public IA_IAPI {
     bool isIndirectJump() const override;
 	bool isNop() const override;
 	bool isThunk() const override;
-	bool isTailCall(const ParseAPI::Function* context, ParseAPI::EdgeTypeEnum type,
-					unsigned int, const set<Address>& knownTargets) const override;
 	bool savesFP() const override;
 	bool isStackFramePreamble() const override;
 	bool cleansStack() const override;
