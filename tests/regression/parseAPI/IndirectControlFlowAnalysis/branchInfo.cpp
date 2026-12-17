@@ -37,9 +37,8 @@ int main(int argc, char **argv){
         return - 1;
     }
     auto sts = new SymtabCodeSource(binaryPath);
+    //the constructor parses the binary given as a command line arg
     auto co = new CodeObject(sts);
-    //parse the binary given as a command line arg
-    co->parse();
 
     //get list of all functions in the binary
     const CodeObject::funclist &funcs = co->funcs();

@@ -549,8 +549,6 @@ void image::analyzeImage() {
     }
     parseState_ = analyzing;
 
-    obj_->parse();
-
 
 #if defined(cap_stripped_binaries)
    {

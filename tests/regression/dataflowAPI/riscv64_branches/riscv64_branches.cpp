@@ -37,7 +37,6 @@ namespace {
   bool check(char *file) {
     auto *sts = new pa::SymtabCodeSource(file);
     auto *co = new pa::CodeObject(sts);
-    co->parse();
 
     Dyninst::AbsRegion const pc(Dyninst::Absloc::makePC(sts->getArch()));
     Dyninst::AssignmentConverter ac(true, false);

@@ -97,7 +97,6 @@ int main(int argc, char **argv) {
   // through the ret's own return edge.
   pa::SymtabCodeSource scs{argv[1]};
   pa::CodeObject co{&scs};
-  co.parse();
   pa::Function *f{nullptr};
   for (pa::Function *g : co.funcs()) {
     if (g->name() == "past_unknown")
