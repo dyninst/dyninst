@@ -9,8 +9,8 @@
 #include "Symtab.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <iterator>
-#include <string>
 
 using namespace Dyninst;
 using namespace Dyninst::ParseAPI;
@@ -18,20 +18,19 @@ using namespace Dyninst::ParseAPI;
 int main(int argc, char **argv) {
   if (argc != 3) {
     fprintf(stderr, "Usage: %s <binary> <function>\n", argv[0]);
-    return 1;
+    return EXIT_FAILURE;
   }
 
   SymtabAPI::Symtab *symtab{nullptr};
   if (!SymtabAPI::Symtab::openFile(symtab, argv[1])) {
     fprintf(stderr, "Unable to open '%s'\n", argv[1]);
-    return 2;
+    return EXIT_FAILURE;
   }
 
   SymtabCodeSource source{symtab};
   CodeObject co{&source};
-  co.parse();
 
-  std::string const name{argv[2]};
+  char const *name{argv[2]};
   for (Function *f : co.funcs()) {
     if (f->name() != name) {
       continue;
@@ -39,10 +38,10 @@ int main(int argc, char **argv) {
     auto const blocks{std::distance(f->blocks().begin(), f->blocks().end())};
     auto const exits{
         std::distance(f->exitBlocks().begin(), f->exitBlocks().end())};
-    printf("%s: %td blocks, %td exit blocks\n", name.c_str(), blocks, exits);
-    return exits > 0 ? 0 : 3;
+    printf("%s: %td blocks, %td exit blocks\n", name, blocks, exits);
+    return exits > 0 ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
-  fprintf(stderr, "No function '%s'\n", name.c_str());
-  return 4;
+  fprintf(stderr, "No function '%s'\n", name);
+  return EXIT_FAILURE;
 }
