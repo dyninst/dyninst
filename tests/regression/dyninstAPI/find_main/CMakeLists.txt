@@ -66,7 +66,7 @@ foreach(_t IN ITEMS ${_tests})
     list(APPEND _extra_requires "capstone")
   endif()
 
-  # This _start passes a string to its first call, not main
+  # start.not_glibc's _start never passes main, so make sure none is found
   if("${_t}" MATCHES "not_glibc")
     set(_no_main no-main)
   endif()
