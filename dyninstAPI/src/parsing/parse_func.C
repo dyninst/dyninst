@@ -13,7 +13,7 @@ parse_func::parse_func(st::Function *func, pdmodule *m, image *i, parse::CodeObj
 
 {
   _src = src;
-  func->setData(this);
+  i->addParseFunc(func, this);
 }
 
 bool parse_func::addSymTabName(std::string name, bool isPrimary) {

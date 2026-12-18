@@ -305,6 +305,12 @@ class DYNINST_EXPORT SymtabCodeSource : public CodeSource, public boost::lockabl
     struct hint_filt {
         virtual ~hint_filt() { }
         virtual bool operator()(SymtabAPI::Function * f) =0;
+
+        // An executable with no symbol at its entry point still gets a hint
+        // there, so a stripped binary has somewhere to start parsing.  That
+        // hint has no SymtabAPI::Function to pass to operator(), so a filter
+        // that wants to drop it returns true here.
+        virtual bool filterEntryPoint() { return false; }
     };
 
     struct try_block {

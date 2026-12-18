@@ -40,6 +40,7 @@
 #include "BPatch_callbacks.h"
 #include <set>
 #include <string>
+#include <vector>
 #include "dyntypes.h"
 #include "dyninstversion.h"
 #include "compiler_diagnostics.h"
@@ -51,6 +52,12 @@ class PCProcess;
 class PCThread;
 class PCEventHandler;
 class func_instance;
+
+namespace Dyninst {
+   namespace SymtabAPI {
+      class Symtab;
+   }
+}
 
 //Keep old versions defined, that way someone can test if we're more
 // at or more recent than version 5.1 with '#if defined(DYNINST_5_1)'
@@ -134,6 +141,16 @@ class DYNINST_EXPORT BPatch {
     /* If true, override requests to block while waiting for events,
        polling instead */
     bool asyncActive;
+
+    /* Wildcard patterns naming shared objects that are loaded but not
+       analyzed. */
+    std::vector<std::string> analysisExcludePatterns_;
+
+    /* The same, matched against DT_SONAME rather than the file name. */
+    std::vector<std::string> analysisExcludeSonames_;
+
+    /* Called for each object no pattern has excluded. */
+    BPatchAnalyzeObjectCallback analyzeObjectCallback_;
 
     bool instrFrames;
 
@@ -629,6 +646,74 @@ public:
     //  Globally specify that any function with a given name will not return
     
     void  addNonReturningFunc(std::string name);
+
+    //  BPatch::addAnalysisExcludePattern:
+    //  Don't parse shared objects whose name matches this wildcard pattern
+    //  (fnmatch(3): '*', '?', '[...]').  They are still loaded, with their
+    //  symbols, address ranges and modules, but no CFG is built for them.
+    //  This saves the time of parsing libraries that won't be instrumented.
+    //
+    //  Looking up a function by name still works: it parses that function,
+    //  and the functions it calls, and it can then be instrumented.  A lookup
+    //  by address finds nothing in the object, and calls that list functions,
+    //  such as BPatch_module::getProcedures, report only those parsed so far.
+    //
+    //  The pattern is matched against the object's full path and its base
+    //  name, so "libLLVM.so*" matches "/usr/lib64/libLLVM.so.23.0git".
+    //
+    //  The executable and the Dyninst runtime library are never excluded.
+    //  Add patterns before the process or binary is created.
+
+    void  addAnalysisExcludePattern(const char *pattern);
+
+    //  BPatch::clearAnalysisExcludePatterns:
+    //  Discard all patterns added by addAnalysisExcludePattern.
+
+    void  clearAnalysisExcludePatterns();
+
+    //  BPatch::addAnalysisExcludeSoname:
+    //  As addAnalysisExcludePattern, but matched against the object's
+    //  DT_SONAME instead of its file name.  The SONAME is the name other
+    //  objects link against, so it doesn't depend on where the library was
+    //  found or what the file is called.  An object with no DT_SONAME, such
+    //  as an executable, matches nothing here.
+
+    void  addAnalysisExcludeSoname(const char *pattern);
+
+    //  BPatch::clearAnalysisExcludeSonames:
+    //  Discard all patterns added by addAnalysisExcludeSoname.
+
+    void  clearAnalysisExcludeSonames();
+
+    //  BPatch::analysisExcluded:
+    //  True if \p name matches a pattern added by addAnalysisExcludePattern.
+    //  It needs only the name, so it works before the object is opened.
+
+    bool  analysisExcluded(const char *name) const;
+
+    //  BPatch::analysisExcluded:
+    //  True if Dyninst excludes this object from analysis.  It applies the
+    //  file name and SONAME patterns, then the callback registered below:
+    //  the same test Dyninst uses when it loads the object.
+
+    bool  analysisExcluded(Dyninst::SymtabAPI::Symtab *symtab) const;
+
+    //  BPatch::registerAnalyzeObjectCallback:
+    //  Register a callback that decides whether a shared object is analyzed,
+    //  and return the one it replaces, or nullptr.  It is passed the object's
+    //  Symtab, so it can decide on things a name pattern can't express, such
+    //  as skipping every library with more than some number of functions.
+    //
+    //  It is called only for objects no pattern has excluded, and never for
+    //  the executable or the Dyninst runtime library.  It runs while the
+    //  object is being loaded, so it must not call back into Dyninst.
+
+    BPatchAnalyzeObjectCallback registerAnalyzeObjectCallback(BPatchAnalyzeObjectCallback func);
+
+    //  BPatch::getAnalyzeObjectCallback:
+    //  Return the registered callback, or nullptr if there is none.
+
+    BPatchAnalyzeObjectCallback getAnalyzeObjectCallback() const;
 };
 
 

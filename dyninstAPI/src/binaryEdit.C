@@ -305,7 +305,8 @@ BinaryEdit::~BinaryEdit()
 BinaryEdit *BinaryEdit::openFile(const std::string &file, 
                                  PatchMgrPtr mgr, 
                                  Dyninst::PatchAPI::Patcher::Ptr patch,
-                                 const std::string &member) {
+                                 const std::string &member,
+                                 bool isDependency) {
     if (!OS::executableExists(file)) {
         startup_printf("%s[%d]:  failed to read file %s\n", FILE__, __LINE__, file.c_str());
         std::string msg = std::string("Can't read executable file ") + file + (": ") + strerror(errno);
@@ -322,7 +323,12 @@ BinaryEdit *BinaryEdit::openFile(const std::string &file,
 
     BinaryEdit *newBinaryEdit = new BinaryEdit();
 
-    newBinaryEdit->mobj = mapped_object::createMappedObject(desc, newBinaryEdit);
+    // The file the caller named is always analyzed; only its dependencies
+    // can be excluded.
+    bool const parseGaps{true};
+    bool const mayExclude{isDependency};
+    newBinaryEdit->mobj = mapped_object::createMappedObject(
+        desc, newBinaryEdit, BPatch_normalMode, parseGaps, mayExclude);
     if (!newBinaryEdit->mobj) {
         startup_printf("%s[%d]: failed to create mapped object for %s\n",
                        FILE__, __LINE__, file.c_str());
@@ -394,7 +400,9 @@ mapped_object *BinaryEdit::openResolvedLibraryName(std::string filename, std::ma
      */
     std::map<std::string, BinaryEdit *> retMap;
     assert(mgr());
-    BinaryEdit *temp = BinaryEdit::openFile(filename, mgr(), patcher());
+    bool const isDependency{true};
+    BinaryEdit *temp = BinaryEdit::openFile(filename, mgr(), patcher(), "",
+                                            isDependency);
 
     if( temp && temp->getAddressWidth() == getAddressWidth() ) {
        allOpened.insert(std::make_pair(filename, temp));

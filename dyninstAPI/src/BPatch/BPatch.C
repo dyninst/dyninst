@@ -31,6 +31,8 @@
 #include <stdio.h>
 #include <assert.h>
 #include <signal.h>
+#include <string.h>
+#include <fnmatch.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #if !defined(os_windows)
@@ -48,6 +50,7 @@
 #include "hybridAnalysis.h"
 #include "BPatch_object.h"
 #include "os.h"
+#include "Symtab.h"
 
 // ProcControlAPI interface
 #include "dynproc/dynProcess.h"
@@ -107,6 +110,7 @@ BPatch::BPatch()
     livenessAnalysisOn_(true),
     livenessAnalysisDepth_(3),
     asyncActive(false),
+    analyzeObjectCallback_(nullptr),
     instrFrames(false),
     systemPrelinkCommand(NULL),
     notificationFDOutput_(-1),
@@ -1891,6 +1895,103 @@ void BPatch::addNonReturningFunc(std::string name)
 {
   Dyninst::ParseAPI::SymtabCodeSource::addNonReturning(name);
 }
+
+
+void BPatch::addAnalysisExcludePattern(const char *pattern)
+{
+  if (pattern && *pattern)  {
+    analysisExcludePatterns_.push_back(pattern);
+  }
+}
+
+
+void BPatch::clearAnalysisExcludePatterns()
+{
+  analysisExcludePatterns_.clear();
+}
+
+
+void BPatch::addAnalysisExcludeSoname(const char *pattern)
+{
+  if (pattern && *pattern)  {
+    analysisExcludeSonames_.push_back(pattern);
+  }
+}
+
+
+void BPatch::clearAnalysisExcludeSonames()
+{
+  analysisExcludeSonames_.clear();
+}
+
+
+BPatchAnalyzeObjectCallback
+BPatch::registerAnalyzeObjectCallback(BPatchAnalyzeObjectCallback func)
+{
+  BPatchAnalyzeObjectCallback previous = analyzeObjectCallback_;
+  analyzeObjectCallback_ = func;
+  return previous;
+}
+
+
+BPatchAnalyzeObjectCallback BPatch::getAnalyzeObjectCallback() const
+{
+  return analyzeObjectCallback_;
+}
+
+
+bool BPatch::analysisExcluded(const char *name) const
+{
+  if (!name || analysisExcludePatterns_.empty())  {
+    return false;
+  }
+
+  // Match each pattern against the full path and against the base name, so
+  // that "libLLVM.so*" catches "/usr/lib64/libLLVM.so.23.0git".
+  const char *base = strrchr(name, '/');
+  base = base ? base + 1 : name;
+
+  for (auto const &pat : analysisExcludePatterns_)  {
+    if (fnmatch(pat.c_str(), name, 0) == 0 ||
+        fnmatch(pat.c_str(), base, 0) == 0)  {
+      return true;
+    }
+  }
+  return false;
+}
+
+
+// Every test that can exclude an object is here, so a caller gets the same
+// answer Dyninst uses when it loads the object.
+bool BPatch::analysisExcluded(Dyninst::SymtabAPI::Symtab *symtab) const
+{
+  if (symtab == nullptr)  {
+    return false;
+  }
+  if (analysisExcluded(symtab->file().c_str()))  {
+    return true;
+  }
+
+  // DT_SONAME, if the object has one.  It has no directory part, so it is
+  // matched whole.
+  const char *soname = symtab->getSOName();
+  if (soname != nullptr)  {
+    for (auto const &pat : analysisExcludeSonames_)  {
+      if (fnmatch(pat.c_str(), soname, 0) == 0)  {
+        return true;
+      }
+    }
+  }
+
+  // The callback goes last, so it isn't called for an object a pattern
+  // already excluded.
+  if (analyzeObjectCallback_ != nullptr &&
+      !(*analyzeObjectCallback_)(symtab))  {
+    return true;
+  }
+  return false;
+}
+
 
 int BPatch_libInfo::getStopThreadCallbackID(Address cb) {
    auto iter = stopThreadCallbacks_.find(cb);
