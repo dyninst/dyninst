@@ -447,5 +447,3 @@ Address CodeObject::getFreeAddr() const {
    }
    return hi;
 }
-
-ParseData *CodeObject::parse_data() { return parser->parse_data(); }

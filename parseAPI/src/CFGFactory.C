@@ -111,7 +111,6 @@ EdgeTypeEnum Edge::type() const {
 Edge::Edge(Block *source, Block *target, EdgeTypeEnum type)
 : _source(source),
   _target(target),
-  index(source->obj()->parse_data()),
   _target_off(target->low()),
   _from_index(true),
   _type(type,false) {
