@@ -315,6 +315,7 @@ public:
     Offset getSymtabAddr() const {return symtab_addr_;}
     Offset getStrtabAddr() const {return strtab_addr_;}
     Offset getDynamicAddr() const override {return dynamic_addr_;}
+    Offset getPltGotAddr() const override { return pltgot_addr_; }
     Offset getDynsymSize() const {return dynsym_size_;}
     Offset getElfHashAddr() const {return elf_hash_addr_;}
     Offset getGnuHashAddr() const {return gnu_hash_addr_;}
@@ -377,6 +378,7 @@ public:
   // the dynamic relocations, which is why DT_JMPREL is also kept on its own.
   dyn_hash_map<Offset, int> secAddrTagMapping;
   Offset jmprel_addr_;          // the address DT_JMPREL gave, or zero
+  Offset pltgot_addr_;          // the address DT_PLTGOT gave, or zero
   dyn_hash_map<int, unsigned long> secTagSizeMapping;
   dyn_hash_map<int, Region*> secTagRegionMapping;
 

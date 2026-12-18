@@ -42,14 +42,19 @@ namespace SymtabAPI {
 
 // The GOT slot that the code at addr reads a PLT stub's jump target from, or
 // Dyninst::ADDRESS_INVALID if the code there does not read one.  buf holds the
-// code, len bytes of it.  On aarch64 the code is
+// code, len bytes of it.  The code is
 //
-//     adrp x16, page of the slot
-//     ldr  x17, [x16, #offset of the slot in that page]
+//     x86, x86_64:  jmp *slot
+//     aarch64:      adrp x16, page of the slot
+//                   ldr  x17, [x16, #offset of the slot in that page]
 //
-// Other architectures give ADDRESS_INVALID.
+// Other architectures give ADDRESS_INVALID.  In 32-bit x86 position
+// independent code the jump names its slot relative to %ebx, which holds
+// got_base, the address of the GOT; when that is ADDRESS_INVALID such a jump
+// gives ADDRESS_INVALID rather than a slot named from a guess.
 DYNINST_EXPORT Address plt_stub_got_slot(const unsigned char *buf, std::size_t len,
-                                         Address addr, Architecture arch);
+                                         Address addr, Architecture arch,
+                                         Address got_base = ADDRESS_INVALID);
 
 }
 }

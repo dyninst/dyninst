@@ -33,12 +33,14 @@
 #include "Dereference.h"
 #include "Expression.h"
 #include "Instruction.h"
+#include "InstructionCategories.h"
 #include "InstructionDecoder.h"
 #include "Operand.h"
 #include "Register.h"
 #include "Result.h"
 #include "entryIDs.h"
 #include "registers/MachRegister.h"
+#include "registers/x86_regs.h"
 
 #include <vector>
 
@@ -95,15 +97,51 @@ Address aarch64_got_slot(const unsigned char *buf, std::size_t len, Address addr
     return eval_with(slot->getSubexpressions().front(), *base, page);
 }
 
+Address x86_got_slot(const unsigned char *buf, std::size_t len, Address addr,
+                     Architecture arch, Address got_base)
+{
+    ia::InstructionDecoder dec{buf, len, arch};
+    ia::Instruction jmp{dec.decode()};
+    if (!jmp.isValid() || jmp.getCategory() != ia::c_BranchInsn)  {
+        return ADDRESS_INVALID;
+    }
+    auto slot = boost::dynamic_pointer_cast<ia::Dereference>(jmp.getControlFlowTarget());
+    if (!slot)  {
+        return ADDRESS_INVALID;
+    }
+    ia::Expression::Ptr slot_addr{slot->getSubexpressions().front()};
+
+    // A PC-relative operand counts from the next instruction.
+    ia::RegisterAST pc{MachRegister::getPC(arch)};
+    slot_addr->bind(&pc, ia::Result(ia::s64, addr + jmp.size()));
+    if (arch == Arch_x86 && got_base != ADDRESS_INVALID)  {
+        ia::RegisterAST ebx{x86::ebx};
+        slot_addr->bind(&ebx, ia::Result(ia::s64, got_base));
+    }
+    ia::Result value{slot_addr->eval()};
+    if (!value.defined)  {
+        return ADDRESS_INVALID;
+    }
+    auto a = value.convert<Address>();
+    // The operands are evaluated as 64-bit values; a 32-bit object's
+    // addresses are the low 32 bits.
+    return arch == Arch_x86 ? (a & 0xffffffff) : a;
+}
+
 }
 
 Address plt_stub_got_slot(const unsigned char *buf, std::size_t len, Address addr,
-                          Architecture arch)
+                          Architecture arch, Address got_base)
 {
-    if (arch == Arch_aarch64)  {
-        return aarch64_got_slot(buf, len, addr);
+    switch (arch)  {
+        case Arch_aarch64:
+            return aarch64_got_slot(buf, len, addr);
+        case Arch_x86:
+        case Arch_x86_64:
+            return x86_got_slot(buf, len, addr, arch, got_base);
+        default:
+            return ADDRESS_INVALID;
     }
-    return ADDRESS_INVALID;
 }
 
 }
