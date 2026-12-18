@@ -8,11 +8,12 @@
 
 #include <array>
 #include <iostream>
+#include <string>
 #include <vector>
 
 namespace st = Dyninst::SymtabAPI;
 
-static bool test_symbols(st::Symtab *);
+static bool test_symbols(st::Symtab *, bool expect_main);
 static std::vector<st::Symbol *> dedupe_syms_by_loc(std::vector<st::Symbol *>);
 
 struct sym_t {
@@ -38,8 +39,10 @@ static std::array<sym_t, 5> symbols = {{
 // clang-format on
 
 int main(int argc, char **argv) {
-  if(argc != 3) {
-    std::cerr << "Usage: " << argv[0] << " file_with_syms file_without_syms\n";
+  // With no-main, find_main must not name a main in the stripped file.
+  bool const no_main{argc == 4 && std::string{argv[3]} == "no-main"};
+  if(argc != 3 && !no_main) {
+    std::cerr << "Usage: " << argv[0] << " file_with_syms file_without_syms [no-main]\n";
     return EXIT_FAILURE;
   }
 
@@ -71,6 +74,7 @@ int main(int argc, char **argv) {
 
   for(auto name : {argv[1], argv[2]}) {
     std::cout << "Checking " << name << "\n";
+    bool const expect_main{!(no_main && name == argv[2])};
 
     BPatch bpatch;
     auto *edit = bpatch.openBinary(name);
@@ -83,7 +87,7 @@ int main(int argc, char **argv) {
 
     // Ensure required symbols exist, are unique, and match the value
     // from the symbol in the non-stripped binary
-    if(!test_symbols(symtab)) {
+    if(!test_symbols(symtab, expect_main)) {
       return EXIT_FAILURE;
     }
   }
@@ -91,8 +95,18 @@ int main(int argc, char **argv) {
   return EXIT_SUCCESS;
 }
 
-bool test_symbols(st::Symtab *symtab) {
+bool test_symbols(st::Symtab *symtab, bool expect_main) {
   for(auto const &sym : symbols) {
+    if(!expect_main && std::string{sym.symbol_name} == "main") {
+      std::vector<st::Symbol *> syms{};
+      if(symtab->findSymbol(syms, sym.symbol_name)) {
+        std::cerr << "Found 'main' at " << std::hex << syms[0]->getOffset()
+                  << ", but there should be none\n";
+        return false;
+      }
+      std::cout << "test_symbols found no main, as expected\n";
+      continue;
+    }
     st::Region *reg{};
     if(symtab->findRegion(reg, sym.section_name)) {
       std::vector<st::Symbol *> syms{};
