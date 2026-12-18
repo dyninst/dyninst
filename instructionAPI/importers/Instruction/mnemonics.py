@@ -48,7 +48,7 @@ class Mnemonic:
         return self.name < other.name
 
     def __hash__(self):
-        return hash(self.name)
+        return hash((self.name,self.alias))
 
     def __format__(self, fmt: str) -> str:
         return f"({self.name}, alias='{self.alias}')"

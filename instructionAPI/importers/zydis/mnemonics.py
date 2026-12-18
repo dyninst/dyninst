@@ -97,6 +97,8 @@ def _load_aliases() -> [Mnemonic]:
     #  All conditional operations are included.
     #    Aliases for the FCMOVcc or LOOPcc mnemonics do not exist.
     return [
+        Mnemonic("cqo", "cdq"),
+        Mnemonic("cqo", "cwd"),
         Mnemonic("cmovb", "cmovc"),
         Mnemonic("cmovb", "cmovnae"),
         Mnemonic("cmovae", "cmovnb"),

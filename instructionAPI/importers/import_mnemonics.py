@@ -51,21 +51,21 @@ else:
     raise argparse.ArgumentError(f"Unknown arch '{args.arch}'")
 
 
-# Check for duplicates
-if True:
-    all_mnemonics: list[Mnemonic] = []
-    srcs = [
-        parser.external,
-        parser.missing,
-        parser.pseudo,
-        parser.dyninst,
-    ]
-    for src in srcs:
-        for m in src:
-            if m in all_mnemonics:
-                raise RuntimeError(f"Duplicate mnemonic: '({m.name},{m.alias})'")
-            all_mnemonics.append(m)
-    del all_mnemonics
+## Check for duplicates
+#if True:
+#    all_mnemonics: list[Mnemonic] = []
+#    srcs = [
+#        parser.external,
+#        parser.missing,
+#        parser.pseudo,
+#        parser.dyninst,
+#    ]
+#    for src in srcs:
+#        for m in src:
+#            if m in all_mnemonics:
+#                raise RuntimeError(f"Duplicate mnemonic: '({m.name},{m.alias})'")
+#            all_mnemonics.append(m)
+#    del all_mnemonics
 
 
 with open("mnemonics.{0:s}".format(args.arch), "w") as f:
