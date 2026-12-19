@@ -333,6 +333,10 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
 	    } else {
 	        parsing_printf("\t\tA call lies between %lx and %lx, but the ABI names no register this architecture preserves across a call; keep the facts\n", srcNode->addr(), node->addr());
 	    }
+	    // Unlike the registers, this needs no ABI table: a callee may write memory on every
+	    // architecture.
+	    parsing_printf("\t\tA call lies between %lx and %lx, forget what is known about memory\n", srcNode->addr(), node->addr());
+	    prevFact->KillMemoryFacts();
 	}
 
 	parsing_printf("\t\tFact from %lx after applying transfer function\n", srcNode->addr());

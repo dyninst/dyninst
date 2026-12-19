@@ -589,6 +589,43 @@ void BoundFact::KillCallClobbered(int addressWidth) {
     pred.valid = false;
 }
 
+static bool DependsOnMemory(const AST::Ptr &ast) {
+    if (ast->getID() == AST::V_RoseAST &&
+        boost::static_pointer_cast<RoseAST>(ast)->val().op == ROSEOperation::derefOp)
+        return true;
+    for (unsigned i{0}; i < ast->numChildren(); ++i)
+        if (DependsOnMemory(ast->child(i))) return true;
+    return false;
+}
+
+// Forget everything known about memory, for a path through a call.  Telling which memory
+// the callee writes would need alias analysis: a slot of this frame whose address was
+// passed out can change as well.  A register keeps its bound, but not its alias to the
+// memory it was loaded from, which may no longer hold that value.
+void BoundFact::KillMemoryFacts() {
+    for (auto fit = fact.begin(); fit != fact.end();) {
+        if (DependsOnMemory(fit->first)) {
+	    delete fit->second;
+	    fit = fact.erase(fit);
+	} else ++fit;
+    }
+    for (auto rit = relation.begin(); rit != relation.end();) {
+        if (DependsOnMemory((*rit)->left) || DependsOnMemory((*rit)->right)) {
+	    delete *rit;
+	    rit = relation.erase(rit);
+	} else ++rit;
+    }
+    for (auto ait = aliasMap.begin(); ait != aliasMap.end();) {
+        if (DependsOnMemory(ait->first) || DependsOnMemory(ait->second))
+	    ait = aliasMap.erase(ait);
+	else ++ait;
+    }
+    if (pred.valid && (DependsOnMemory(pred.e1) || DependsOnMemory(pred.e2))) pred.valid = false;
+    // The pushed constant is in memory at the stack top, which a callee may overwrite,
+    // as it may an argument passed on the stack.
+    stackTop.valid = false;
+}
+
 bool BoundFact::operator != (const BoundFact &bf) const {    
     if (pred != bf.pred) return true; 
     if (stackTop != bf.stackTop) return true;
