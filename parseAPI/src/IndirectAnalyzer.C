@@ -227,21 +227,34 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
     inst.jumpTargetExpr = jtfp.jumpTargetExpr;
     inst.memoryReadSize = GetMemoryReadSize(jtfp.memLoc);
     inst.isZeroExtend = IsZeroExtend(jtfp.memLoc);
-    inst.tableStart = inst.tableEnd = 0;
-    inst.indexStride = 0;
     inst.block = block;
-    ReadTable(jtfp.jumpTargetExpr,
-              jtfp.index,
-              b,
-              inst.memoryReadSize,
-              inst.isZeroExtend,
-              jtfp.constAddr,
-              jumpTableOutEdges,
-              inst.tableStart,
-              inst.tableEnd,
-              inst.indexStride,
-              inst.tableEntryMap,
-              !boundFromSlice);
+    auto readTable = [&](bool cutAtNextTable) {
+        jumpTableOutEdges.clear();
+        inst.tableStart = inst.tableEnd = 0;
+        inst.indexStride = 0;
+        inst.tableEntryMap.clear();
+        ReadTable(jtfp.jumpTargetExpr,
+                  jtfp.index,
+                  b,
+                  inst.memoryReadSize,
+                  inst.isZeroExtend,
+                  jtfp.constAddr,
+                  jumpTableOutEdges,
+                  inst.tableStart,
+                  inst.tableEnd,
+                  inst.indexStride,
+                  inst.tableEntryMap,
+                  cutAtNextTable);
+    };
+    readTable(!boundFromSlice);
+    // A bound from the slice can be a wrong exact value: the slice takes a register the call
+    // returns, or a stack slot a callee writes, across the call as unchanged (#2699, #2700).
+    // A bound that reads no entry is wrong, so read the table as without a bound.
+    if (boundFromSlice && !variableArguFormat && inst.tableEntryMap.empty()) {
+        parsing_printf(" bound %s reads no entry, scan as without a bound\n", b.format().c_str());
+        b = StridedInterval(1, 0, 255);
+        readTable(true);
+    }
 
     inst.tableEnd += inst.indexStride;
     if (jumpTableOutEdges.size() > 0 && inst.indexStride > 0)
