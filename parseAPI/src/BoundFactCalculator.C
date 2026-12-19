@@ -326,8 +326,13 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
 	}
 	// After the branch condition: it holds at the branch, before the call.
 	if (edge->crossesCall()) {
-	    parsing_printf("\t\tA call lies between %lx and %lx, forget the registers it may overwrite\n", srcNode->addr(), node->addr());
-	    prevFact->KillCallClobbered(func->obj()->cs()->getArch());
+	    Architecture const arch{func->obj()->cs()->getArch()};
+	    if (BoundFact::KnowsCallPreservedRegisters(arch)) {
+	        parsing_printf("\t\tA call lies between %lx and %lx, forget the registers it may overwrite\n", srcNode->addr(), node->addr());
+	        prevFact->KillCallClobbered(arch);
+	    } else {
+	        parsing_printf("\t\tA call lies between %lx and %lx, but the ABI names no register this architecture preserves across a call; keep the facts\n", srcNode->addr(), node->addr());
+	    }
 	}
 
 	parsing_printf("\t\tFact from %lx after applying transfer function\n", srcNode->addr());

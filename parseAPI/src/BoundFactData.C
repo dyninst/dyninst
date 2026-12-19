@@ -525,6 +525,13 @@ static bool IsPreservedAcrossCall(MachRegister reg, Architecture arch) {
     return ABI::get(arch).getCalleeSavedRegisters().contains(reg);
 }
 
+// Whether arch's ABI names any callee-saved register.  If it names none, as for an architecture
+// whose ABI is not modelled, forgetting every register at a call would also drop the bound of an
+// index kept in a callee-saved register, so the caller keeps the facts as they are.
+bool BoundFact::KnowsCallPreservedRegisters(Architecture arch) {
+    return ABI::get(arch).getCalleeSavedRegisters().any();
+}
+
 static bool UsesCallClobbered(const AST::Ptr &ast, Architecture arch) {
     if (ast->getID() == AST::V_VariableAST) {
         Absloc const &loc{boost::static_pointer_cast<VariableAST>(ast)->val().reg.absloc()};
