@@ -50,22 +50,29 @@ public:
 
 
 class TypedSliceEdge: public Dyninst::Edge {
-    ParseAPI::EdgeTypeEnum type_; 
-    
+    ParseAPI::EdgeTypeEnum type_;
+    // The slicer crosses a call as if it wrote no register, so the bound analysis
+    // must forget what the callee may overwrite on this edge itself.
+    bool crossesCall_;
+
     TypedSliceEdge(const SliceNode::Ptr source,
               const SliceNode::Ptr target,
-	      ParseAPI::EdgeTypeEnum t) 
-	      : Dyninst::Edge(source, target), type_(t) {}
-  public:	      
-   typedef boost::shared_ptr<TypedSliceEdge> Ptr; 
+	      ParseAPI::EdgeTypeEnum t,
+	      bool crossesCall)
+	      : Dyninst::Edge(source, target), type_(t), crossesCall_(crossesCall) {}
+  public:
+   typedef boost::shared_ptr<TypedSliceEdge> Ptr;
    static TypedSliceEdge::Ptr create(SliceNode::Ptr source,
                                      SliceNode::Ptr target,
-				     ParseAPI::EdgeTypeEnum t) {
-	return Ptr(new TypedSliceEdge(source, target, t));       
-   }                                                
+				     ParseAPI::EdgeTypeEnum t,
+				     bool crossesCall = false) {
+	return Ptr(new TypedSliceEdge(source, target, t, crossesCall));
+   }
 
   public:
     ParseAPI::EdgeTypeEnum type() { return type_;}
+    // Whether some path from the source to the target crosses a call's fall-through edge.
+    bool crossesCall() const { return crossesCall_; }
 
 };
 

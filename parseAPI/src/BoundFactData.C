@@ -8,6 +8,7 @@
 #include "CodeObject.h"
 #include "CFG.h"
 #include "SymbolicExpression.h"
+#include "ABI.h"
 #include <iostream>
 
 #define MAX_TABLE_ENTRY 1000000
@@ -515,6 +516,51 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
     }
 }
 
+
+// Whether a callee must leave reg as it found it.  The ABI marks the callee-saved registers
+// as read by a return and not written by a call; the stack and frame pointers are preserved
+// by every ABI.  The ABI is the host's: a register it does not know, such as one of another
+// architecture, counts as overwritten.
+static bool IsPreservedAcrossCall(MachRegister reg, int addressWidth) {
+    if (reg.isStackPointer() || reg.isFramePointer()) return true;
+    ABI *abi{ABI::getABI(addressWidth)};
+    int const index{abi->getIndex(reg.getBaseRegister())};
+    return index >= 0 && abi->getReturnReadRegisters()[index] && !abi->getCallWrittenRegisters()[index];
+}
+
+static bool UsesCallClobbered(const AST::Ptr &ast, int addressWidth) {
+    if (ast->getID() == AST::V_VariableAST) {
+        Absloc const &loc{boost::static_pointer_cast<VariableAST>(ast)->val().reg.absloc()};
+	return loc.type() == Absloc::Register && !IsPreservedAcrossCall(loc.reg(), addressWidth);
+    }
+    for (unsigned i{0}; i < ast->numChildren(); ++i)
+        if (UsesCallClobbered(ast->child(i), addressWidth)) return true;
+    return false;
+}
+
+// Forget every fact that depends on a register the callee may overwrite.  Keeping one could
+// bound the index by a value from before the call; forgetting one only loses precision.
+void BoundFact::KillCallClobbered(int addressWidth) {
+    for (auto fit = fact.begin(); fit != fact.end();) {
+        if (UsesCallClobbered(fit->first, addressWidth)) {
+	    delete fit->second;
+	    fit = fact.erase(fit);
+	} else ++fit;
+    }
+    for (auto rit = relation.begin(); rit != relation.end();) {
+        if (UsesCallClobbered((*rit)->left, addressWidth) || UsesCallClobbered((*rit)->right, addressWidth)) {
+	    delete *rit;
+	    rit = relation.erase(rit);
+	} else ++rit;
+    }
+    for (auto ait = aliasMap.begin(); ait != aliasMap.end();) {
+        if (UsesCallClobbered(ait->first, addressWidth) || UsesCallClobbered(ait->second, addressWidth))
+	    ait = aliasMap.erase(ait);
+	else ++ait;
+    }
+    // The predicate is the comparison held in the condition flags, which a callee may change.
+    pred.valid = false;
+}
 
 bool BoundFact::operator != (const BoundFact &bf) const {    
     if (pred != bf.pred) return true; 
