@@ -517,15 +517,42 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
 }
 
 
-// Whether a callee must leave reg as it found it.  The ABI marks the callee-saved registers
-// as read by a return and not written by a call; the stack and frame pointers are preserved
+// The ABI marks the callee-saved registers as read by a return and not written by a call.
+static bool IsPreservedByABI(const ABI *abi, int index) {
+    return abi->getReturnReadRegisters()[index] && !abi->getCallWrittenRegisters()[index];
+}
+
+// Whether a callee must leave reg as it found it.  The stack and frame pointers are preserved
 // by every ABI.  The ABI is the host's: a register it does not know, such as one of another
 // architecture, counts as overwritten.
 static bool IsPreservedAcrossCall(MachRegister reg, int addressWidth) {
     if (reg.isStackPointer() || reg.isFramePointer()) return true;
     ABI *abi{ABI::getABI(addressWidth)};
     int const index{abi->getIndex(reg.getBaseRegister())};
-    return index >= 0 && abi->getReturnReadRegisters()[index] && !abi->getCallWrittenRegisters()[index];
+    return index >= 0 && IsPreservedByABI(abi, index);
+}
+
+// Whether the ABI serving this parse names any register of arch that a callee preserves.  If it
+// names none (the POWER tables, or a binary of another architecture than the host's), forgetting
+// every register at a call would also drop the bound of an index kept in a callee-saved
+// register, so the caller keeps the facts as they are.  This is derived from the tables
+// IsPreservedAcrossCall reads, so a table that lists the callee-saved registers turns it on.
+bool BoundFact::KnowsCallPreservedRegisters(Architecture arch, int addressWidth) {
+    // The ABI objects are per thread and never change, so the answer is cached per thread.
+    static thread_local map<pair<const ABI*, Architecture>, bool> known;
+    ABI *abi{ABI::getABI(addressWidth)};
+    pair<const ABI*, Architecture> const key{abi, arch};
+    auto const cached{known.find(key)};
+    if (cached != known.end()) return cached->second;
+    bool any{false};
+    for (auto const &entry : *abi->getIndexMap()) {
+        if (entry.first.getArchitecture() == arch && IsPreservedByABI(abi, entry.second)) {
+	    any = true;
+	    break;
+	}
+    }
+    known.emplace(key, any);
+    return any;
 }
 
 static bool UsesCallClobbered(const AST::Ptr &ast, int addressWidth) {
