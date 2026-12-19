@@ -31,7 +31,8 @@ class IndirectControlFlowAnalyzer {
                    Address &,
                    Address &,
                    int &,
-                   std::map<Address, Address>&);
+                   std::map<Address, Address>&,
+                   bool);
     int GetMemoryReadSize(Assignment::Ptr loc);
     bool IsZeroExtend(Assignment::Ptr loc);
     bool FindJunkInstruction(Address);

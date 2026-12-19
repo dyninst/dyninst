@@ -103,6 +103,8 @@ public:
     CodeRegion* cr;
     Address targetAddress;
     Address readAddress;
+    // The value of the last table entry read
+    int64_t readValue;
     int memoryReadSize;
     bool valid;
     bool isZeroExtend;

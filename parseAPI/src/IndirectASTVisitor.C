@@ -367,6 +367,7 @@ JumpTableReadVisitor::JumpTableReadVisitor(AbsRegion i, int v, CodeSource *c, Co
     isZeroExtend = ze;
     valid = true;
     memoryReadSize = m;
+    readValue = 0;
 }
 
 AST::Ptr JumpTableReadVisitor::visit(DataflowAPI::RoseAST *ast) {
@@ -410,6 +411,7 @@ AST::Ptr JumpTableReadVisitor::visit(DataflowAPI::RoseAST *ast) {
 		    return AST::Ptr();
 		}
 		results.insert(make_pair(ast, v));
+		readValue = v;
 	    }
 	    break;
 	case ROSEOperation::orOp: 

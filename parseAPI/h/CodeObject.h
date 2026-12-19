@@ -57,6 +57,7 @@ class ParseCallback;
 class ParseCallbackManager;
 class CFGModifier;
 class CodeSource;
+class JumpTableBases;
 
 typedef enum {
     PreambleMatching, IdiomMatching
@@ -64,6 +65,7 @@ typedef enum {
 
 class CodeObject {
    friend class CFGModifier;
+   friend JumpTableBases const& jumpTableBases(CodeObject const&);
  public:
     DYNINST_EXPORT static void version(int& major, int& minor, int& maintenance);
     typedef std::set<Function*,Function::less> funclist;
