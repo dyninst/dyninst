@@ -12,8 +12,9 @@ namespace Dyninst { namespace ParseAPI {
  * with W set (0x48-0x4f; X and B do not apply to rip-relative addressing), the opcode 8d,
  * a ModRM byte with mod=00 and rm=101, and the displacement.  The scan looks for that
  * pattern at every byte of the code regions, not only at instruction starts, which would
- * need the parse; a match inside another instruction only adds a base where there is no
- * table.  Of the targets it keeps those that can start a table: 4-byte aligned, in
+ * need the parse.  A match inside another instruction adds a base that no code loads; it
+ * matters only if it falls inside a table that is read without a bound, which then ends
+ * early.  Of the targets it keeps those that can start a table: 4-byte aligned, in
  * read-only data.
  */
 std::vector<Address> scanJumpTableBasesX86_64(CodeSource const &cs) {
