@@ -331,7 +331,7 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
 	        parsing_printf("\t\tA call lies between %lx and %lx, forget the registers it may overwrite\n", srcNode->addr(), node->addr());
 	        prevFact->KillCallClobbered(cs->getAddressWidth());
 	    } else {
-	        parsing_printf("\t\tA call lies between %lx and %lx, but the ABI names no register this architecture preserves across a call; keep the facts\n", srcNode->addr(), node->addr());
+	        parsing_printf("\t\tA call lies between %lx and %lx, but the ABI names no register this architecture preserves across a call; keep the register facts\n", srcNode->addr(), node->addr());
 	    }
 	    // Unlike the registers, this needs no ABI table: a callee may write memory on every
 	    // architecture.
