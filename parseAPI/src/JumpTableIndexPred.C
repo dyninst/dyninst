@@ -133,7 +133,7 @@ static void FindNodesAfterCall(SliceNode::Ptr srcNode,
     curBlock->copy_targets(targets);
     for (ParseAPI::Edge *e : targets)
         if (IsWalkedEdge(e, allowedEdges))
-	    FindNodesAfterCall(srcNode, e->trg(), crossedCall || e->type() == CALL_FT,
+	    FindNodesAfterCall(srcNode, e->trg(), crossedCall || e->isCallFallthrough(),
 	                       targetMap, visit, allowedEdges, afterCall);
 }
 
@@ -207,7 +207,7 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
     }
     parsing_printf("\t\t calculate nodes in the new graph\n");
     bool const sliceCrossesCall{std::any_of(visitedEdges.begin(), visitedEdges.end(),
-                                            [](const ParseAPI::Edge *e) { return e->type() == CALL_FT; })};
+                                            [](const ParseAPI::Edge *e) { return e->isCallFallthrough(); })};
     // Start from each node to do DFS and build edges
     newG->allNodes(gbegin, gend);
     for (; gbegin != gend; ++gbegin) {
