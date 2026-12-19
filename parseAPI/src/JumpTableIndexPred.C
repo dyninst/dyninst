@@ -24,37 +24,60 @@ using namespace Dyninst::InstructionAPI;
 #define MAX_TABLE_ENTRY 1000000
 
 
+using SliceNodeMap = map<ParseAPI::Block*, map<AssignmentPtr, SliceNode::Ptr> >;
+
+// The address of the slice nodes in curBlock that a walk from srcNode reaches first, or 0 if
+// it reaches none there.
+static Address FirstReachedAddr(SliceNode::Ptr srcNode,
+                                ParseAPI::Block* curBlock,
+				const SliceNodeMap &targetMap) {
+    auto const candNodes{targetMap.find(curBlock)};
+    if (candNodes == targetMap.end()) return 0;
+    Address addr{0};
+    for (auto const &cand : candNodes->second)
+	// The node has to be either in a different block from the source node
+	// or in the same block but has a larger address to be considered 
+	// reachable from the source node
+	if (cand.first->addr() > srcNode->addr() || curBlock != srcNode->block())
+	    if (addr == 0 || addr > cand.first->addr()) {
+		addr = cand.first->addr();
+	    }
+    return addr;
+}
+
+static bool IsWalkedEdge(ParseAPI::Edge *e, const set<ParseAPI::Edge*> &allowedEdges) {
+    // Xiaozhu:
+    // Our current slicing code ignores tail calls 
+    // (the slice code only checks if an edge type is CALL or not)
+    // so, I should be consistent here.
+    // If the slice code considers tail calls, need to change
+    // the predicate to e->interproc()
+    return !e->isCall() && 
+           !e->isReturn() && 
+	   !e->isCatch() && 
+	   !e->interproc() && 
+	   allowedEdges.find(e) != allowedEdges.end();
+}
+
 static void BuildEdgesAux(SliceNode::Ptr srcNode,
                           ParseAPI::Block* curBlock,
-			  map<ParseAPI::Block*, map<AssignmentPtr, SliceNode::Ptr> > &targetMap,
+			  const SliceNodeMap &targetMap,
 			  GraphPtr newG,
 			  set<ParseAPI::Block*> &visit,
 			  EdgeTypeEnum t,
-			  const set<ParseAPI::Edge*> &allowedEdges) {
-    if (targetMap.find(curBlock) != targetMap.end()) {
-        // This block contains at least one silce node 
-	// that is reachable from the source DFS node
-        map<AssignmentPtr, SliceNode::Ptr> &candNodes = targetMap[curBlock];
-	Address addr = 0;
-	for (auto cit = candNodes.begin(); cit != candNodes.end(); ++cit)
-	    // The node has to be either in a different block from the source node
-	    // or in the same block but has a larger address to be considered 
-	    // reachable from the source node
-	    if (cit->first->addr() > srcNode->addr() || curBlock != srcNode->block())
-	        if (addr == 0 || addr > cit->first->addr()) {
-		    addr = cit->first->addr();
-		}
-	if (addr != 0) {
-	    // There may be several assignments locating 
-	    // at the same address. Need to connecting all.
-	    if (t == _edgetype_end_) t = FALLTHROUGH;
-	    for (auto cit = candNodes.begin(); cit != candNodes.end(); ++cit)
-	        if (cit->first->addr() > srcNode->addr() || curBlock != srcNode->block())
-		    if (addr == cit->first->addr()) {
-		        newG->insertPair(srcNode, cit->second, TypedSliceEdge::create(srcNode, cit->second, t));
-		    }
-	    return;
-	}
+			  const set<ParseAPI::Edge*> &allowedEdges,
+			  const set<SliceNode::Ptr> &afterCall) {
+    Address const addr{FirstReachedAddr(srcNode, curBlock, targetMap)};
+    if (addr != 0) {
+	// There may be several assignments locating 
+	// at the same address. Need to connecting all.
+	if (t == _edgetype_end_) t = FALLTHROUGH;
+	for (auto const &cand : targetMap.at(curBlock))
+	    if (addr == cand.first->addr()) {
+		bool const crossesCall{afterCall.find(cand.second) != afterCall.end()};
+		newG->insertPair(srcNode, cand.second, TypedSliceEdge::create(srcNode, cand.second, t, crossesCall));
+	    }
+	return;
     }
 
     if (visit.find(curBlock) != visit.end()) return;
@@ -73,17 +96,7 @@ static void BuildEdgesAux(SliceNode::Ptr srcNode,
         return a->type() < b->type();
     });
     for (auto eit = targets.begin(); eit != targets.end(); ++eit) {
-	// Xiaozhu:
-	// Our current slicing code ignores tail calls 
-	// (the slice code only checks if an edge type is CALL or not)
- 	// so, I should be consistent here.
-	// If the slice code considers tail calls, need to change
-	// the predicate to (*eit)->interproc()
-        if (!(*eit)->isCall() && 
-            !(*eit)->isReturn() && 
-	    !(*eit)->isCatch() && 
-	    !(*eit)->interproc() && 
-	    allowedEdges.find(*eit) != allowedEdges.end()) {
+        if (IsWalkedEdge(*eit, allowedEdges)) {
 	    EdgeTypeEnum newT = t; 
 	    if (t == _edgetype_end_) {
 	        if ((*eit)->isConditional() && ((*eit)->isBranch() || (*eit)->isFallthrough())) 
@@ -91,18 +104,51 @@ static void BuildEdgesAux(SliceNode::Ptr srcNode,
 		else 
 		    newT = FALLTHROUGH;
 	    } 
-	    BuildEdgesAux(srcNode, (*eit)->trg(), targetMap, newG, visit, newT, allowedEdges);	   
+	    BuildEdgesAux(srcNode, (*eit)->trg(), targetMap, newG, visit, newT, allowedEdges, afterCall);
 	}
     }
 }			  
 
+// Collects in afterCall the slice nodes that srcNode reaches along a path that crosses a
+// call's fall-through edge.  BuildEdgesAux visits each block once, so the path it connects
+// two nodes through need not be the one with the call; this walk visits a block once with
+// and once without a call behind it, so that any path with a call counts.
+static void FindNodesAfterCall(SliceNode::Ptr srcNode,
+                               ParseAPI::Block* curBlock,
+			       bool crossedCall,
+			       const SliceNodeMap &targetMap,
+			       set<pair<ParseAPI::Block*, bool> > &visit,
+			       const set<ParseAPI::Edge*> &allowedEdges,
+			       set<SliceNode::Ptr> &afterCall) {
+    Address const addr{FirstReachedAddr(srcNode, curBlock, targetMap)};
+    if (addr != 0) {
+	if (crossedCall)
+	    for (auto const &cand : targetMap.at(curBlock))
+		if (addr == cand.first->addr()) afterCall.insert(cand.second);
+	return;
+    }
+
+    if (!visit.insert({curBlock, crossedCall}).second) return;
+    Block::edgelist targets;
+    curBlock->copy_targets(targets);
+    for (ParseAPI::Edge *e : targets)
+        if (IsWalkedEdge(e, allowedEdges))
+	    FindNodesAfterCall(srcNode, e->trg(), crossedCall || e->type() == CALL_FT,
+	                       targetMap, visit, allowedEdges, afterCall);
+}
 
 static void BuildEdges(SliceNode::Ptr curNode,
-		       map<ParseAPI::Block*, map<AssignmentPtr, SliceNode::Ptr> > &targetMap,
+		       const SliceNodeMap &targetMap,
 		       GraphPtr newG,
-		       set<ParseAPI::Edge*> &allowedEdges) {
+		       const set<ParseAPI::Edge*> &allowedEdges,
+		       bool sliceCrossesCall) {
+    set<SliceNode::Ptr> afterCall;
+    if (sliceCrossesCall) {
+        set<pair<ParseAPI::Block*, bool> > callVisit;
+	FindNodesAfterCall(curNode, curNode->block(), false, targetMap, callVisit, allowedEdges, afterCall);
+    }
     set<ParseAPI::Block*> visit;		     
-    BuildEdgesAux(curNode, curNode->block(), targetMap, newG, visit, _edgetype_end_, allowedEdges);
+    BuildEdgesAux(curNode, curNode->block(), targetMap, newG, visit, _edgetype_end_, allowedEdges, afterCall);
 }		       
 
 static bool AssignIsZF(Assignment::Ptr a) {
@@ -126,7 +172,7 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
     parsing_printf("\t\t start to build analysis graph\n");
 
     // Create a map to help find whether we have reached a node
-    map<ParseAPI::Block*, map<AssignmentPtr, SliceNode::Ptr> > targetMap;
+    SliceNodeMap targetMap;
 
     // Assignments that are at these addresses have flag assignment colocated
     set<Address> shouldSkip;
@@ -160,11 +206,13 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
 	}
     }
     parsing_printf("\t\t calculate nodes in the new graph\n");
+    bool const sliceCrossesCall{std::any_of(visitedEdges.begin(), visitedEdges.end(),
+                                            [](const ParseAPI::Edge *e) { return e->type() == CALL_FT; })};
     // Start from each node to do DFS and build edges
     newG->allNodes(gbegin, gend);
     for (; gbegin != gend; ++gbegin) {
         SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(*gbegin);
-	BuildEdges(node, targetMap, newG, visitedEdges);
+	BuildEdges(node, targetMap, newG, visitedEdges, sliceCrossesCall);
     }
     parsing_printf("\t\t calculate edges in the new graph\n");
 /*

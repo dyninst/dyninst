@@ -192,6 +192,7 @@ struct BoundFact {
     void SetPredicate(Assignment::Ptr assign, std::pair<AST::Ptr, bool> expand);
     void GenFact(const AST::Ptr ast, StridedInterval* bv, bool isConditionalJump);
     void KillFact(const AST::Ptr ast, bool isConditionalJump);
+    void KillCallClobbered(Architecture arch);
     void SetToBottom();
     void Print();
     void AdjustPredicate(AST::Ptr out, AST::Ptr in);

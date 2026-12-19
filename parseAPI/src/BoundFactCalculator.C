@@ -324,6 +324,11 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
 	        parsing_printf("From %lx to %lx\n", srcNode->addr(), node->addr());
 	    }
 	}
+	// After the branch condition: it holds at the branch, before the call.
+	if (edge->crossesCall()) {
+	    parsing_printf("\t\tA call lies between %lx and %lx, forget the registers it may overwrite\n", srcNode->addr(), node->addr());
+	    prevFact->KillCallClobbered(func->obj()->cs()->getArch());
+	}
 
 	parsing_printf("\t\tFact from %lx after applying transfer function\n", srcNode->addr());
 	prevFact->Print();

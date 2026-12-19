@@ -8,6 +8,7 @@
 #include "CodeObject.h"
 #include "CFG.h"
 #include "SymbolicExpression.h"
+#include "registers/abi.h"
 #include <iostream>
 
 #define MAX_TABLE_ENTRY 1000000
@@ -515,6 +516,48 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
     }
 }
 
+
+// Whether a callee must leave reg as it found it: the stack and frame pointers, which every
+// ABI preserves, and the callee-saved registers of arch's ABI.  A register that ABI does not
+// track, such as one of another architecture, counts as overwritten.
+static bool IsPreservedAcrossCall(MachRegister reg, Architecture arch) {
+    if (reg.isStackPointer() || reg.isFramePointer()) return true;
+    return ABI::get(arch).getCalleeSavedRegisters().contains(reg);
+}
+
+static bool UsesCallClobbered(const AST::Ptr &ast, Architecture arch) {
+    if (ast->getID() == AST::V_VariableAST) {
+        Absloc const &loc{boost::static_pointer_cast<VariableAST>(ast)->val().reg.absloc()};
+	return loc.type() == Absloc::Register && !IsPreservedAcrossCall(loc.reg(), arch);
+    }
+    for (unsigned i{0}; i < ast->numChildren(); ++i)
+        if (UsesCallClobbered(ast->child(i), arch)) return true;
+    return false;
+}
+
+// Forget every fact that depends on a register the callee may overwrite.  Keeping one could
+// bound the index by a value from before the call; forgetting one only loses precision.
+void BoundFact::KillCallClobbered(Architecture arch) {
+    for (auto fit = fact.begin(); fit != fact.end();) {
+        if (UsesCallClobbered(fit->first, arch)) {
+	    delete fit->second;
+	    fit = fact.erase(fit);
+	} else ++fit;
+    }
+    for (auto rit = relation.begin(); rit != relation.end();) {
+        if (UsesCallClobbered((*rit)->left, arch) || UsesCallClobbered((*rit)->right, arch)) {
+	    delete *rit;
+	    rit = relation.erase(rit);
+	} else ++rit;
+    }
+    for (auto ait = aliasMap.begin(); ait != aliasMap.end();) {
+        if (UsesCallClobbered(ait->first, arch) || UsesCallClobbered(ait->second, arch))
+	    ait = aliasMap.erase(ait);
+	else ++ait;
+    }
+    // The predicate is the comparison held in the condition flags, which a callee may change.
+    pred.valid = false;
+}
 
 bool BoundFact::operator != (const BoundFact &bf) const {    
     if (pred != bf.pred) return true; 
