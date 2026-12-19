@@ -29,6 +29,10 @@ public:
   // The lowest base above addr; Dyninst::ADDRESS_INVALID if there is none
   Address next(Address addr) const;
 
+  // Whether the architecture has a scan.  Without one a read without a bound has no end
+  // but the first entry that is not code.
+  bool hasScan() const;
+
 private:
   CodeSource const *cs_;
   mutable std::once_flag once_;

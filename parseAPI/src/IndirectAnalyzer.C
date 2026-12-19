@@ -249,8 +249,11 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
     readTable(!boundFromSlice);
     // A bound from the slice can be a wrong exact value: the slice takes a register the call
     // returns, or a stack slot a callee writes, across the call as unchanged (#2699, #2700).
-    // A bound that reads no entry is wrong, so read the table as without a bound.
-    if (boundFromSlice && !variableArguFormat && inst.tableEntryMap.empty()) {
+    // A bound that reads no entry is wrong, so read the table as without a bound.  That read
+    // has to end at the next table base: where no scan gives the bases it could run into the
+    // next table, and the jump keeps its sink edge instead.
+    if (boundFromSlice && !variableArguFormat && inst.tableEntryMap.empty() &&
+        jumpTableBases(*block->obj()).hasScan()) {
         parsing_printf(" bound %s reads no entry, scan as without a bound\n", b.format().c_str());
         b = StridedInterval(1, 0, 255);
         readTable(true);
