@@ -136,28 +136,36 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
     }
     parsing_printf("\t\t calculate skipped nodes\n");
 
-    // We only need one assignment from xchg instruction at each address
-    set<Address> xchgCount;
-    set<Assignment::Ptr> xchgAssign;
+    // Whether an assignment of the slice becomes a node of the graph
+    auto analyzed = [&](Assignment::Ptr a) {
+        return (AssignIsZF(a) || shouldSkip.find(a->addr()) == shouldSkip.end())
+            && !IsPushAndChangeSP(a)
+            && (!a->insn().writesMemory() || MatchReadAST(a));
+    };
+
+    // An xchg has one assignment per operand, and the transfer function of
+    // either one (BoundFact::SwapFact) exchanges the facts of both operands,
+    // so the graph takes only one of them. Choose among those that become a
+    // node: an assignment dropped by the filter above cannot stand in for the
+    // xchg. When both qualify, take the one with the smaller output region;
+    // currentAssigns is ordered by pointer.
+    map<Address, Assignment::Ptr> xchgByAddr;
     for (auto ait = currentAssigns.begin(); ait != currentAssigns.end(); ++ait) {
-        if ((*ait)->insn().getOperation().getID() == e_xchg) {
-	    if (xchgCount.find( (*ait)->addr() ) != xchgCount.end() ) continue;
-	    xchgCount.insert((*ait)->addr());
-	    xchgAssign.insert(*ait);
+        if ((*ait)->insn().getOperation().getID() == e_xchg && analyzed(*ait)) {
+	    auto x = xchgByAddr.find((*ait)->addr());
+	    if (x == xchgByAddr.end() || (*ait)->out() < x->second->out())
+	        xchgByAddr[(*ait)->addr()] = *ait;
 	}
     }
     parsing_printf("\t\t calculate xchg assignments\n");
    
     for (auto ait = currentAssigns.begin(); ait != currentAssigns.end(); ++ait) {
         Assignment::Ptr a = *ait;
-	if (   (AssignIsZF(a) || shouldSkip.find(a->addr()) == shouldSkip.end()) 
-	    && !IsPushAndChangeSP(a)
-	    && (!a->insn().writesMemory() || MatchReadAST(a))) {
-	    if (a->insn().getOperation().getID() == e_xchg && xchgAssign.find(a) == xchgAssign.end()) continue;
-	    SliceNode::Ptr newNode = SliceNode::create(a, a->block(), a->func());
-	    targetMap[a->block()][a] = newNode;
-	    newG->addNode(newNode);
-	}
+	if (!analyzed(a)) continue;
+	if (a->insn().getOperation().getID() == e_xchg && xchgByAddr[a->addr()] != a) continue;
+	SliceNode::Ptr newNode = SliceNode::create(a, a->block(), a->func());
+	targetMap[a->block()][a] = newNode;
+	newG->addNode(newNode);
     }
     parsing_printf("\t\t calculate nodes in the new graph\n");
     // Start from each node to do DFS and build edges
