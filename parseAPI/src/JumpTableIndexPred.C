@@ -190,14 +190,15 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
 bool JumpTableIndexPred::addNodeCallback(AssignmentPtr ap, set<ParseAPI::Edge*> &visitedEdges) {
     if (unknownInstruction) return false;
     if (currentAssigns.find(ap) != currentAssigns.end()) return true;
-    if (currentAssigns.size() > 50) return false; 
-    // For flags, we only analyze zf
+    // For flags, we only analyze zf. Filter them before the size limit:
+    // an assignment that would be ignored anyway must not end the slice.
     if (ap->out().absloc().type() == Absloc::Register) {
         MachRegister reg = ap->out().absloc().reg();
 	if (reg.isFlag() && !reg.isZeroFlag()) {
 	    return true;
 	}
     }
+    if (currentAssigns.size() > 50) return false;
     pair<AST::Ptr, bool> expandRet = se.ExpandAssignment(ap);
 
     currentAssigns.insert(ap);
