@@ -516,20 +516,33 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
 }
 
 
-bool BoundFact::operator != (const BoundFact &bf) const {    
-    if (pred != bf.pred) return true; 
+// Two facts are compared by value. The maps are keyed by AST pointers, and a
+// copy of a fact has its own intervals, so equal facts seldom share pointers.
+bool BoundFact::operator != (const BoundFact &bf) const {
+    if (pred != bf.pred) return true;
     if (stackTop != bf.stackTop) return true;
     if (fact.size() != bf.fact.size()) return true;
     if (relation.size() != bf.relation.size()) return true;
-    for (size_t i = 0; i < relation.size(); ++i)
-        if (*relation[i] != *bf.relation[i]) return true;
+    for (auto rit = relation.begin(); rit != relation.end(); ++rit) {
+        bool found = false;
+        for (auto bit = bf.relation.begin(); bit != bf.relation.end() && !found; ++bit)
+            found = !(**rit != **bit);
+        if (!found) return true;
+    }
     if (aliasMap.size() != bf.aliasMap.size()) return true;
     for (auto ait = aliasMap.begin(); ait != aliasMap.end(); ++ait) {
-        auto bit = bf.aliasMap.find(ait->first);
-	if (bit == bf.aliasMap.end()) return true;
-	if (!(*(ait->second) == *(bit->second))) return true;
+        auto bit = bf.aliasMap.begin();
+        while (bit != bf.aliasMap.end() && !(*(ait->first) == *(bit->first))) ++bit;
+        if (bit == bf.aliasMap.end()) return true;
+        if (!(*(ait->second) == *(bit->second))) return true;
     }
-    return !equal(fact.begin(), fact.end(), bf.fact.begin());
+    for (auto fit = fact.begin(); fit != fact.end(); ++fit) {
+        auto bit = bf.fact.begin();
+        while (bit != bf.fact.end() && !(*(fit->first) == *(bit->first))) ++bit;
+        if (bit == bf.fact.end()) return true;
+        if (*(fit->second) != *(bit->second)) return true;
+    }
+    return false;
 }
 
 BoundFact::BoundFact() {
