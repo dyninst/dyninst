@@ -242,7 +242,12 @@ class ParseWorkElem
      * Note that compare treats the parse_work_order as `lowest is
      * highest priority'.
      *
-     * Sorts by parse_work_order, then bundle, then address
+     * Sorts by parse_work_order, then target address, then source address,
+     * then the address of the function whose shared code is resumed. The
+     * worklist is a heap, so elements that compare equal come out in an order
+     * that depends on the history of pushes, and some work (call fallthroughs
+     * resumed from ParseFrame::delayedWork) is pushed in pointer order. Ties
+     * on addresses keep the parse order a function of the code alone.
     */
     struct compare {
         bool operator()(const ParseWorkElem * e1, const ParseWorkElem * e2) const
@@ -254,9 +259,14 @@ class ParseWorkElem
                 return true;
             else if(o1 < o2)
                 return false;
-            else 
-	        return e1->target() > e2->target();
+            if(e1->target() != e2->target())
+                return e1->target() > e2->target();
+            if(e1->source() != e2->source())
+                return e1->source() > e2->source();
+            return shared_addr(e1) > shared_addr(e2);
         }
+    private:
+        static Address shared_addr(const ParseWorkElem * e);
     };
 
  private:
