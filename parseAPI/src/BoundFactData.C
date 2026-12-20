@@ -332,9 +332,10 @@ void StridedInterval::Intersect(StridedInterval &rhs) {
 }
 
 void StridedInterval::DeleteElement(int64_t val) {
-    // Need to figure out a general way to calculate it
+    // Only an end of an interval of more than one value can be removed exactly.
+    if (stride <= 0 || low == high) return;
     if (val == low) low += stride;
-    if (val == high) low -= stride;
+    else if (val == high) high -= stride;
 }
 
 string StridedInterval::format() {
