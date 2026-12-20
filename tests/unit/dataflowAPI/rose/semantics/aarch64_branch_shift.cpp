@@ -38,8 +38,8 @@ int main() {
     // Rd = Rn XOR (Rm ROR #8), and the PC moves on to the next instruction (0x1000 + 4).
     {"eor   x0, x1, x2, ror #8", 0xCAC22020, reg(a64::x0),
      "<xor>(<V([x1]:1000)>,<rotR>(<V([x2]:1000)>,<8:18446744073709551615>,),)"},
-    {"eor   w0, w1, w2, ror #8", 0x4AC22020, reg(a64::w0),
-     "<xor>(<V([w1]:1000)>,<rotR>(<V([w2]:1000)>,<8:18446744073709551615>,),)"},
+    {"eor   w0, w1, w2, ror #8", 0x4AC22020, reg(a64::x0),
+     "<xor>(<V([x1]:1000)>,<rotR>(<V([x2]:1000)>,<8:18446744073709551615>,),)"},
     {"eor   w0, w1, w2, ror #8", 0x4AC22020, reg(a64::pc),
      "<add>(<4096:64>,<4:64>,)"},
   };

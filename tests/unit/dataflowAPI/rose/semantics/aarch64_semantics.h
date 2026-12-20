@@ -23,6 +23,9 @@
 
 namespace rose_semantics_aarch64 {
 
+  // SymEval names a 32-bit register w<N> by its 64-bit register x<N>, as the
+  // AbsRegionConverter does: a row that checks what an instruction writes to w<N>, or
+  // that a value reads w<N>, names x<N>.
   inline Dyninst::AbsRegion reg(Dyninst::MachRegister r) {
     return Dyninst::AbsRegion(Dyninst::Absloc(r));
   }
