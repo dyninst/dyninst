@@ -17,6 +17,9 @@ using namespace Dyninst::ParseAPI;
 // To avoid the bound fact calculation from deadlock
 #define IN_QUEUE_LIMIT 10
 
+// A node's facts are widened once they have grown this many times
+// with all of the node's predecessors calculated
+#define WIDEN_AFTER_CHANGES 2
 
 
 class BoundFactsCalculator {
@@ -27,8 +30,15 @@ class BoundFactsCalculator {
     bool handleOneByteRead;
     SymbolicExpression &se;
 
-    BoundFact* Meet(Node::Ptr curNode);
+    // The constants that a flag-setting instruction in the slice
+    // compares a variable with: the thresholds for widening
+    std::vector<std::pair<AST::Ptr, int64_t> > comparedConstants;
+
+    BoundFact* Meet(Node::Ptr curNode, bool &allPredsCalculated);
     void CalcTransferFunction(Node::Ptr curNode, BoundFact *newFact);
+    void CollectComparedConstants();
+    void Widen(BoundFact &oldFact, BoundFact &newFact);
+    bool WidenInterval(const AST::Ptr &var, const StridedInterval &oldSI, StridedInterval &newSI);
 
     std::unordered_map<Node::Ptr, int, Node::NodePtrHasher> analysisOrder, nodeColor;
     vector<Node::Ptr> reverseOrder;

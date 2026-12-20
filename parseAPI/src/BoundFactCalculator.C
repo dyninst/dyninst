@@ -161,9 +161,11 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
      */
 
     DetermineAnalysisOrder();
+    CollectComparedConstants();
     queue<Node::Ptr> workingList;
     unordered_set<Node::Ptr, Node::NodePtrHasher> inQueue;
     unordered_map<Node::Ptr, int, Node::NodePtrHasher> inQueueLimit;
+    unordered_map<Node::Ptr, int, Node::NodePtrHasher> changes;
 
     for (int curOrder = 0; curOrder <= orderStamp; ++curOrder) {
         // We first determine which nodes are
@@ -201,6 +203,7 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	    if (inQueueLimit[curNode] > IN_QUEUE_LIMIT) continue;
 
 	    BoundFact* oldFactIn = GetBoundFactIn(curNode);
+	    bool allPredsCalculated;
 	    parsing_printf("Calculate Meet for %lx", node->addr());
 	    if (node->assign()) {
 	        parsing_printf(", insn: %s, assignment %s\n", node->assign()->insn().format().c_str(), node->assign()->format().c_str());
@@ -218,14 +221,25 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	    // We find all predecessors of the current node
 	    // and calculates the union of the analysis results
 	    // from the predecessors
-	    BoundFact* newFactIn = Meet(curNode);
+	    BoundFact* newFactIn = Meet(curNode, allPredsCalculated);
 	    parsing_printf("\tNew fact at %lx\n", node->addr());
 	    if (newFactIn != NULL) newFactIn->Print(); else parsing_printf("\t\tNot calculated\n");
 
 	    // If the current node has not been calcualted yet,
 	    // or the new meet results are different from the
 	    // old ones, we keep the new results
-	    if (newFactIn != NULL && (oldFactIn == NULL || *oldFactIn != *newFactIn)) {
+	    bool changed = newFactIn != NULL && (oldFactIn == NULL || *oldFactIn != *newFactIn);
+	    // A fact that keeps growing around a loop is widened,
+	    // so that the iteration ends without the visit limit
+	    if (changed && oldFactIn != NULL && allPredsCalculated &&
+	        ++changes[curNode] >= WIDEN_AFTER_CHANGES) {
+	        newFactIn->Meet(*oldFactIn);
+	        Widen(*oldFactIn, *newFactIn);
+	        parsing_printf("\tWidened fact at %lx\n", node->addr());
+	        newFactIn->Print();
+	        changed = *oldFactIn != *newFactIn;
+	    }
+	    if (changed) {
 	        parsing_printf("\tFacts change!\n");
 		if (oldFactIn != NULL) delete oldFactIn;
 		boundFactsIn[curNode] = newFactIn;
@@ -273,13 +287,14 @@ static bool IsConditionalJump(Instruction insn) {
     return false;
 }
 
-BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
+BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode, bool &allPredsCalculated) {
 
     SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(curNode);
 
     EdgeIterator gbegin, gend;
     curNode->ins(gbegin, gend);
     BoundFact* newFact = NULL;
+    allPredsCalculated = true;
 
     bool first = true;
     for (; gbegin != gend; ++gbegin) {
@@ -289,6 +304,7 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
 	bool newCopy = false;
 	if (prevFact == NULL) {
 	    parsing_printf("\t\tIncoming node %lx has not been calculated yet, ignore it\n", srcNode->addr());
+	    allPredsCalculated = false;
 	    continue;
 	} else {
 	    // Otherwise, create a new copy.
@@ -555,4 +571,81 @@ BoundFactsCalculator::~BoundFactsCalculator() {
 
 }
 
+void BoundFactsCalculator::CollectComparedConstants() {
+    // A loop that counts towards a constant compares the counter with it.
+    // Record the variable and the constant of every such comparison in the
+    // slice; they are the only values a growing fact is widened to.
+    comparedConstants.clear();
+    NodeIterator nbegin, nend;
+    slice->allNodes(nbegin, nend);
+    for (; nbegin != nend; ++nbegin) {
+        SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(*nbegin);
+        Assignment::Ptr a = node->assign();
+        if (!a || a->out().absloc().type() != Absloc::Register || !a->out().absloc().reg().isZeroFlag())
+            continue;
+        BoundFact bf;
+        bf.SetPredicate(a, se.ExpandAssignment(a));
+        if (!bf.pred.valid) continue;
+        if (bf.pred.e2->getID() == AST::V_ConstantAST && bf.pred.e1->getID() != AST::V_ConstantAST) {
+            ConstantAST::Ptr c = boost::static_pointer_cast<ConstantAST>(bf.pred.e2);
+            comparedConstants.push_back(make_pair(bf.pred.e1, (int64_t)c->val().val));
+        } else if (bf.pred.e1->getID() == AST::V_ConstantAST && bf.pred.e2->getID() != AST::V_ConstantAST) {
+            ConstantAST::Ptr c = boost::static_pointer_cast<ConstantAST>(bf.pred.e1);
+            comparedConstants.push_back(make_pair(bf.pred.e2, (int64_t)c->val().val));
+        }
+    }
+}
 
+bool BoundFactsCalculator::WidenInterval(const AST::Ptr &var, const StridedInterval &oldSI, StridedInterval &newSI) {
+    /* newSI contains oldSI and has grown at one end or both. Move each end
+     * that has grown to the nearest value, at or beyond it, among C - s, C
+     * and C + s, where C is a constant var is compared with and s is the
+     * stride of newSI, and which keeps the end on the stride of newSI.
+     * For a counter that starts below C and steps up by s until it equals C,
+     * C - s is where the back edge of the loop leaves it, and the iteration
+     * that follows confirms it. If the counter starts at or above C, it moves
+     * down, or its stride can step over C, no such value holds and the
+     * iteration grows the fact again, to the next value or to no bound.
+     * Each end can only move to finitely many values, so the iteration ends.
+     */
+    if (newSI.stride <= 0) return true;
+    int64_t s = newSI.stride;
+    bool growHigh = newSI.high > oldSI.high;
+    bool growLow = newSI.low < oldSI.low;
+    int64_t high = newSI.high, low = newSI.low;
+    bool foundHigh = false, foundLow = false;
+    for (auto cit = comparedConstants.begin(); cit != comparedConstants.end(); ++cit) {
+        if (!(*(cit->first) == *var)) continue;
+        for (int64_t d = -1; d <= 1; ++d) {
+            int64_t t;
+            if (__builtin_mul_overflow(d, s, &t) || __builtin_add_overflow(cit->second, t, &t)) continue;
+            if (growHigh && t >= newSI.high && (t - newSI.low) % s == 0 && (!foundHigh || t < high)) {
+                high = t;
+                foundHigh = true;
+            }
+            if (growLow && t <= newSI.low && (newSI.high - t) % s == 0 && (!foundLow || t > low)) {
+                low = t;
+                foundLow = true;
+            }
+        }
+    }
+    if ((growHigh && !foundHigh) || (growLow && !foundLow)) return false;
+    newSI.low = low;
+    newSI.high = high;
+    return true;
+}
+
+void BoundFactsCalculator::Widen(BoundFact &oldFact, BoundFact &newFact) {
+    // newFact already contains oldFact. A variable whose interval grew
+    // is widened; if it cannot be, it loses its bound.
+    for (auto fit = newFact.fact.begin(); fit != newFact.fact.end();) {
+        StridedInterval *oldSI = oldFact.GetBound(fit->first);
+        if (oldSI == NULL || oldSI->stride < 0 || WidenInterval(fit->first, *oldSI, *(fit->second))) {
+            ++fit;
+            continue;
+        }
+        parsing_printf("\t\tNo constant to widen %s to, drop its bound\n", fit->first->format().c_str());
+        delete fit->second;
+        fit = newFact.fact.erase(fit);
+    }
+}
