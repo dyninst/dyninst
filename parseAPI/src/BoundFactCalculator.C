@@ -7,7 +7,20 @@
 #include "Instruction.h"
 #include "JumpTableIndexPred.h"
 #include "registers/x86_64_regs.h"
+
+#include <algorithm>
 using namespace Dyninst::InstructionAPI;
+
+// The order in which the nodes of an SCC are visited: by address, then by
+// the location an assignment writes. The virtual entry and exit nodes have
+// no assignment and come first at their address.
+static bool SliceNodeOrder(const Node::Ptr &a, const Node::Ptr &b) {
+    SliceNode::Ptr x = boost::static_pointer_cast<SliceNode>(a);
+    SliceNode::Ptr y = boost::static_pointer_cast<SliceNode>(b);
+    if (x->addr() != y->addr()) return x->addr() < y->addr();
+    if (!x->assign() || !y->assign()) return !x->assign() && y->assign();
+    return x->assign()->out() < y->assign()->out();
+}
 
 void BoundFactsCalculator::NaturalDFS(Node::Ptr cur) {
     nodeColor[cur] = 1;
@@ -176,9 +189,15 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	for (; nbegin != nend; ++nbegin) {
 	    if (analysisOrder[*nbegin] == curOrder) {
 	        curNodes.push_back(*nbegin);
-		workingList.push(*nbegin);
-		inQueue.insert(*nbegin);
 	    }
+	}
+	// The slice keeps its nodes in a hash set ordered by pointer;
+	// visit them in address order so that the result does not
+	// depend on where the nodes were allocated
+	std::sort(curNodes.begin(), curNodes.end(), SliceNodeOrder);
+	for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+	    workingList.push(*nit);
+	    inQueue.insert(*nit);
 	}
 	bool stillChanging = false;
 
@@ -269,13 +288,17 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 		if (boundFactsOut.find(curNode) != boundFactsOut.end() && boundFactsOut[curNode] != NULL)
 		    delete boundFactsOut[curNode];
 		boundFactsOut[curNode] = newFactOut;
+		vector<Node::Ptr> succs;
 		curNode->outs(nbegin, nend);
 	        for (; nbegin != nend; ++nbegin)
 		    // We only add node inside current SCC into the working list
-		    if (inQueue.find(*nbegin) == inQueue.end() && analysisOrder[*nbegin] == curOrder) {
-		        workingList.push(*nbegin);
-			inQueue.insert(*nbegin);
-		    }
+		    if (inQueue.find(*nbegin) == inQueue.end() && analysisOrder[*nbegin] == curOrder)
+		        succs.push_back(*nbegin);
+		std::sort(succs.begin(), succs.end(), SliceNodeOrder);
+		for (auto sit = succs.begin(); sit != succs.end(); ++sit) {
+		    workingList.push(*sit);
+		    inQueue.insert(*sit);
+		}
 	    } else {
 	        if (newFactIn != NULL) delete newFactIn;
 		parsing_printf("\tFacts do not change!\n");
@@ -310,12 +333,21 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode, bool &allPredsCalculate
 
     EdgeIterator gbegin, gend;
     curNode->ins(gbegin, gend);
+    vector<TypedSliceEdge::Ptr> inEdges;
+    for (; gbegin != gend; ++gbegin)
+        inEdges.push_back(boost::static_pointer_cast<TypedSliceEdge>(*gbegin));
+    std::sort(inEdges.begin(), inEdges.end(),
+              [](const TypedSliceEdge::Ptr &a, const TypedSliceEdge::Ptr &b) {
+                  if (SliceNodeOrder(a->source(), b->source())) return true;
+                  if (SliceNodeOrder(b->source(), a->source())) return false;
+                  return a->type() < b->type();
+              });
     BoundFact* newFact = NULL;
     allPredsCalculated = true;
 
     bool first = true;
-    for (; gbegin != gend; ++gbegin) {
-        TypedSliceEdge::Ptr edge = boost::static_pointer_cast<TypedSliceEdge>(*gbegin);
+    for (auto eit = inEdges.begin(); eit != inEdges.end(); ++eit) {
+        TypedSliceEdge::Ptr edge = *eit;
 	SliceNode::Ptr srcNode = boost::static_pointer_cast<SliceNode>(edge->source());
 	BoundFact *prevFact = GetBoundFactOut(srcNode);
 	bool newCopy = false;
