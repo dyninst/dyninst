@@ -15,8 +15,8 @@ int main() {
     {"ldp   x29, x30, [sp], #16",   0xA8C17BFD, reg(a64::x29), true,  "deref:64",   nullptr},
     {"ldp   x29, x30, [sp], #16",   0xA8C17BFD, reg(a64::x30), true,  "<8:",        nullptr},
     // 32-bit pairs: 32-bit reads, the second 4 bytes after the first.
-    {"ldp   w0, w1, [x2]",          0x29400440, reg(a64::w1),  true,  "deref:32",   nullptr},
-    {"ldp   w0, w1, [x2]",          0x29400440, reg(a64::w1),  true,  "<4:",        nullptr},
+    {"ldp   w0, w1, [x2]",          0x29400440, reg(a64::x1),  true,  "deref:32",   nullptr},
+    {"ldp   w0, w1, [x2]",          0x29400440, reg(a64::x1),  true,  "<4:",        nullptr},
     // LDPSW reads 32 bits and sign-extends.
     {"ldpsw x0, x1, [x2]",          0x69400440, reg(a64::x1),  true,  "deref:32",   nullptr},
     {"ldpsw x0, x1, [x2]",          0x69400440, reg(a64::x1),  true,  "signExtend", nullptr},
