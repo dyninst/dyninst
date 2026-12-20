@@ -16,6 +16,9 @@
 #include "Instruction.h"
 #include "InstructionDecoder.h"
 #include "SymEval.h"
+#include "registers/aarch64_regs.h"
+
+#include <cstdint>
 
 using namespace Dyninst::ParseAPI;
 using namespace Dyninst::InstructionAPI;
@@ -408,6 +411,71 @@ int IndirectControlFlowAnalyzer::GetMemoryReadSize(Assignment::Ptr memLoc) {
     return 0;
 }
 
+namespace {
+
+// The aarch64 loads that sign-extend the value they read.
+bool IsSignExtendingLoadAArch64(entryID id) {
+    switch (id) {
+        case aarch64_op_ldrsb_imm:
+        case aarch64_op_ldrsb_reg:
+        case aarch64_op_ldrsh_imm:
+        case aarch64_op_ldrsh_reg:
+        case aarch64_op_ldrsw_imm:
+        case aarch64_op_ldrsw_lit:
+        case aarch64_op_ldrsw_reg:
+        case aarch64_op_ldursb:
+        case aarch64_op_ldursh:
+        case aarch64_op_ldursw:
+        case aarch64_op_ldtrsb:
+        case aarch64_op_ldtrsh:
+        case aarch64_op_ldtrsw:
+        case aarch64_op_ldpsw:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// ADD/SUB (extended register): sf op S 01011 00 1 Rm option imm3 Rn Rd. The option
+// values SXTB, SXTH and SXTW sign-extend the low 8, 16 and 32 bits of Rm.
+constexpr uint32_t addSubExtendedMask = 0x1F200000;
+constexpr uint32_t addSubExtendedBits = 0x0B200000;
+constexpr uint32_t extendSXTB = 4;
+constexpr uint32_t extendSXTH = 5;
+constexpr uint32_t extendSXTW = 6;
+
+// SBFM: sf 00 100110 N immr imms Rn Rd. With immr 0, it sign-extends the low imms + 1
+// bits of Rn (SXTB, SXTH, SXTW).
+constexpr uint32_t sbfmMask = 0x7F800000;
+constexpr uint32_t sbfmBits = 0x13000000;
+
+constexpr uint32_t regFieldMask = 0x1F;
+
+// The number of low bits of register number 'reg' that the instruction encoded as 'raw'
+// takes as a signed value, or 0 if it does not sign-extend that register.
+int SignExtendedBitsAArch64(uint32_t raw, uint32_t reg) {
+    if ((raw & addSubExtendedMask) == addSubExtendedBits) {
+        uint32_t const rm = (raw >> 16) & regFieldMask;
+        if (rm != reg) return 0;
+        switch ((raw >> 13) & 0x7) {
+            case extendSXTB: return 8;
+            case extendSXTH: return 16;
+            case extendSXTW: return 32;
+            default: return 0;
+        }
+    }
+    if ((raw & sbfmMask) == sbfmBits) {
+        uint32_t const rn = (raw >> 5) & regFieldMask;
+        uint32_t const immr = (raw >> 16) & 0x3F;
+        uint32_t const imms = (raw >> 10) & 0x3F;
+        if (rn != reg || immr != 0) return 0;
+        return static_cast<int>(imms) + 1;
+    }
+    return 0;
+}
+
+}
+
 bool IndirectControlFlowAnalyzer::IsZeroExtend(Assignment::Ptr memLoc) {
     if (!memLoc) {
         parsing_printf("\tmemLoc is null\n");
@@ -415,8 +483,54 @@ bool IndirectControlFlowAnalyzer::IsZeroExtend(Assignment::Ptr memLoc) {
     }
     Instruction i = memLoc->insn();
     parsing_printf("check zero extend %s\n", i.format().c_str());
+    if (i.getArch() == Arch_aarch64) return IsZeroExtendAArch64(memLoc);
     if (i.format().find("movz") != string::npos) return true;
     return false;
+}
+
+// An aarch64 load into a 32- or 64-bit register zero-extends a narrower value, but the
+// code that uses the value may still take it as signed. GCC dispatches with
+//     ldrh w0, [x0, w19, uxtw #1]; adr x19, anchor; add x0, x19, w0, sxth #2
+// and clang with
+//     ldrh w11, [x9, x8, lsl #1]; add x10, x10, x11, lsl #2
+// The table entry is zero-extended unless the load sign-extends, or the first
+// instruction after the load in its block that uses the loaded register sign-extends
+// as many low bits of it as the load reads.
+bool IndirectControlFlowAnalyzer::IsZeroExtendAArch64(Assignment::Ptr memLoc) {
+    Instruction const load = memLoc->insn();
+    if (IsSignExtendingLoadAArch64(load.getOperation().getID())) return false;
+
+    Absloc const &dest = memLoc->out().absloc();
+    ParseAPI::Block *b = memLoc->block();
+    if (dest.type() != Absloc::Register || !b) return true;
+    MachRegister const loaded = dest.reg().getBaseRegister();
+    if (!loaded.isGeneralPurpose()) return true;
+    uint32_t const regNum = loaded.val() - Dyninst::aarch64::x0.val();
+    int const loadBits = GetMemoryReadSize(memLoc) * 8;
+
+    Address addr = memLoc->addr() + load.size();
+    if (addr >= b->end()) return true;
+    const unsigned char *buf = (const unsigned char *) b->region()->getPtrToInstruction(addr);
+    if (!buf) return true;
+    InstructionDecoder dec(buf, b->end() - addr, b->region()->getArch());
+    while (addr < b->end()) {
+        Instruction insn = dec.decode();
+        if (!insn.isValid()) break;
+        uint32_t raw = 0;
+        for (unsigned k = 0; k < insn.size() && k < sizeof(raw); ++k)
+            raw |= static_cast<uint32_t>(insn.rawByte(k)) << (8 * k);
+        int const signedBits = SignExtendedBitsAArch64(raw, regNum);
+        if (signedBits != 0) return signedBits != loadBits;
+
+        std::set<RegisterAST::Ptr> regs;
+        insn.getReadSet(regs);
+        insn.getWriteSet(regs);
+        for (auto const &r : regs) {
+            if (r->getID().getBaseRegister() == loaded) return true;
+        }
+        addr += insn.size();
+    }
+    return true;
 }
 
 bool IndirectControlFlowAnalyzer::FindJunkInstruction(Address addr) {
