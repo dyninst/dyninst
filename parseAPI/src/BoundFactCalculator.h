@@ -39,6 +39,7 @@ class BoundFactsCalculator {
     void CollectComparedConstants();
     void Widen(BoundFact &oldFact, BoundFact &newFact);
     bool WidenInterval(const AST::Ptr &var, const StridedInterval &oldSI, StridedInterval &newSI);
+    void SetSCCToUnknown(const std::vector<Node::Ptr> &curNodes);
 
     std::unordered_map<Node::Ptr, int, Node::NodePtrHasher> analysisOrder, nodeColor;
     vector<Node::Ptr> reverseOrder;

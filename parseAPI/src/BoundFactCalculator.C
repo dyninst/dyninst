@@ -180,6 +180,7 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 		inQueue.insert(*nbegin);
 	    }
 	}
+	bool stillChanging = false;
 
 	if (!HasIncomingEdgesFromLowerLevel(curOrder, curNodes) && !curNodes.empty()) {
 	    // If this SCC is an entry SCC,
@@ -200,10 +201,25 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 
 	    SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(curNode);
 	    ++inQueueLimit[curNode];
-	    if (inQueueLimit[curNode] > IN_QUEUE_LIMIT) continue;
-
 	    BoundFact* oldFactIn = GetBoundFactIn(curNode);
 	    bool allPredsCalculated;
+	    if (inQueueLimit[curNode] > IN_QUEUE_LIMIT) {
+	        // The node is not calculated again. If its facts do not
+	        // cover what its predecessors give now, the facts of this
+	        // SCC are not a fixpoint and cannot be used as bounds.
+	        if (!stillChanging) {
+	            BoundFact* newFactIn = Meet(curNode, allPredsCalculated);
+	            if (newFactIn != NULL && oldFactIn != NULL) newFactIn->Meet(*oldFactIn);
+	            if (newFactIn != NULL && (oldFactIn == NULL || *oldFactIn != *newFactIn)) {
+	                parsing_printf("Bound facts at %lx still change after %d visits, drop the facts of SCC %d\n",
+	                               node->addr(), IN_QUEUE_LIMIT, curOrder);
+	                stillChanging = true;
+	            }
+	            if (newFactIn != NULL) delete newFactIn;
+	        }
+	        continue;
+	    }
+
 	    parsing_printf("Calculate Meet for %lx", node->addr());
 	    if (node->assign()) {
 	        parsing_printf(", insn: %s, assignment %s\n", node->assign()->insn().format().c_str(), node->assign()->format().c_str());
@@ -266,6 +282,7 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	    }
 
         }
+	if (stillChanging) SetSCCToUnknown(curNodes);
     }
 
     return true;
@@ -647,5 +664,24 @@ void BoundFactsCalculator::Widen(BoundFact &oldFact, BoundFact &newFact) {
         parsing_printf("\t\tNo constant to widen %s to, drop its bound\n", fit->first->format().c_str());
         delete fit->second;
         fit = newFact.fact.erase(fit);
+    }
+}
+
+void BoundFactsCalculator::SetSCCToUnknown(const vector<Node::Ptr> &curNodes) {
+    // The iteration over this SCC stopped before its facts were stable.
+    // Every node of the SCC is reachable from every other one, so no node
+    // can keep a bound from it: each node gets no fact on its input, and
+    // its output is what its own instruction gives from that.
+    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+        Node::Ptr curNode = *nit;
+        if (boundFactsIn.find(curNode) != boundFactsIn.end() && boundFactsIn[curNode] != NULL)
+            delete boundFactsIn[curNode];
+        boundFactsIn[curNode] = new BoundFact();
+        BoundFact* newFactOut = new BoundFact();
+        if (!slice->isExitNode(curNode))
+            CalcTransferFunction(curNode, newFactOut);
+        if (boundFactsOut.find(curNode) != boundFactsOut.end() && boundFactsOut[curNode] != NULL)
+            delete boundFactsOut[curNode];
+        boundFactsOut[curNode] = newFactOut;
     }
 }
