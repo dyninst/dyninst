@@ -110,6 +110,15 @@ static bool AssignIsZF(Assignment::Ptr a) {
 	   a->out().absloc().reg().isZeroFlag();
 }
 
+// Whether the assignment writes memory. An xchg with a memory operand writes
+// memory, but its assignment to the register operand does not: it reads the
+// memory operand, like a load.
+static bool WritesMemory(Assignment::Ptr a) {
+    if (!a->insn().writesMemory()) return false;
+    return a->insn().getOperation().getID() != e_xchg ||
+           a->out().absloc().type() != Absloc::Register;
+}
+
 static bool IsPushAndChangeSP(Assignment::Ptr a) {
     entryID id = a->insn().getOperation().getID();
     if (id != e_push) return false;
@@ -140,7 +149,7 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
     auto analyzed = [&](Assignment::Ptr a) {
         return (AssignIsZF(a) || shouldSkip.find(a->addr()) == shouldSkip.end())
             && !IsPushAndChangeSP(a)
-            && (!a->insn().writesMemory() || MatchReadAST(a));
+            && (!WritesMemory(a) || MatchReadAST(a));
     };
 
     // An xchg has one assignment per operand, and the transfer function of
@@ -232,7 +241,7 @@ bool JumpTableIndexPred::addNodeCallback(AssignmentPtr ap, set<ParseAPI::Edge*> 
     // we only want to analyze it when it writes to 
     // an AST we have seen before and potentially
     // can used for aliasing
-    if (ap->insn().writesMemory()) {
+    if (WritesMemory(ap)) {
         if (!MatchReadAST(ap)) return true;
     }
 
