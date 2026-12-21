@@ -74,9 +74,12 @@ long record_and_triple(long plain, long reused) {
 // GCC's interprocedural register allocation lets main keep values in
 // caller-saved registers across calls to functions it knows leave them alone.
 // The inserted calls clobber those registers, as the ABI allows, so keep GCC
-// to the ABI here.
-#if defined(__GNUC__) && !defined(__clang__)
+// to the ABI here. GCC has 'noipa' since version 8; before that, the functions
+// are kept out of line and CMakeLists.txt builds this file with -fno-ipa-ra.
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 8
 #  define NOT_INLINED __attribute__((noipa))
+#elif defined(__GNUC__) && !defined(__clang__)
+#  define NOT_INLINED __attribute__((noinline, noclone))
 #else
 #  define NOT_INLINED __attribute__((noinline))
 #endif

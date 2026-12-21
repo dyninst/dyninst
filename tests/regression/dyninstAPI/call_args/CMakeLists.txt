@@ -5,6 +5,11 @@ if(TARGET call_args_mutatee)
   # The rewritten mutatee calls expect_four, record_and_double and
   # record_and_triple through its dynamic symbol table.
   set_target_properties(call_args_mutatee PROPERTIES ENABLE_EXPORTS ON)
+
+  # See NOT_INLINED in mutatee.c.
+  if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_LESS 8)
+    target_compile_options(call_args_mutatee PRIVATE -fno-ipa-ra)
+  endif()
 endif()
 
 # The test runs the rewritten mutatee, so the generated code must be for the
