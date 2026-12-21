@@ -440,8 +440,9 @@ namespace Dyninst { namespace DyninstAPI { namespace aarch64 {
         continue;
       }
       cand = follow_wrap_main(linkedFile, b, cand);
-      if(!scs.isValidAddress(cand) || !is_code_address(linkedFile, cand) ||
-         (plt != nullptr && plt->isOffsetInRegion(cand))) {
+      bool const in_plt{plt != nullptr && cand >= plt->getMemOffset() &&
+                        cand - plt->getMemOffset() < plt->getMemSize()};
+      if (!scs.isValidAddress(cand) || !is_code_address(linkedFile, cand) || in_plt)  {
         startup_printf("find_main: aarch64: 0x%lx is not code\n", cand);
         continue;
       }
