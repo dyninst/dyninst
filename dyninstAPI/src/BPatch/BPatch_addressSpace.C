@@ -55,6 +55,7 @@
 
 #include "mapped_object.h"
 
+#include <map>
 #include <sstream>
 
 #include "Command.h"
@@ -165,6 +166,42 @@ BPatch_point *BPatch_addressSpace::findOrCreateBPPoint(BPatch_function *bpfunc,
    return pt;
 }
 
+namespace {
+
+// type_Untyped has the size of an int in the mutator, so a variable without
+// type information would have that size whatever its real one. Give such a
+// variable an untyped type of the size its symbol records, as a variable with
+// type information has the size of its type. The type stays untyped (same
+// name and data class as type_Untyped), so type checking is unaffected.
+BPatch_type *untypedTypeOfSymbolSize(int_variable *v)
+{
+   BPatch_type *untyped = BPatch::bpatch->type_Untyped;
+
+   // Every symbol of the variable that records a size must agree; a size of
+   // 0 means the symbol does not record one.
+   std::vector<Dyninst::SymtabAPI::Symbol *> syms;
+   v->ivar()->svar()->getSymbols(syms);
+   unsigned size = 0;
+   for (auto *sym : syms) {
+      unsigned const symSize = sym->getSize();
+      if (symSize == 0) continue;
+      if (size != 0 && symSize != size) return untyped;
+      size = symSize;
+   }
+   if (size == 0) return untyped;
+
+   // One shared type per size, created on first use and never freed.
+   static std::map<unsigned, BPatch_type *> sized;
+   BPatch_type *&type = sized[size];
+   if (!type) {
+      type = new BPatch_type(untyped->getName());
+      type->getSymtabType()->setSize(size);
+   }
+   return type;
+}
+
+}
+
 BPatch_variableExpr *BPatch_addressSpace::findOrCreateVariable(int_variable *v,
                                                                BPatch_type *type)
 {
@@ -179,7 +216,7 @@ BPatch_variableExpr *BPatch_addressSpace::findOrCreateVariable(int_variable *v,
       if (stype){
          type = BPatch_type::findOrCreateType(stype);
       }else{
-         type = BPatch::bpatch->type_Untyped;
+         type = untypedTypeOfSymbolSize(v);
       }
    }
 
