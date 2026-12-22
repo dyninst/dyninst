@@ -552,6 +552,7 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
       if(!roperand) {
         return false;
       }
+      ACCESS_SIZE_CHECK(size, "store");
       bool result = generateOptimizedAssignment(gen, size);
       if(result) {
         break;
@@ -664,6 +665,8 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
       if(!roperand) {
         return false;
       }
+      int const storeSize = sizeThroughPointer(size, gen.addrSpace()->getAddressWidth());
+      ACCESS_SIZE_CHECK(storeSize, "store");
       if(!roperand->generateCode_phase2(gen, addr, src1)) {
         ERROR_RETURN;
       }
@@ -672,7 +675,7 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
       }
       REGISTER_CHECK(src1);
       REGISTER_CHECK(src2);
-      gen.emitter()->emitV(op, src1, 0, src2, gen, size, gen.addrSpace());
+      gen.emitter()->emitV(op, src1, 0, src2, gen, storeSize, gen.addrSpace());
       gen.rs()->freeRegister(src1);
       gen.rs()->freeRegister(src2);
       retReg = Dyninst::Null_Register;

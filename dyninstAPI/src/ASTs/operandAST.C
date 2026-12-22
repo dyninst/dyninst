@@ -92,6 +92,8 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       } else {
         tSize = sizeof(long);
       }
+      tSize = sizeThroughPointer(tSize, gen.addrSpace()->getAddressWidth());
+      ACCESS_SIZE_CHECK(tSize, "load");
       gen.emitter()->emitV(loadIndirOp, src, 0, retReg, gen, tSize,
             gen.addrSpace());
       gen.rs()->freeRegister(src);
@@ -106,6 +108,7 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       break;
     case operandType::variableValue:
       assert(oVar);
+      ACCESS_SIZE_CHECK(size, "load");
       emitVariableLoad(loadOp, retReg, retReg, gen, size,
                        gen.addrSpace());
       break;
@@ -157,11 +160,13 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
     case operandType::DataAddr:
       assert(oVar == NULL);
       addr = reinterpret_cast<Address>(oValue);
+      ACCESS_SIZE_CHECK(size, "load");
       gen.emitter()->emitVload(loadOp, addr, retReg, retReg, gen, size,
                 gen.addrSpace());
       break;
     case operandType::FrameAddr:
       addr = (Address)oValue;
+      ACCESS_SIZE_CHECK(size, "load");
       temp = gen.rs()->allocateRegister(gen);
       gen.emitter()->emitVload(loadFrameRelativeOp, addr, temp, retReg, gen, size,
                 gen.addrSpace());
@@ -172,6 +177,7 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       // This codeGenAST holds the register number, and loperand holds offset.
       assert(operand_);
       addr = (Address)operand_->getOValue();
+      ACCESS_SIZE_CHECK(size, "load");
       gen.emitter()->emitVload(loadRegRelativeOp, addr, (long)oValue, retReg, gen, size,
                 gen.addrSpace());
       break;
