@@ -201,7 +201,7 @@ public:
   bool emitBTRestores(baseTramp *bt, codeGen &gen);
 
   // TODO: requires allocating / deallocating register (see next comment).
-  void emitStoreImm(Address addr, int imm, codeGen &gen);
+  void emitStoreImm(Address addr, int imm, int size, codeGen &gen);
 
   // TODO: Implementation requires full 'codeGen' and 'registerSpace' class to
   // allocate register.

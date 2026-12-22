@@ -139,7 +139,8 @@ public:
   virtual void emitRestoreFlags(codeGen &gen, unsigned offset) = 0;
   virtual void emitRestoreFlagsFromStackSlot(codeGen &gen) = 0; // Built-in offset...
   virtual void emitStoreFrameRelative(Address offset, Register src, Register scratch, int size, codeGen &gen) = 0;
-  virtual void emitStoreImm(Address addr, int imm, codeGen &gen) = 0;
+  // Stores the low 'size' bytes of imm when size is 1 or 2, otherwise 4 bytes.
+  virtual void emitStoreImm(Address addr, int imm, int size, codeGen &gen) = 0;
   virtual void emitStoreOrigRegister(Address register_num, Register dest, codeGen &gen) = 0;
   virtual bool emitAdjustStackPointer(int index, codeGen &gen) = 0;
   virtual bool emitPop(codeGen &, Register) = 0;

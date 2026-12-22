@@ -111,7 +111,6 @@ bool operatorAST::initRegisters(codeGen &g) {
 #if defined(DYNINST_CODEGEN_ARCH_I386) || defined(DYNINST_CODEGEN_ARCH_X86_64)
 
 bool operatorAST::generateOptimizedAssignment(codeGen &gen, int size_) {
-  (void)size_;
   if(!(loperand && roperand)) {
     return false;
   }
@@ -148,7 +147,7 @@ bool operatorAST::generateOptimizedAssignment(codeGen &gen, int size_) {
 
 #endif
     int imm = (int)(long)roperand->getOValue();
-    gen.codeEmitter()->emitStoreImm(laddr, imm, gen);
+    gen.codeEmitter()->emitStoreImm(laddr, imm, size_, gen);
     loperand->decUseCount(gen);
     roperand->decUseCount(gen);
     return true;

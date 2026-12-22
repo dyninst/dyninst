@@ -1055,8 +1055,8 @@ namespace Dyninst { namespace DyninstAPI {
     emitMovRegToRM(RealRegister(REGNUM_EBP), offset, src_r, gen);
   }
 
-  void EmitterIA32::emitStoreImm(Address addr, int imm, codeGen &gen) {
-    emitMovImmToMem(addr, imm, gen);
+  void EmitterIA32::emitStoreImm(Address addr, int imm, int size, codeGen &gen) {
+    emitMovImmToMem(addr, imm, size, gen);
   }
 
   void EmitterIA32::emitStoreIndir(Register addr_reg, Register src, int /*size*/, codeGen &gen) {
