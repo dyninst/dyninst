@@ -75,14 +75,13 @@ class DYNINST_EXPORT LivenessAnalyzer{
 
 public:
 	typedef enum {Before, After} Type;
-	typedef enum {Invalid_Location} ErrorType;
 	LivenessAnalyzer(int w);
 	LivenessAnalyzer(Dyninst::Architecture arch, int w);
 	void analyze(Dyninst::ParseAPI::Function *func);
 
 	bool query(Dyninst::ParseAPI::Location loc, Type type, const Dyninst::MachRegister &machReg, bool& live);
 	// The registers live at `loc`. On failure the set is not valid
-	// (LivenessSet::isValid) and getLastError() says why.
+	// (LivenessSet::isValid), e.g. when `loc` is not a valid location.
 	Dyninst::LivenessSet query(Dyninst::ParseAPI::Location loc, Type type);
 
 	// The live registers as raw bits, indexed by getIndex(). The bits follow
@@ -90,16 +89,8 @@ public:
 	// releases.
 	bool query(Dyninst::ParseAPI::Location loc, Type type, bitArray &bitarray);
 
-	ErrorType getLastError(){ return errorno; }
-
-	void clean(Dyninst::ParseAPI::Function *func);
-	void clean();
-
 	int getIndex(Dyninst::MachRegister machReg);
 	Dyninst::ABI const* getABI() const { return abi; }
-
-private:
-	ErrorType errorno;
 };
 
 

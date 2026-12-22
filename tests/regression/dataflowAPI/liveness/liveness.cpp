@@ -161,10 +161,5 @@ int main(int argc, char **argv) {
     ok = check(e) && ok;
   }
 
-  // After clean(func) the function is analyzed again, with the same result.
-  if(arch == Dyninst::Arch_x86_64 && funcs.count("liveness_shared_a")) {
-    la.clean(funcs["liveness_shared_a"]);
-    ok = check({"liveness_shared_a", 3, x::r11, true}) && ok;
-  }
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -102,11 +102,11 @@ static Architecture codegenArch(int width) {
 #endif
 }
 
-LivenessAnalyzer::LivenessAnalyzer(int width): errorno((ErrorType)-1) {
+LivenessAnalyzer::LivenessAnalyzer(int width) {
     abi = &ABI::get(codegenArch(width));
 }
 
-LivenessAnalyzer::LivenessAnalyzer(Architecture arch, int): errorno((ErrorType)-1) {
+LivenessAnalyzer::LivenessAnalyzer(Architecture arch, int) {
     abi = &ABI::get(arch);
 }
 
@@ -343,7 +343,6 @@ LivenessSet LivenessAnalyzer::query(Location loc, Type type) {
 //TODO: consider the trustness of the location 
 
    if (!loc.isValid()){
-   	errorno = Invalid_Location;
 	return {};
    }
 
@@ -661,21 +660,3 @@ bool LivenessAnalyzer::isExitBlock(Block *block)
 
     if (interprocEdge && !intraprocEdge) return true; else return false;
 }
-
-void LivenessAnalyzer::clean(){
-
-	blockLiveInfo.clear();
-	liveFuncCalculated.clear();
-	funcRegsDefined.clear();
-	cachedLivenessInfo.clean();
-}
-
-void LivenessAnalyzer::clean(Function *func){
-
-	blockLiveInfo.erase(func);
-	liveFuncCalculated.erase(func);
-	funcRegsDefined.erase(func);
-	if (cachedLivenessInfo.getCurFunc() == func) cachedLivenessInfo.clean();
-
-}
-
