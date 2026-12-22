@@ -41,6 +41,7 @@
 #include "dataflowAPI/h/liveness.h"
 #include "registers/abi.h"
 #include <boost/bind/bind.hpp>
+#include <cstdio>
 #include <functional>
 #include <map>
 #include <set>
@@ -72,7 +73,19 @@ static Architecture codegenArch(int width) {
 #if defined(DYNINST_CODEGEN_ARCH_AMDGPU_GFX908)
     (void)width;
     return Arch_amdgpu_gfx908;
-#elif defined(DYNINST_CODEGEN_ARCH_I386) || defined(DYNINST_CODEGEN_ARCH_X86_64)
+#elif defined(DYNINST_CODEGEN_ARCH_I386)
+    // The IA-32 emitters cannot generate 64-bit code, so a width of 8 is a
+    // caller error; analyze the code as 32-bit.
+    if(width != 4) {
+        static bool warned = false;
+        if(!warned) {
+            warned = true;
+            std::fprintf(stderr, "LivenessAnalyzer: address width %d on an IA-32 build; "
+                                 "analyzing as 32-bit x86\n", width);
+        }
+    }
+    return Arch_x86;
+#elif defined(DYNINST_CODEGEN_ARCH_X86_64)
     return (width == 4) ? Arch_x86 : Arch_x86_64;
 #elif defined(DYNINST_CODEGEN_ARCH_POWER)
     (void)width;

@@ -472,10 +472,16 @@ void instPoint::markModified() {
 }
          
 LivenessSet instPoint::liveRegisters(){
-	static LivenessAnalyzer live1(4);
-	static LivenessAnalyzer live2(8);
+	// Each analyzer is built on first use, so an IA-32 build, which sees only
+	// 4-byte code, never builds the 8-byte one.
 	LivenessAnalyzer *live;
-	if (func()->function()->region()->getAddressWidth() == 4) live = &live1; else live = &live2;
+	if (func()->function()->region()->getAddressWidth() == 4) {
+		static LivenessAnalyzer live1(4);
+		live = &live1;
+	} else {
+		static LivenessAnalyzer live2(8);
+		live = &live2;
+	}
 	if (liveRegs_.getABI() == live->getABI()){
 		return liveRegs_;
 	}	
