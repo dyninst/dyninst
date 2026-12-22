@@ -1,8 +1,10 @@
 /*
  * A non-recursive parse does not follow call edges, so a callee may have no
- * Function. Parse one function of this executable non-recursively, with hints
- * for no other function, and check that only that function is parsed and that
- * its call has a fallthrough edge.
+ * Function. Parse nonrec_caller of the given program non-recursively, with
+ * hints for no other function, and check that only that function is parsed
+ * and that its call has a fallthrough edge.
+ *
+ * Usage: non_recursive_parse <program>
  */
 #include "CFG.h"
 #include "CodeObject.h"
@@ -17,17 +19,6 @@
 namespace pa = Dyninst::ParseAPI;
 namespace st = Dyninst::SymtabAPI;
 
-volatile int sink;
-
-extern "C" __attribute__((noinline)) int nonrec_callee(int x) {
-  sink = x;
-  return sink * 3;
-}
-
-extern "C" __attribute__((noinline)) int nonrec_caller(int x) {
-  return nonrec_callee(x) + 1;
-}
-
 namespace {
 
 // Drop every hint except the caller's, so the callee has no Function.
@@ -39,10 +30,15 @@ struct keep_only : pa::SymtabCodeSource::hint_filt {
 
 }
 
-int main() {
+int main(int argc, char **argv) {
+  if (argc != 2) {
+    std::fprintf(stderr, "Usage: %s <program>\n", argv[0]);
+    return EXIT_FAILURE;
+  }
+
   st::Symtab *symtab = nullptr;
-  if (!st::Symtab::openFile(symtab, "/proc/self/exe")) {
-    std::fprintf(stderr, "Unable to open /proc/self/exe\n");
+  if (!st::Symtab::openFile(symtab, argv[1])) {
+    std::fprintf(stderr, "Unable to open %s\n", argv[1]);
     return EXIT_FAILURE;
   }
 
