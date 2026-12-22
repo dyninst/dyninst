@@ -1,0 +1,60 @@
+\subsection{Class LivenessAnalyzer}
+\label{sec:liveness}
+
+\declaredin{liveness.h}
+
+The LivenessAnalyzer interface determines which registers are live at a
+location in a function: a register is live if some path from the location
+reads it before writing it. The analysis is conservative: a register that might
+be read is reported live. Calls, returns, system calls and traps read and write
+the registers given by the analyzer's ABI (see \code{getABI}). A LivenessAnalyzer keeps the results of every function it
+has analyzed for its lifetime.
+
+\begin{apient}
+typedef enum {Before, After} Type;
+\end{apient}
+\apidesc{
+	Whether a query asks for the registers live before or after its location.
+}
+
+\begin{apient}
+void analyze(ParseAPI::Function *func);
+\end{apient}
+\apidesc{
+	Computes the live registers at the entry and exit of every block of
+	\code{func}. A function is analyzed once per LivenessAnalyzer; later
+	calls do nothing. \code{query} calls it, so calling it first is
+	optional.
+}
+
+\begin{apient}
+LivenessSet query(ParseAPI::Location loc, Type type);
+\end{apient}
+\apidesc{
+	Returns the registers live at \code{loc}, laid out by \code{getABI()}. If \code{loc} is not valid, the returned set is
+	not valid (\code{LivenessSet::isValid} is false). The meaning of
+	\code{type} depends on the kind of location:
+
+	\begin{tabular}{p{1.25in}p{4.25in}}
+		\toprule
+		Location & Live registers \\
+		\midrule
+		function, entry & \code{Before}: at the function's entry. \\
+		block & \code{Before}: at the block's entry. \code{After}: before the block's last instruction. \\
+		instruction & \code{Before} or \code{After} the instruction. \\
+		edge & At the entry of the edge's target; \code{type} is ignored. \\
+		call & \code{Before}: before the call instruction. \code{After}: after the call returns. \\
+		exit & \code{After}: before the exit instruction. \\
+		\bottomrule
+	\end{tabular}
+
+	Other combinations of location and \code{type} are not supported.
+}
+
+\begin{apient}
+ABI const* getABI() const;
+\end{apient}
+\apidesc{
+	Returns the ABI this LivenessAnalyzer analyzes code with, chosen when it
+	was created.
+}
