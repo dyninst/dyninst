@@ -66,8 +66,7 @@ namespace Dyninst { namespace abi {
     convention syscall;
   };
 
-  // The register usage rules of each modelled architecture, one translation
-  // unit per architecture.
+  // The register usage rules of each modelled architecture.
   definition make_aarch64();
   definition make_amdgpu(Architecture arch);
   definition make_ppc64();

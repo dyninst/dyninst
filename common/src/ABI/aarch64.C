@@ -50,9 +50,7 @@ namespace Dyninst { namespace abi {
       aarch64::x4,  aarch64::x5,  aarch64::x6,  aarch64::x7,
       aarch64::q0,  aarch64::q1,  aarch64::q2,  aarch64::q3,
       aarch64::q4,  aarch64::q5,  aarch64::q6,  aarch64::q7,
-      // Scalable predicate arguments (6.1.4). Scalable vector arguments use
-      // z0-z7, which should share the bits of q0-q7; MachRegister does not map
-      // them there yet (#2436).
+      // Scalable predicate arguments (6.1.4).
       aarch64::p0,  aarch64::p1,  aarch64::p2,  aarch64::p3,
       // The address of the memory for a returned composite (XR). The callee
       // need not preserve it.

@@ -775,9 +775,18 @@ static bool hasStackAnalysis(Architecture arch) {
     case Arch_ppc64:
     case Arch_riscv64:
       return true;
-    default:
+    case Arch_none:
+    case Arch_aarch32:
+    case Arch_aarch64:
+    case Arch_cuda:
+    case Arch_amdgpu_gfx908:
+    case Arch_amdgpu_gfx90a:
+    case Arch_amdgpu_gfx940:
+    case Arch_amdgpu_gfx950:
+    case Arch_intelGen9:
       return false;
   }
+  return false;
 }
 
 static AST::Ptr simplifyStack(AST::Ptr ast, Address addr, ParseAPI::Function *func, ParseAPI::Block *block) {

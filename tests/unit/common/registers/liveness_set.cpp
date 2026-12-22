@@ -184,19 +184,48 @@ int main() {
   check_validity();
   check_set_algebra();
 
-  for(auto arch : {Dyninst::Arch_x86, Dyninst::Arch_x86_64, Dyninst::Arch_ppc64,
-                   Dyninst::Arch_aarch64, Dyninst::Arch_riscv64, Dyninst::Arch_amdgpu_gfx908,
-                   Dyninst::Arch_amdgpu_gfx90a, Dyninst::Arch_amdgpu_gfx940,
-                   Dyninst::Arch_amdgpu_gfx950}) {
-    check_invariants(arch);
+  // Every architecture, so -Wswitch reports one added without a case here.
+  for(auto arch : {Dyninst::Arch_none, Dyninst::Arch_x86, Dyninst::Arch_x86_64,
+                   Dyninst::Arch_ppc32, Dyninst::Arch_ppc64, Dyninst::Arch_aarch32,
+                   Dyninst::Arch_aarch64, Dyninst::Arch_riscv64, Dyninst::Arch_cuda,
+                   Dyninst::Arch_amdgpu_gfx908, Dyninst::Arch_amdgpu_gfx90a,
+                   Dyninst::Arch_amdgpu_gfx940, Dyninst::Arch_amdgpu_gfx950,
+                   Dyninst::Arch_intelGen9}) {
+    switch(arch) {
+      case Dyninst::Arch_x86:
+      case Dyninst::Arch_x86_64:
+      case Dyninst::Arch_ppc64:
+      case Dyninst::Arch_aarch64:
+      case Dyninst::Arch_riscv64:
+      case Dyninst::Arch_amdgpu_gfx908:
+      case Dyninst::Arch_amdgpu_gfx90a:
+      case Dyninst::Arch_amdgpu_gfx940:
+      case Dyninst::Arch_amdgpu_gfx950:
+        check_invariants(arch);
+        break;
+
+      // An architecture whose ABI is not modelled keeps every register live.
+      case Dyninst::Arch_ppc32:
+      case Dyninst::Arch_cuda: {
+        check_invariants(arch);
+        auto const& abi = Dyninst::ABI::get(arch);
+        std::string const name = Dyninst::getArchitectureName(arch);
+        expect(abi.size() > 0, name + " tracks registers");
+        expect(abi.getCallReadRegisters() == abi.getAllRegs(),
+               name + ", unmodelled: a call reads every register");
+        expect(abi.getReturnReadRegisters() == abi.getAllRegs(),
+               name + ", unmodelled: a return reads every register");
+        break;
+      }
+
+      // No registers are defined, so ABI::get asserts; nothing decodes them.
+      case Dyninst::Arch_none:
+      case Dyninst::Arch_aarch32:
+      case Dyninst::Arch_intelGen9:
+        break;
+    }
   }
 
-  // An architecture whose ABI is not modelled keeps every register live.
-  auto const& cuda = Dyninst::ABI::get(Dyninst::Arch_cuda);
-  check_invariants(Dyninst::Arch_cuda);
-  expect(cuda.size() > 0, "cuda tracks registers");
-  expect(cuda.getCallReadRegisters() == cuda.getAllRegs(), "unmodelled: a call reads every register");
-  expect(cuda.getReturnReadRegisters() == cuda.getAllRegs(), "unmodelled: a return reads every register");
   check_convention(Dyninst::Arch_x86_64, Dyninst::x86_64::rdi, Dyninst::x86_64::rbx,
                    Dyninst::x86_64::r11);
   check_convention(Dyninst::Arch_x86, Dyninst::x86::ecx, Dyninst::x86::esi, Dyninst::x86::eax);

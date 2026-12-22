@@ -122,6 +122,11 @@ namespace Dyninst { namespace abi {
 
     d.syscall.returns = register_set{ppc64::r3};
 
+    // Every register the layout tracks is preserved except these. The layout
+    // is over the ppc32 namespace (see register_namespace above), which has
+    // SPRs ppc64 does not define (amr, cfar, dscr, pid, ...), so the loop goes
+    // over the ppc32 registers, and `clobbered` uses ppc32 names because
+    // contains() compares registers exactly.
     register_set const clobbered{
       ppc32::r0,    ppc32::r3,    ppc32::r4,    ppc32::r5,    ppc32::r6,
       ppc32::r7,    ppc32::r8,    ppc32::r9,    ppc32::r10,   ppc32::r11,
