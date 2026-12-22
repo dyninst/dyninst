@@ -146,7 +146,7 @@ namespace Dyninst { namespace DyninstAPI {
     void emitStoreFrameRelative(Address, Dyninst::Register, Dyninst::Register, int,
                                 codeGen &) override;
 
-    void emitStoreImm(Address, int, codeGen &) override;
+    void emitStoreImm(Address, int, int, codeGen &) override;
 
     void emitStoreIndir(Dyninst::Register, Dyninst::Register, int, codeGen &) override;
 

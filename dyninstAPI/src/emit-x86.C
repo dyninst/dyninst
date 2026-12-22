@@ -1971,12 +1971,14 @@ bool EmitterAMD64::emitBTRestores(baseTramp* bt, codeGen &gen)
     return true;
 }
 
-void EmitterAMD64::emitStoreImm(Address addr, int imm, codeGen &gen)
+void EmitterAMD64::emitStoreImm(Address addr, int imm, int size, codeGen &gen)
 {
    if (!isImm64bit(addr) && !isImm64bit(imm)) {
-      emitMovImmToMem(addr, imm, gen);
+      emitMovImmToMem(addr, imm, size, gen);
    }
    else {
+      // Not sized: the one caller, generateOptimizedAssignment, passes only
+      // an address and a value that take the branch above.
       Register r = gen.rs()->allocateRegister(gen);
       gen.markRegDefined(r);
       emitMovImmToReg64(r, addr, true, gen);
