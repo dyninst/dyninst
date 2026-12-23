@@ -247,7 +247,9 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
         auto old{tables.find(block->last())};
         if (old != tables.end()) {
             inst.tableEntryMap.insert(old->second.tableEntryMap.begin(), old->second.tableEntryMap.end());
-            inst.tableStart = std::min(inst.tableStart, old->second.tableStart);
+            // The start stays that of the latest analysis: finalize_jump_tables also uses it as
+            // the end of the table before this one, so a lower start from an analysis without a
+            // bound would cut that table short.
             inst.tableEnd = std::max(inst.tableEnd, old->second.tableEnd);
         }
         tables[block->last()] = inst;
