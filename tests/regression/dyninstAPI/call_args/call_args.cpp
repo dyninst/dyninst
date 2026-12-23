@@ -67,14 +67,24 @@ namespace {
 
   // The mutatee's 'long' variable 'name'. Dyninst takes a variable's size from
   // its type. Without debug information it has no type for the variable and
-  // would write four bytes, so give it one.
-  BPatch_variableExpr *find_long_variable(BPatch &bpatch, BPatch_image *image, char const *name) {
+  // would write four bytes, so give it one: the mutatee's 'long' if it has
+  // debug information, Dyninst's built-in 'long' otherwise.
+  BPatch_variableExpr *find_long_variable(BPatch_image *image, char const *name) {
     BPatch_variableExpr *var = image->findVariable(name);
     if (!var) {
       return nullptr;
     }
-    static BPatch_type *const long_type = bpatch.createScalar("long", sizeof(long));
-    if (!long_type || !var->setType(long_type)) {
+    BPatch_type *const long_type = image->findType("long");
+    if (!long_type) {
+      std::cerr << "No type named long\n";
+      return nullptr;
+    }
+    if (long_type->getSize() != sizeof(long)) {
+      std::cerr << "The type long has " << long_type->getSize() << " bytes, expected "
+                << sizeof(long) << '\n';
+      return nullptr;
+    }
+    if (!var->setType(long_type)) {
       std::cerr << "Cannot set the type of " << name << '\n';
       return nullptr;
     }
@@ -169,7 +179,7 @@ int main(int argc, char **argv) {
 
   BPatch_function *record_and_double = find_function(image, "record_and_double");
   BPatch_function *f1 = find_function(image, "f1");
-  BPatch_variableExpr *kept_minus_double = find_long_variable(bpatch, image, "kept_minus_double");
+  BPatch_variableExpr *kept_minus_double = find_long_variable(image, "kept_minus_double");
   if (!record_and_double || !f1 || !kept_minus_double) {
     std::cerr << "Cannot find record_and_double, f1 or kept_minus_double\n";
     return EXIT_FAILURE;
@@ -190,7 +200,7 @@ int main(int argc, char **argv) {
 
   BPatch_function *record_and_triple = find_function(image, "record_and_triple");
   BPatch_function *f2 = find_function(image, "f2");
-  BPatch_variableExpr *reused_minus_triple = find_long_variable(bpatch, image, "reused_minus_triple");
+  BPatch_variableExpr *reused_minus_triple = find_long_variable(image, "reused_minus_triple");
   if (!record_and_triple || !f2 || !reused_minus_triple) {
     std::cerr << "Cannot find record_and_triple, f2 or reused_minus_triple\n";
     return EXIT_FAILURE;
