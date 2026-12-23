@@ -8,6 +8,7 @@
 #include "SymbolicExpression.h"
 #include "IndirectASTVisitor.h"
 #include "IA_IAPI.h"
+#include "JumpTableBases.h"
 #include "debug_parse.h"
 
 #include "CodeObject.h"
@@ -188,11 +189,15 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
     }
 
     StridedInterval b;
+    // Whether the index slice bounded the index.  The fallbacks below (a one-byte read, or
+    // 256 entries) are guesses that can run past the table.
+    bool boundFromSlice{true};
     if (!variableArguFormat) {
         Slicer indexSlicer(jtfp.indexLoc, jtfp.indexLoc->block(), func, false, false);
 	    JumpTableIndexPred jtip(func, block, jtfp.index, se);
 	    jtip.setSearchForControlFlowDep(true);
 	    slice = indexSlicer.backwardSlice(jtip);
+        boundFromSlice = jtip.findBound;
 
         if (!jtip.findBound && block->obj()->cs()->getArch() != Arch_aarch64) {
 
@@ -222,20 +227,37 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
     inst.jumpTargetExpr = jtfp.jumpTargetExpr;
     inst.memoryReadSize = GetMemoryReadSize(jtfp.memLoc);
     inst.isZeroExtend = IsZeroExtend(jtfp.memLoc);
-    inst.tableStart = inst.tableEnd = 0;
-    inst.indexStride = 0;
     inst.block = block;
-    ReadTable(jtfp.jumpTargetExpr,
-              jtfp.index,
-              b,
-              inst.memoryReadSize,
-              inst.isZeroExtend,
-              jtfp.constAddr,
-              jumpTableOutEdges,
-              inst.tableStart,
-              inst.tableEnd,
-              inst.indexStride,
-              inst.tableEntryMap);
+    auto readTable = [&](bool cutAtNextTable) {
+        jumpTableOutEdges.clear();
+        inst.tableStart = inst.tableEnd = 0;
+        inst.indexStride = 0;
+        inst.tableEntryMap.clear();
+        ReadTable(jtfp.jumpTargetExpr,
+                  jtfp.index,
+                  b,
+                  inst.memoryReadSize,
+                  inst.isZeroExtend,
+                  jtfp.constAddr,
+                  jumpTableOutEdges,
+                  inst.tableStart,
+                  inst.tableEnd,
+                  inst.indexStride,
+                  inst.tableEntryMap,
+                  cutAtNextTable);
+    };
+    readTable(!boundFromSlice);
+    // A bound from the slice can be a wrong exact value: the slice takes a register the call
+    // returns, or a stack slot a callee writes, across the call as unchanged (#2699, #2700).
+    // A bound that reads no entry is wrong, so read the table as without a bound.  That read
+    // has to end at the next table base: where no scan gives the bases it could run into the
+    // next table, and the jump keeps its sink edge instead.
+    if (boundFromSlice && !variableArguFormat && inst.tableEntryMap.empty() &&
+        jumpTableBases(*block->obj()).hasScan()) {
+        parsing_printf(" bound %s reads no entry, scan as without a bound\n", b.format().c_str());
+        b = StridedInterval(1, 0, 255);
+        readTable(true);
+    }
 
     inst.tableEnd += inst.indexStride;
     if (jumpTableOutEdges.size() > 0 && inst.indexStride > 0)
@@ -352,10 +374,13 @@ void IndirectControlFlowAnalyzer::ReadTable(AST::Ptr jumpTargetExpr,
                                             Address &minReadAddress,
                                             Address &maxReadAddress,
                                             int &indexStride,
-                                            std::map<Address, Address>& entries) {
+                                            std::map<Address, Address>& entries,
+                                            bool cutAtNextTable) {
     CodeSource *cs = block->obj()->cs();
+    JumpTableBases const& tableBases{jumpTableBases(*block->obj())};
     set<Address> jumpTargets;
     Address prevReadAddress = 0;
+    Address nextTable{Dyninst::ADDRESS_INVALID};
     auto start = std::max(indexBound.low,0L);
     for (auto v = start; v <= indexBound.high; v += indexBound.stride) {
         JumpTableReadVisitor jtrv(index, v, cs, block->region(), isZeroExtend, memoryReadSize);
@@ -363,6 +388,26 @@ void IndirectControlFlowAnalyzer::ReadTable(AST::Ptr jumpTargetExpr,
        if (jtrv.valid && cs->isCode(jtrv.targetAddress)) {
             if ((cs->getArch() == Arch_x86_64 || cs->getArch() == Arch_riscv64) && FindJunkInstruction(jtrv.targetAddress)) {
                 parsing_printf("WARNING: resolving jump tables leads to junk instruction from %lx\n", jtrv.targetAddress);
+                break;
+            }
+            // Without a bound the read can run into the table that follows this one, whose
+            // entries are relative to its own base, so it ends before the next table base the
+            // code loads (see JumpTableBases).  A bounded read is left alone: code can also
+            // load an address inside a table (a base with the index offset folded in, or a
+            // pointer used as data), and that must not cut a table whose extent is known.
+            if (cutAtNextTable && prevReadAddress == 0) {
+                nextTable = tableBases.next(jtrv.readAddress);
+                // An index offset folded into the read (T[i-1] as -4(base,i,4)) starts the
+                // read below the base the code loads, and the next base above the first read
+                // is then this table's own.  For a table of offsets that base is the target
+                // less the entry; search above it.
+                Address const loadedBase{jtrv.targetAddress - static_cast<Address>(jtrv.readValue)};
+                if (nextTable == loadedBase) {
+                    nextTable = tableBases.next(loadedBase);
+                }
+            }
+            if (nextTable != Dyninst::ADDRESS_INVALID && jtrv.readAddress >= nextTable) {
+                parsing_printf("\t index %ld, table address %lx is the base of another table at %lx, stop\n", v, jtrv.readAddress, nextTable);
                 break;
             }
             if (jtrv.readAddress < minReadAddress || minReadAddress == 0) minReadAddress = jtrv.readAddress;

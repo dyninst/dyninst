@@ -31,6 +31,7 @@
 #define _PARSER_H_
 
 #include "ParseData.h"
+#include "JumpTableBases.h"
 
 #include <set>
 #include <vector>
@@ -82,6 +83,9 @@ namespace Dyninst {
 
             // region data store
             ParseData *_parse_data;
+
+            // where a jump table read without a bound ends
+            JumpTableBases _table_bases;
 
             // All allocated frames
             LockFreeQueue<ParseFrame *> frames;
@@ -193,6 +197,7 @@ namespace Dyninst {
             CFGFactory &factory() const { return _cfgfact; }
 
             CodeObject &obj() { return _obj; }
+            JumpTableBases const &tableBases() const { return _table_bases; }
 
             // removal
             void remove_block(Block *);
