@@ -98,8 +98,6 @@ namespace InstructionAPI {
                 }
                 break;
             case 54:  case 57:  case 58:  case 59:  case 60:   // DS_READ_B32,DS_READ_I8,DS_READ_U8,DS_READ_I16,DS_READ_U16,
-            case 86:  case 87:  case 88:  case 89:   // DS_READ_U8_D16,DS_READ_U8_D16_HI,DS_READ_I8_D16,DS_READ_I8_D16_HI,
-            case 90:  case 91:   // DS_READ_U16_D16,DS_READ_U16_D16_HI,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_DSMEM(0,true,false,1,true);
@@ -172,6 +170,15 @@ namespace InstructionAPI {
                 }
                 if (layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset1"),Result(u8,layout.OFFSET1)),true,false,false);
+                }
+                break;
+            case 86:  case 87:  case 88:  case 89:   // DS_READ_U8_D16,DS_READ_U8_D16_HI,DS_READ_I8_D16,DS_READ_I8_D16_HI,
+            case 90:  case 91:   // DS_READ_U16_D16,DS_READ_U16_D16_HI,
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,true,true);
+                appendOPR_VGPR(layout.ADDR,true,false);
+                appendOPR_DSMEM(0,true,false,1,true);
+                if (layout.OFFSET0 || layout.OFFSET1)  {
+                    insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
                 break;
             case 96:  case 97:  case 98:  case 99:   // DS_ADD_RTN_U64,DS_SUB_RTN_U64,DS_RSUB_RTN_U64,DS_INC_RTN_U64,
@@ -291,9 +298,7 @@ namespace InstructionAPI {
         layout_ENC_FLAT & layout = insn_layout.ENC_FLAT;
         switch (layout.OP)  {
             case 16:  case 17:  case 18:  case 19:   // FLAT_LOAD_UBYTE,FLAT_LOAD_SBYTE,FLAT_LOAD_USHORT,FLAT_LOAD_SSHORT,
-            case 20:  case 32:  case 33:   // FLAT_LOAD_DWORD,FLAT_LOAD_UBYTE_D16,FLAT_LOAD_UBYTE_D16_HI,
-            case 34:  case 35:  case 36:   // FLAT_LOAD_SBYTE_D16,FLAT_LOAD_SBYTE_D16_HI,FLAT_LOAD_SHORT_D16,
-            case 37:   // FLAT_LOAD_SHORT_D16_HI,
+            case 20:   // FLAT_LOAD_DWORD,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
@@ -366,10 +371,20 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
+            case 32:  case 33:  case 34:   // FLAT_LOAD_UBYTE_D16,FLAT_LOAD_UBYTE_D16_HI,FLAT_LOAD_SBYTE_D16,
+            case 35:  case 36:  case 37:   // FLAT_LOAD_SBYTE_D16_HI,FLAT_LOAD_SHORT_D16,FLAT_LOAD_SHORT_D16_HI,
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,true,true);
+                appendOPR_VGPR(layout.ADDR,true,false,2);
+                appendOPR_FLAT_SCRATCH(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
+                appendOPR_SDST_M0(124,true,false,1,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
+                break;
             case 64:  case 66:  case 67:  case 68:   // FLAT_ATOMIC_SWAP,FLAT_ATOMIC_ADD,FLAT_ATOMIC_SUB,FLAT_ATOMIC_SMIN,
             case 69:  case 70:  case 71:  case 72:   // FLAT_ATOMIC_UMIN,FLAT_ATOMIC_SMAX,FLAT_ATOMIC_UMAX,FLAT_ATOMIC_AND,
             case 73:  case 74:  case 75:  case 76:   // FLAT_ATOMIC_OR,FLAT_ATOMIC_XOR,FLAT_ATOMIC_INC,FLAT_ATOMIC_DEC,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false);
                 appendOPR_GPUMEM(0,false,true,1,true);
@@ -380,7 +395,7 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
             case 65:   // FLAT_ATOMIC_CMPSWAP,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,2);
                 appendOPR_GPUMEM(0,false,true,1,true);
@@ -395,7 +410,7 @@ namespace InstructionAPI {
             case 100:  case 101:  case 102:   // FLAT_ATOMIC_SMIN_X2,FLAT_ATOMIC_UMIN_X2,FLAT_ATOMIC_SMAX_X2,
             case 103:  case 104:  case 105:   // FLAT_ATOMIC_UMAX_X2,FLAT_ATOMIC_AND_X2,FLAT_ATOMIC_OR_X2,
             case 106:  case 107:  case 108:   // FLAT_ATOMIC_XOR_X2,FLAT_ATOMIC_INC_X2,FLAT_ATOMIC_DEC_X2,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,2);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0,2);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,2);
                 appendOPR_GPUMEM(0,false,true,2,true);
@@ -406,7 +421,7 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
             case 97:   // FLAT_ATOMIC_CMPSWAP_X2,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,2);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0,2);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,4);
                 appendOPR_GPUMEM(0,false,true,2,true);
@@ -424,9 +439,7 @@ namespace InstructionAPI {
         layout_ENC_FLAT_GLBL & layout = insn_layout.ENC_FLAT_GLBL;
         switch (layout.OP)  {
             case 16:  case 17:  case 18:  case 19:   // GLOBAL_LOAD_UBYTE,GLOBAL_LOAD_SBYTE,GLOBAL_LOAD_USHORT,GLOBAL_LOAD_SSHORT,
-            case 20:  case 32:  case 33:   // GLOBAL_LOAD_DWORD,GLOBAL_LOAD_UBYTE_D16,GLOBAL_LOAD_UBYTE_D16_HI,
-            case 34:  case 35:  case 36:   // GLOBAL_LOAD_SBYTE_D16,GLOBAL_LOAD_SBYTE_D16_HI,GLOBAL_LOAD_SHORT_D16,
-            case 37:   // GLOBAL_LOAD_SHORT_D16_HI,
+            case 20:   // GLOBAL_LOAD_DWORD,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
                 if (layout.SADDR == 0x7f)  {
                     appendOPR_VGPR(layout.ADDR,true,false,2);
@@ -547,11 +560,27 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
+            case 32:  case 33:  case 34:   // GLOBAL_LOAD_UBYTE_D16,GLOBAL_LOAD_UBYTE_D16_HI,GLOBAL_LOAD_SBYTE_D16,
+            case 35:  case 36:  case 37:   // GLOBAL_LOAD_SBYTE_D16_HI,GLOBAL_LOAD_SHORT_D16,GLOBAL_LOAD_SHORT_D16_HI,
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,true,true);
+                if (layout.SADDR == 0x7f)  {
+                    appendOPR_VGPR(layout.ADDR,true,false,2);
+                } else {
+                    appendOPR_VGPR(layout.ADDR,true,false);
+                }
+                if (layout.SADDR != 0x7f)  {
+                    appendOPR_SREG(layout.SADDR,true,false,2);
+                }
+                appendOPR_GPUMEM(0,true,false,1,true);
+                appendOPR_SDST_M0(124,true,false,1,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
+                break;
             case 64:  case 66:  case 67:  case 68:   // GLOBAL_ATOMIC_SWAP,GLOBAL_ATOMIC_ADD,GLOBAL_ATOMIC_SUB,GLOBAL_ATOMIC_SMIN,
             case 69:  case 70:  case 71:  case 72:   // GLOBAL_ATOMIC_UMIN,GLOBAL_ATOMIC_SMAX,GLOBAL_ATOMIC_UMAX,GLOBAL_ATOMIC_AND,
             case 73:  case 74:  case 75:  case 76:   // GLOBAL_ATOMIC_OR,GLOBAL_ATOMIC_XOR,GLOBAL_ATOMIC_INC,GLOBAL_ATOMIC_DEC,
             case 77:  case 78:   // GLOBAL_ATOMIC_ADD_F32,GLOBAL_ATOMIC_PK_ADD_F16,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0);
                 if (layout.SADDR == 0x7f)  {
                     appendOPR_VGPR(layout.ADDR,true,false,2);
                 } else {
@@ -568,7 +597,7 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
             case 65:   // GLOBAL_ATOMIC_CMPSWAP,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0);
                 if (layout.SADDR == 0x7f)  {
                     appendOPR_VGPR(layout.ADDR,true,false,2);
                 } else {
@@ -589,7 +618,7 @@ namespace InstructionAPI {
             case 100:  case 101:  case 102:   // GLOBAL_ATOMIC_SMIN_X2,GLOBAL_ATOMIC_UMIN_X2,GLOBAL_ATOMIC_SMAX_X2,
             case 103:  case 104:  case 105:   // GLOBAL_ATOMIC_UMAX_X2,GLOBAL_ATOMIC_AND_X2,GLOBAL_ATOMIC_OR_X2,
             case 106:  case 107:  case 108:   // GLOBAL_ATOMIC_XOR_X2,GLOBAL_ATOMIC_INC_X2,GLOBAL_ATOMIC_DEC_X2,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,2);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0,2);
                 if (layout.SADDR == 0x7f)  {
                     appendOPR_VGPR(layout.ADDR,true,false,2);
                 } else {
@@ -606,7 +635,7 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
             case 97:   // GLOBAL_ATOMIC_CMPSWAP_X2,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,2);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.GLC != 0,2);
                 if (layout.SADDR == 0x7f)  {
                     appendOPR_VGPR(layout.ADDR,true,false,2);
                 } else {
@@ -630,9 +659,7 @@ namespace InstructionAPI {
         layout_ENC_FLAT_SCRATCH & layout = insn_layout.ENC_FLAT_SCRATCH;
         switch (layout.OP)  {
             case 16:  case 17:  case 18:  case 19:   // SCRATCH_LOAD_UBYTE,SCRATCH_LOAD_SBYTE,SCRATCH_LOAD_USHORT,SCRATCH_LOAD_SSHORT,
-            case 20:  case 32:  case 33:   // SCRATCH_LOAD_DWORD,SCRATCH_LOAD_UBYTE_D16,SCRATCH_LOAD_UBYTE_D16_HI,
-            case 34:  case 35:  case 36:   // SCRATCH_LOAD_SBYTE_D16,SCRATCH_LOAD_SBYTE_D16_HI,SCRATCH_LOAD_SHORT_D16,
-            case 37:   // SCRATCH_LOAD_SHORT_D16_HI,
+            case 20:   // SCRATCH_LOAD_DWORD,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true);
                 if (layout.SADDR == 0x7f)  {
                     appendOPR_VGPR(layout.ADDR,true,false,2);
@@ -761,6 +788,23 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
+            case 32:  case 33:  case 34:   // SCRATCH_LOAD_UBYTE_D16,SCRATCH_LOAD_UBYTE_D16_HI,SCRATCH_LOAD_SBYTE_D16,
+            case 35:  case 36:  case 37:   // SCRATCH_LOAD_SBYTE_D16_HI,SCRATCH_LOAD_SHORT_D16,SCRATCH_LOAD_SHORT_D16_HI,
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDST,true,true);
+                if (layout.SADDR == 0x7f)  {
+                    appendOPR_VGPR(layout.ADDR,true,false,2);
+                } else {
+                    appendOPR_VGPR(layout.ADDR,true,false);
+                }
+                if (layout.SADDR != 0x7f)  {
+                    appendOPR_SREG(layout.SADDR,true,false,2);
+                }
+                appendOPR_FLAT_SCRATCH(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
+                appendOPR_SDST_M0(124,true,false,1,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
+                break;
         }
     }
 
@@ -790,7 +834,7 @@ namespace InstructionAPI {
             case 16:  case 18:  case 19:  case 20:   // IMAGE_ATOMIC_SWAP,IMAGE_ATOMIC_ADD,IMAGE_ATOMIC_SUB,IMAGE_ATOMIC_SMIN,
             case 21:  case 22:  case 23:  case 24:   // IMAGE_ATOMIC_UMIN,IMAGE_ATOMIC_SMAX,IMAGE_ATOMIC_UMAX,IMAGE_ATOMIC_AND,
             case 25:  case 26:  case 27:  case 28:   // IMAGE_ATOMIC_OR,IMAGE_ATOMIC_XOR,IMAGE_ATOMIC_INC,IMAGE_ATOMIC_DEC,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true,4);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,layout.GLC != 0,4);
                 appendOPR_VGPR(layout.VADDR,true,false,4);
                 appendOPR_SREG(layout.SRSRC,true,false,8);
                 appendOPR_GPUMEM(0,false,true,1,true);
@@ -798,7 +842,7 @@ namespace InstructionAPI {
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
                 break;
             case 17:   // IMAGE_ATOMIC_CMPSWAP,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,layout.GLC != 0);
                 appendOPR_VGPR(layout.VADDR,true,false,4);
                 appendOPR_SREG(layout.SRSRC,true,false,8);
                 appendOPR_GPUMEM(0,false,true,1,true);
@@ -940,8 +984,6 @@ namespace InstructionAPI {
         switch (layout.OP)  {
             case 0:  case 8:  case 16:   // BUFFER_LOAD_FORMAT_X,BUFFER_LOAD_FORMAT_D16_X,BUFFER_LOAD_UBYTE,
             case 17:  case 18:  case 19:  case 20:   // BUFFER_LOAD_SBYTE,BUFFER_LOAD_USHORT,BUFFER_LOAD_SSHORT,BUFFER_LOAD_DWORD,
-            case 32:  case 33:  case 34:   // BUFFER_LOAD_UBYTE_D16,BUFFER_LOAD_UBYTE_D16_HI,BUFFER_LOAD_SBYTE_D16,
-            case 35:  case 36:  case 37:   // BUFFER_LOAD_SBYTE_D16_HI,BUFFER_LOAD_SHORT_D16,BUFFER_LOAD_SHORT_D16_HI,
             case 38:   // BUFFER_LOAD_FORMAT_D16_HI_X,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true);
                 if (layout.IDXEN || layout.OFFEN)  {
@@ -1280,6 +1322,31 @@ namespace InstructionAPI {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,layout.OFFSET)),true,false,false);
                 }
                 break;
+            case 32:  case 33:  case 34:   // BUFFER_LOAD_UBYTE_D16,BUFFER_LOAD_UBYTE_D16_HI,BUFFER_LOAD_SBYTE_D16,
+            case 35:  case 36:  case 37:   // BUFFER_LOAD_SBYTE_D16_HI,BUFFER_LOAD_SHORT_D16,BUFFER_LOAD_SHORT_D16_HI,
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,true);
+                if (layout.IDXEN || layout.OFFEN)  {
+                    appendOPR_VGPR(layout.VADDR,true,false);
+                } else if (layout.OFFSET)  {
+                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::off,1),false,false,false);
+                }
+                if (layout.IDXEN && layout.OFFEN)  {
+                    appendOPR_VGPR(layout.VADDR+1,true,false);
+                }
+                appendOPR_SREG(layout.SRSRC,true,false,4);
+                appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
+                appendOPR_GPUMEM(0,true,false,1,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
+                if (layout.IDXEN)  {
+                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::idxen,1),false,false,false);
+                }
+                if (layout.OFFEN)  {
+                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::offen,1),false,false,false);
+                }
+                if (layout.OFFSET)  {
+                    insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,layout.OFFSET)),true,false,false);
+                }
+                break;
             case 40:  case 41:  case 62:  case 63:   // BUFFER_WBL2,BUFFER_INVL2,BUFFER_WBINVL1,BUFFER_WBINVL1_VOL,
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
@@ -1310,7 +1377,7 @@ namespace InstructionAPI {
             case 69:  case 70:  case 71:  case 72:   // BUFFER_ATOMIC_UMIN,BUFFER_ATOMIC_SMAX,BUFFER_ATOMIC_UMAX,BUFFER_ATOMIC_AND,
             case 73:  case 74:  case 75:  case 76:   // BUFFER_ATOMIC_OR,BUFFER_ATOMIC_XOR,BUFFER_ATOMIC_INC,BUFFER_ATOMIC_DEC,
             case 77:  case 78:   // BUFFER_ATOMIC_ADD_F32,BUFFER_ATOMIC_PK_ADD_F16,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,layout.GLC != 0);
                 if (layout.IDXEN || layout.OFFEN)  {
                     appendOPR_VGPR(layout.VADDR,true,false);
                 } else if (layout.OFFSET)  {
@@ -1335,7 +1402,7 @@ namespace InstructionAPI {
                 }
                 break;
             case 65:   // BUFFER_ATOMIC_CMPSWAP,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true,2);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,layout.GLC != 0,2);
                 if (layout.IDXEN || layout.OFFEN)  {
                     appendOPR_VGPR(layout.VADDR,true,false);
                 } else if (layout.OFFSET)  {
@@ -1364,7 +1431,7 @@ namespace InstructionAPI {
             case 100:  case 101:  case 102:   // BUFFER_ATOMIC_SMIN_X2,BUFFER_ATOMIC_UMIN_X2,BUFFER_ATOMIC_SMAX_X2,
             case 103:  case 104:  case 105:   // BUFFER_ATOMIC_UMAX_X2,BUFFER_ATOMIC_AND_X2,BUFFER_ATOMIC_OR_X2,
             case 106:  case 107:  case 108:   // BUFFER_ATOMIC_XOR_X2,BUFFER_ATOMIC_INC_X2,BUFFER_ATOMIC_DEC_X2,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true,2);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,layout.GLC != 0,2);
                 if (layout.IDXEN || layout.OFFEN)  {
                     appendOPR_VGPR(layout.VADDR,true,false);
                 } else if (layout.OFFSET)  {
@@ -1389,7 +1456,7 @@ namespace InstructionAPI {
                 }
                 break;
             case 97:   // BUFFER_ATOMIC_CMPSWAP_X2,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true,4);
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,layout.GLC != 0,4);
                 if (layout.IDXEN || layout.OFFEN)  {
                     appendOPR_VGPR(layout.VADDR,true,false);
                 } else if (layout.OFFSET)  {
@@ -1560,7 +1627,7 @@ namespace InstructionAPI {
             case 68:  case 69:  case 70:   // S_BUFFER_ATOMIC_SMIN,S_BUFFER_ATOMIC_UMIN,S_BUFFER_ATOMIC_SMAX,
             case 71:  case 72:  case 73:   // S_BUFFER_ATOMIC_UMAX,S_BUFFER_ATOMIC_AND,S_BUFFER_ATOMIC_OR,
             case 74:  case 75:  case 76:   // S_BUFFER_ATOMIC_XOR,S_BUFFER_ATOMIC_INC,S_BUFFER_ATOMIC_DEC,
-                appendOPR_SREG(layout.SDATA,false,true);
+                appendOPR_SREG(layout.SDATA,true,layout.GLC != 0);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
@@ -1570,13 +1637,13 @@ namespace InstructionAPI {
             case 102:  case 103:  case 104:   // S_BUFFER_ATOMIC_SMAX_X2,S_BUFFER_ATOMIC_UMAX_X2,S_BUFFER_ATOMIC_AND_X2,
             case 105:  case 106:  case 107:   // S_BUFFER_ATOMIC_OR_X2,S_BUFFER_ATOMIC_XOR_X2,S_BUFFER_ATOMIC_INC_X2,
             case 108:   // S_BUFFER_ATOMIC_DEC_X2,
-                appendOPR_SREG(layout.SDATA,false,true,2);
+                appendOPR_SREG(layout.SDATA,true,layout.GLC != 0,2);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
             case 97:   // S_BUFFER_ATOMIC_CMPSWAP_X2,
-                appendOPR_SREG(layout.SDATA,false,true,4);
+                appendOPR_SREG(layout.SDATA,true,layout.GLC != 0,4);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
@@ -1584,7 +1651,7 @@ namespace InstructionAPI {
             case 128:  case 130:  case 131:  case 132:   // S_ATOMIC_SWAP,S_ATOMIC_ADD,S_ATOMIC_SUB,S_ATOMIC_SMIN,
             case 133:  case 134:  case 135:  case 136:   // S_ATOMIC_UMIN,S_ATOMIC_SMAX,S_ATOMIC_UMAX,S_ATOMIC_AND,
             case 137:  case 138:  case 139:  case 140:   // S_ATOMIC_OR,S_ATOMIC_XOR,S_ATOMIC_INC,S_ATOMIC_DEC,
-                appendOPR_SREG(layout.SDATA,false,true);
+                appendOPR_SREG(layout.SDATA,true,layout.GLC != 0);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
@@ -1593,13 +1660,13 @@ namespace InstructionAPI {
             case 164:  case 165:  case 166:  case 167:   // S_ATOMIC_SMIN_X2,S_ATOMIC_UMIN_X2,S_ATOMIC_SMAX_X2,S_ATOMIC_UMAX_X2,
             case 168:  case 169:  case 170:  case 171:   // S_ATOMIC_AND_X2,S_ATOMIC_OR_X2,S_ATOMIC_XOR_X2,S_ATOMIC_INC_X2,
             case 172:   // S_ATOMIC_DEC_X2,
-                appendOPR_SREG(layout.SDATA,false,true,2);
+                appendOPR_SREG(layout.SDATA,true,layout.GLC != 0,2);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
                 break;
             case 161:   // S_ATOMIC_CMPSWAP_X2,
-                appendOPR_SREG(layout.SDATA,false,true,4);
+                appendOPR_SREG(layout.SDATA,true,layout.GLC != 0,4);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx90a::lgkmcnt,0,16),true,true,true);
@@ -1612,8 +1679,7 @@ namespace InstructionAPI {
         layout_ENC_SOP1 & layout = insn_layout.ENC_SOP1;
         switch (layout.OP)  {
             case 0:  case 8:  case 14:  case 16:  case 18:   // S_MOV_B32,S_BREV_B32,S_FF0_I32_B32,S_FF1_I32_B32,S_FLBIT_I32_B32,
-            case 20:  case 22:  case 23:  case 24:   // S_FLBIT_I32,S_SEXT_I32_I8,S_SEXT_I32_I16,S_BITSET0_B32,
-            case 26:   // S_BITSET1_B32,
+            case 20:  case 22:  case 23:   // S_FLBIT_I32,S_SEXT_I32_I8,S_SEXT_I32_I16,
                 appendOPR_SDST(layout.SDST,false,true);
                 appendOPR_SSRC(layout.SSRC0,true,false);
                 break;
@@ -1622,12 +1688,12 @@ namespace InstructionAPI {
                 appendOPR_SSRC(layout.SSRC0,true,false,2);
                 break;
             case 2:   // S_CMOV_B32,
-                appendOPR_SDST(layout.SDST,false,true);
+                appendOPR_SDST(layout.SDST,true,true);
                 appendOPR_SSRC(layout.SSRC0,true,false);
                 appendOPR_SSRC_SPECIAL_SCC(253,true,false,1,true);
                 break;
             case 3:   // S_CMOV_B64,
-                appendOPR_SDST(layout.SDST,false,true,2);
+                appendOPR_SDST(layout.SDST,true,true,2);
                 appendOPR_SSRC(layout.SSRC0,true,false,2);
                 appendOPR_SSRC_SPECIAL_SCC(253,true,false,1,true);
                 break;
@@ -1651,8 +1717,12 @@ namespace InstructionAPI {
                 appendOPR_SDST(layout.SDST,false,true);
                 appendOPR_SSRC(layout.SSRC0,true,false,2);
                 break;
-            case 25:  case 27:  case 55:   // S_BITSET0_B64,S_BITSET1_B64,S_BITREPLICATE_B64_B32,
-                appendOPR_SDST(layout.SDST,false,true,2);
+            case 24:  case 26:   // S_BITSET0_B32,S_BITSET1_B32,
+                appendOPR_SDST(layout.SDST,true,true);
+                appendOPR_SSRC(layout.SSRC0,true,false);
+                break;
+            case 25:  case 27:   // S_BITSET0_B64,S_BITSET1_B64,
+                appendOPR_SDST(layout.SDST,true,true,2);
                 appendOPR_SSRC(layout.SSRC0,true,false);
                 break;
             case 28:   // S_GETPC_B64,
@@ -1717,6 +1787,10 @@ namespace InstructionAPI {
                 appendOPR_SDST_M0(124,false,true,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 break;
+            case 55:   // S_BITREPLICATE_B64_B32,
+                appendOPR_SDST(layout.SDST,false,true,2);
+                appendOPR_SSRC(layout.SSRC0,true,false);
+                break;
         }
     }
 
@@ -1726,23 +1800,21 @@ namespace InstructionAPI {
         switch (layout.OP)  {
             case 0:  case 8:  case 14:  case 15:  case 16:   // S_MOV_B32,S_BREV_B32,S_FF0_I32_B32,S_FF0_I32_B64,S_FF1_I32_B32,
             case 17:  case 18:  case 19:  case 20:   // S_FF1_I32_B64,S_FLBIT_I32_B32,S_FLBIT_I32_B64,S_FLBIT_I32,
-            case 21:  case 22:  case 23:  case 24:   // S_FLBIT_I32_I64,S_SEXT_I32_I8,S_SEXT_I32_I16,S_BITSET0_B32,
-            case 26:   // S_BITSET1_B32,
+            case 21:  case 22:  case 23:   // S_FLBIT_I32_I64,S_SEXT_I32_I8,S_SEXT_I32_I16,
                 appendOPR_SDST(layout.SDST,false,true);
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 break;
-            case 1:  case 9:  case 25:  case 27:   // S_MOV_B64,S_BREV_B64,S_BITSET0_B64,S_BITSET1_B64,
-            case 55:   // S_BITREPLICATE_B64_B32,
+            case 1:  case 9:  case 55:   // S_MOV_B64,S_BREV_B64,S_BITREPLICATE_B64_B32,
                 appendOPR_SDST(layout.SDST,false,true,2);
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 break;
             case 2:   // S_CMOV_B32,
-                appendOPR_SDST(layout.SDST,false,true);
+                appendOPR_SDST(layout.SDST,true,true);
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 appendOPR_SSRC_SPECIAL_SCC(253,true,false,1,true);
                 break;
             case 3:   // S_CMOV_B64,
-                appendOPR_SDST(layout.SDST,false,true,2);
+                appendOPR_SDST(layout.SDST,true,true,2);
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 appendOPR_SSRC_SPECIAL_SCC(253,true,false,1,true);
                 break;
@@ -1756,6 +1828,14 @@ namespace InstructionAPI {
                 appendOPR_SDST(layout.SDST,false,true,2);
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 appendOPR_SSRC_SPECIAL_SCC(253,false,true,1,true);
+                break;
+            case 24:  case 26:   // S_BITSET0_B32,S_BITSET1_B32,
+                appendOPR_SDST(layout.SDST,true,true);
+                insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
+                break;
+            case 25:  case 27:   // S_BITSET0_B64,S_BITSET1_B64,
+                appendOPR_SDST(layout.SDST,true,true,2);
+                insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 break;
             case 32:  case 33:  case 34:  case 35:   // S_AND_SAVEEXEC_B64,S_OR_SAVEEXEC_B64,S_XOR_SAVEEXEC_B64,S_ANDN2_SAVEEXEC_B64,
             case 36:  case 37:  case 38:   // S_ORN2_SAVEEXEC_B64,S_NAND_SAVEEXEC_B64,S_NOR_SAVEEXEC_B64,
@@ -2181,12 +2261,12 @@ namespace InstructionAPI {
     {
         layout_ENC_SOPK & layout = insn_layout.ENC_SOPK;
         switch (layout.OP)  {
-            case 0:  case 15:   // S_MOVK_I32,S_MULK_I32,
+            case 0:   // S_MOVK_I32,
                 appendOPR_SDST(layout.SDST,false,true);
                 appendOPR_SIMM16(layout.SIMM16,true,false);
                 break;
             case 1:   // S_CMOVK_I32,
-                appendOPR_SDST(layout.SDST,false,true);
+                appendOPR_SDST(layout.SDST,true,true);
                 appendOPR_SIMM16(layout.SIMM16,true,false);
                 appendOPR_SSRC_SPECIAL_SCC(253,true,false,1,true);
                 break;
@@ -2198,9 +2278,13 @@ namespace InstructionAPI {
                 appendOPR_SSRC_SPECIAL_SCC(253,false,true,1,true);
                 break;
             case 14:   // S_ADDK_I32,
-                appendOPR_SDST(layout.SDST,false,true);
+                appendOPR_SDST(layout.SDST,true,true);
                 appendOPR_SIMM16(layout.SIMM16,true,false);
                 appendOPR_SSRC_SPECIAL_SCC(253,false,true,1,true);
+                break;
+            case 15:   // S_MULK_I32,
+                appendOPR_SDST(layout.SDST,true,true);
+                appendOPR_SIMM16(layout.SIMM16,true,false);
                 break;
             case 16:   // S_CBRANCH_I_FORK,
                 appendOPR_SDST(layout.SDST,true,false,2);
@@ -2349,8 +2433,8 @@ namespace InstructionAPI {
                 appendOPR_SRC(layout.SRC0,true,false,2);
                 break;
             case 81:   // V_SWAP_B32,
-                appendOPR_VGPR(layout.VDST,false,true);
-                appendOPR_SRC_VGPR(layout.SRC0,false,true);
+                appendOPR_VGPR(layout.VDST,true,true);
+                appendOPR_SRC_VGPR(layout.SRC0,true,true);
                 break;
             case 82:   // V_ACCVGPR_MOV_B32,
                 appendOPR_ACCVGPR(layout.VDST,false,true);
@@ -2506,8 +2590,8 @@ namespace InstructionAPI {
                 appendOPR_SRC_NOLIT(layout.SRC0,true,false,2);
                 break;
             case 401:   // V_SWAP_B32,
-                appendOPR_VGPR(layout.VDST,false,true);
-                appendOPR_SRC_VGPR(layout.SRC0,false,true);
+                appendOPR_VGPR(layout.VDST,true,true);
+                appendOPR_SRC_VGPR(layout.SRC0,true,true);
                 break;
             case 402:   // V_ACCVGPR_MOV_B32,
                 appendOPR_ACCVGPR(layout.VDST,false,true);
@@ -2522,24 +2606,21 @@ namespace InstructionAPI {
             case 257:  case 258:  case 259:  case 261:  case 262:   // V_ADD_F32,V_SUB_F32,V_SUBREV_F32,V_MUL_F32,V_MUL_I32_I24,
             case 263:  case 264:  case 265:  case 266:   // V_MUL_HI_I32_I24,V_MUL_U32_U24,V_MUL_HI_U32_U24,V_MIN_F32,
             case 267:  case 268:  case 269:  case 270:  case 271:   // V_MAX_F32,V_MIN_I32,V_MAX_I32,V_MIN_U32,V_MAX_U32,
-            case 275:  case 276:  case 277:  case 278:  case 287:   // V_AND_B32,V_OR_B32,V_XOR_B32,V_MAC_F32,V_ADD_F16,
-            case 288:  case 290:  case 291:  case 294:  case 295:   // V_SUB_F16,V_MUL_F16,V_MAC_F16,V_ADD_U16,V_SUB_U16,
-            case 297:  case 301:  case 302:  case 303:  case 304:   // V_MUL_LO_U16,V_MAX_F16,V_MIN_F16,V_MAX_U16,V_MAX_I16,
-            case 305:  case 306:  case 307:  case 308:  case 309:   // V_MIN_U16,V_MIN_I16,V_LDEXP_F16,V_ADD_U32,V_SUB_U32,
-            case 311:  case 312:  case 313:  case 314:   // V_DOT2C_F32_F16,V_DOT2C_I32_I16,V_DOT4C_I32_I8,V_DOT8C_I32_I4,
-            case 315:  case 316:  case 317:  case 496:   // V_FMAC_F32,V_PK_FMAC_F16,V_XNOR_B32,V_CVT_PKACCUM_U8_F32,
-            case 645:  case 646:  case 647:  case 648:   // V_MUL_LO_U32,V_MUL_HI_U32,V_MUL_HI_I32,V_LDEXP_F32,
-            case 651:  case 652:  case 653:  case 659:   // V_BCNT_U32_B32,V_MBCNT_LO_U32_B32,V_MBCNT_HI_U32_B32,V_BFM_B32,
-            case 660:  case 661:  case 662:   // V_CVT_PKNORM_I16_F32,V_CVT_PKNORM_U16_F32,V_CVT_PKRTZ_F16_F32,
-            case 663:  case 664:  case 665:   // V_CVT_PK_U16_U32,V_CVT_PK_I16_I32,V_CVT_PKNORM_I16_F16,
-            case 666:  case 668:  case 669:  case 670:  case 671:   // V_CVT_PKNORM_U16_F16,V_ADD_I32,V_SUB_I32,V_ADD_I16,V_SUB_I16,
-            case 672:  case 673:   // V_PACK_B32_F16,V_MUL_LEGACY_F32,
+            case 275:  case 276:  case 277:  case 287:  case 288:   // V_AND_B32,V_OR_B32,V_XOR_B32,V_ADD_F16,V_SUB_F16,
+            case 290:  case 294:  case 295:  case 297:  case 301:   // V_MUL_F16,V_ADD_U16,V_SUB_U16,V_MUL_LO_U16,V_MAX_F16,
+            case 302:  case 303:  case 304:  case 305:  case 306:   // V_MIN_F16,V_MAX_U16,V_MAX_I16,V_MIN_U16,V_MIN_I16,
+            case 307:  case 308:  case 309:  case 317:  case 645:   // V_LDEXP_F16,V_ADD_U32,V_SUB_U32,V_XNOR_B32,V_MUL_LO_U32,
+            case 646:  case 647:  case 648:  case 651:   // V_MUL_HI_U32,V_MUL_HI_I32,V_LDEXP_F32,V_BCNT_U32_B32,
+            case 652:  case 653:  case 659:  case 660:   // V_MBCNT_LO_U32_B32,V_MBCNT_HI_U32_B32,V_BFM_B32,V_CVT_PKNORM_I16_F32,
+            case 661:  case 662:  case 663:   // V_CVT_PKNORM_U16_F32,V_CVT_PKRTZ_F16_F32,V_CVT_PK_U16_U32,
+            case 664:  case 665:  case 666:  case 668:   // V_CVT_PK_I16_I32,V_CVT_PKNORM_I16_F16,V_CVT_PKNORM_U16_F16,V_ADD_I32,
+            case 669:  case 670:  case 671:  case 672:  case 673:   // V_SUB_I32,V_ADD_I16,V_SUB_I16,V_PACK_B32_F16,V_MUL_LEGACY_F32,
                 appendOPR_VGPR(layout.VDST,false,true);
                 appendOPR_SRC_NOLIT(layout.SRC0,true,false);
                 appendOPR_SRC_SIMPLE(layout.SRC1,true,false);
                 break;
-            case 260:  case 640:  case 641:  case 642:  case 643:   // V_FMAC_F64,V_ADD_F64,V_MUL_F64,V_MIN_F64,V_MAX_F64,
-                appendOPR_VGPR(layout.VDST,false,true,2);
+            case 260:   // V_FMAC_F64,
+                appendOPR_VGPR(layout.VDST,true,true,2);
                 appendOPR_SRC_NOLIT(layout.SRC0,true,false,2);
                 appendOPR_SRC_SIMPLE(layout.SRC1,true,false,2);
                 break;
@@ -2548,6 +2629,13 @@ namespace InstructionAPI {
             case 310:   // V_SUBREV_U32,
                 appendOPR_VGPR(layout.VDST,false,true);
                 appendOPR_SRC_SIMPLE(layout.SRC0,true,false);
+                appendOPR_SRC_SIMPLE(layout.SRC1,true,false);
+                break;
+            case 278:  case 291:  case 311:  case 312:   // V_MAC_F32,V_MAC_F16,V_DOT2C_F32_F16,V_DOT2C_I32_I16,
+            case 313:  case 314:  case 315:  case 316:   // V_DOT4C_I32_I8,V_DOT8C_I32_I4,V_FMAC_F32,V_PK_FMAC_F16,
+            case 496:   // V_CVT_PKACCUM_U8_F32,
+                appendOPR_VGPR(layout.VDST,true,true);
+                appendOPR_SRC_NOLIT(layout.SRC0,true,false);
                 appendOPR_SRC_SIMPLE(layout.SRC1,true,false);
                 break;
             case 448:  case 449:  case 450:  case 451:   // V_MAD_LEGACY_F32,V_MAD_F32,V_MAD_I32_I24,V_MAD_U32_U24,
@@ -2600,6 +2688,11 @@ namespace InstructionAPI {
                 appendOPR_SRC_SIMPLE(layout.SRC1,true,false);
                 appendOPR_SRC_VGPR(layout.SRC2,true,false,4);
                 break;
+            case 640:  case 641:  case 642:  case 643:   // V_ADD_F64,V_MUL_F64,V_MIN_F64,V_MAX_F64,
+                appendOPR_VGPR(layout.VDST,false,true,2);
+                appendOPR_SRC_NOLIT(layout.SRC0,true,false,2);
+                appendOPR_SRC_SIMPLE(layout.SRC1,true,false,2);
+                break;
             case 644:  case 658:   // V_LDEXP_F64,V_TRIG_PREOP_F64,
                 appendOPR_VGPR(layout.VDST,false,true,2);
                 appendOPR_SRC_NOLIT(layout.SRC0,true,false,2);
@@ -2611,7 +2704,7 @@ namespace InstructionAPI {
                 appendOPR_SSRC_LANESEL(layout.SRC1,true,false);
                 break;
             case 650:   // V_WRITELANE_B32,
-                appendOPR_VGPR(layout.VDST,false,true);
+                appendOPR_VGPR(layout.VDST,true,true);
                 appendOPR_SSRC_NOLIT(layout.SRC0,true,false);
                 appendOPR_SSRC_LANESEL(layout.SRC1,true,false);
                 break;
@@ -2713,18 +2806,16 @@ namespace InstructionAPI {
             case 1:  case 2:  case 3:  case 5:  case 6:   // V_ADD_F32,V_SUB_F32,V_SUBREV_F32,V_MUL_F32,V_MUL_I32_I24,
             case 7:  case 8:  case 9:  case 10:  case 11:   // V_MUL_HI_I32_I24,V_MUL_U32_U24,V_MUL_HI_U32_U24,V_MIN_F32,V_MAX_F32,
             case 12:  case 13:  case 14:  case 15:  case 19:   // V_MIN_I32,V_MAX_I32,V_MIN_U32,V_MAX_U32,V_AND_B32,
-            case 20:  case 21:  case 22:  case 31:  case 32:   // V_OR_B32,V_XOR_B32,V_MAC_F32,V_ADD_F16,V_SUB_F16,
-            case 34:  case 35:  case 38:  case 39:  case 41:   // V_MUL_F16,V_MAC_F16,V_ADD_U16,V_SUB_U16,V_MUL_LO_U16,
-            case 45:  case 46:  case 47:  case 48:  case 49:   // V_MAX_F16,V_MIN_F16,V_MAX_U16,V_MAX_I16,V_MIN_U16,
-            case 50:  case 51:  case 52:  case 53:  case 55:   // V_MIN_I16,V_LDEXP_F16,V_ADD_U32,V_SUB_U32,V_DOT2C_F32_F16,
-            case 56:  case 57:  case 58:  case 59:   // V_DOT2C_I32_I16,V_DOT4C_I32_I8,V_DOT8C_I32_I4,V_FMAC_F32,
-            case 60:  case 61:   // V_PK_FMAC_F16,V_XNOR_B32,
+            case 20:  case 21:  case 31:  case 32:  case 34:   // V_OR_B32,V_XOR_B32,V_ADD_F16,V_SUB_F16,V_MUL_F16,
+            case 38:  case 39:  case 41:  case 45:  case 46:   // V_ADD_U16,V_SUB_U16,V_MUL_LO_U16,V_MAX_F16,V_MIN_F16,
+            case 47:  case 48:  case 49:  case 50:  case 51:   // V_MAX_U16,V_MAX_I16,V_MIN_U16,V_MIN_I16,V_LDEXP_F16,
+            case 52:  case 53:  case 61:   // V_ADD_U32,V_SUB_U32,V_XNOR_B32,
                 appendOPR_VGPR(layout.VDST,false,true);
                 appendOPR_SRC(layout.SRC0,true,false);
                 appendOPR_VGPR(layout.VSRC1,true,false);
                 break;
             case 4:   // V_FMAC_F64,
-                appendOPR_VGPR(layout.VDST,false,true,2);
+                appendOPR_VGPR(layout.VDST,true,true,2);
                 appendOPR_SRC(layout.SRC0,true,false,2);
                 appendOPR_VGPR(layout.VSRC1,true,false,2);
                 break;
@@ -2732,6 +2823,12 @@ namespace InstructionAPI {
             case 42:  case 43:  case 44:  case 54:   // V_LSHLREV_B16,V_LSHRREV_B16,V_ASHRREV_I16,V_SUBREV_U32,
                 appendOPR_VGPR(layout.VDST,false,true);
                 appendOPR_SRC_NOLDS(layout.SRC0,true,false);
+                appendOPR_VGPR(layout.VSRC1,true,false);
+                break;
+            case 22:  case 35:  case 55:  case 56:  case 57:   // V_MAC_F32,V_MAC_F16,V_DOT2C_F32_F16,V_DOT2C_I32_I16,V_DOT4C_I32_I8,
+            case 58:  case 59:  case 60:   // V_DOT8C_I32_I4,V_FMAC_F32,V_PK_FMAC_F16,
+                appendOPR_VGPR(layout.VDST,true,true);
+                appendOPR_SRC(layout.SRC0,true,false);
                 appendOPR_VGPR(layout.VSRC1,true,false);
                 break;
             case 25:  case 26:   // V_ADD_CO_U32,V_SUB_CO_U32,
@@ -2777,20 +2874,25 @@ namespace InstructionAPI {
             case 7:  case 8:  case 9:  case 10:  case 11:   // V_MUL_HI_I32_I24,V_MUL_U32_U24,V_MUL_HI_U32_U24,V_MIN_F32,V_MAX_F32,
             case 12:  case 13:  case 14:  case 15:  case 16:   // V_MIN_I32,V_MAX_I32,V_MIN_U32,V_MAX_U32,V_LSHRREV_B32,
             case 17:  case 18:  case 19:  case 20:  case 21:   // V_ASHRREV_I32,V_LSHLREV_B32,V_AND_B32,V_OR_B32,V_XOR_B32,
-            case 22:  case 31:  case 32:  case 33:  case 34:   // V_MAC_F32,V_ADD_F16,V_SUB_F16,V_SUBREV_F16,V_MUL_F16,
-            case 35:  case 38:  case 39:  case 40:  case 41:   // V_MAC_F16,V_ADD_U16,V_SUB_U16,V_SUBREV_U16,V_MUL_LO_U16,
-            case 42:  case 43:  case 44:  case 45:  case 46:   // V_LSHLREV_B16,V_LSHRREV_B16,V_ASHRREV_I16,V_MAX_F16,V_MIN_F16,
-            case 47:  case 48:  case 49:  case 50:  case 51:   // V_MAX_U16,V_MAX_I16,V_MIN_U16,V_MIN_I16,V_LDEXP_F16,
-            case 52:  case 53:  case 54:  case 55:  case 56:   // V_ADD_U32,V_SUB_U32,V_SUBREV_U32,V_DOT2C_F32_F16,V_DOT2C_I32_I16,
-            case 57:  case 58:  case 59:  case 60:  case 61:   // V_DOT4C_I32_I8,V_DOT8C_I32_I4,V_FMAC_F32,V_PK_FMAC_F16,V_XNOR_B32,
+            case 31:  case 32:  case 33:  case 34:  case 38:   // V_ADD_F16,V_SUB_F16,V_SUBREV_F16,V_MUL_F16,V_ADD_U16,
+            case 39:  case 40:  case 41:  case 42:  case 43:   // V_SUB_U16,V_SUBREV_U16,V_MUL_LO_U16,V_LSHLREV_B16,V_LSHRREV_B16,
+            case 44:  case 45:  case 46:  case 47:  case 48:   // V_ASHRREV_I16,V_MAX_F16,V_MIN_F16,V_MAX_U16,V_MAX_I16,
+            case 49:  case 50:  case 51:  case 52:  case 53:   // V_MIN_U16,V_MIN_I16,V_LDEXP_F16,V_ADD_U32,V_SUB_U32,
+            case 54:  case 61:   // V_SUBREV_U32,V_XNOR_B32,
                 appendOPR_VGPR(layout.VDST,false,true);
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 appendOPR_VGPR(layout.VSRC1,true,false);
                 break;
             case 4:   // V_FMAC_F64,
-                appendOPR_VGPR(layout.VDST,false,true,2);
+                appendOPR_VGPR(layout.VDST,true,true,2);
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 appendOPR_VGPR(layout.VSRC1,true,false,2);
+                break;
+            case 22:  case 35:  case 55:  case 56:  case 57:   // V_MAC_F32,V_MAC_F16,V_DOT2C_F32_F16,V_DOT2C_I32_I16,V_DOT4C_I32_I8,
+            case 58:  case 59:  case 60:   // V_DOT8C_I32_I4,V_FMAC_F32,V_PK_FMAC_F16,
+                appendOPR_VGPR(layout.VDST,true,true);
+                insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
+                appendOPR_VGPR(layout.VSRC1,true,false);
                 break;
             case 23:  case 36:   // V_MADMK_F32,V_MADMK_F16,
                 if (COND_VOP2_INST_LITERAL_default(insn_long))  {
@@ -2850,20 +2952,25 @@ namespace InstructionAPI {
             case 7:  case 8:  case 9:  case 10:  case 11:   // V_MUL_HI_I32_I24,V_MUL_U32_U24,V_MUL_HI_U32_U24,V_MIN_F32,V_MAX_F32,
             case 12:  case 13:  case 14:  case 15:  case 16:   // V_MIN_I32,V_MAX_I32,V_MIN_U32,V_MAX_U32,V_LSHRREV_B32,
             case 17:  case 18:  case 19:  case 20:  case 21:   // V_ASHRREV_I32,V_LSHLREV_B32,V_AND_B32,V_OR_B32,V_XOR_B32,
-            case 22:  case 31:  case 32:  case 33:  case 34:   // V_MAC_F32,V_ADD_F16,V_SUB_F16,V_SUBREV_F16,V_MUL_F16,
-            case 35:  case 38:  case 39:  case 40:  case 41:   // V_MAC_F16,V_ADD_U16,V_SUB_U16,V_SUBREV_U16,V_MUL_LO_U16,
-            case 42:  case 43:  case 44:  case 45:  case 46:   // V_LSHLREV_B16,V_LSHRREV_B16,V_ASHRREV_I16,V_MAX_F16,V_MIN_F16,
-            case 47:  case 48:  case 49:  case 50:  case 51:   // V_MAX_U16,V_MAX_I16,V_MIN_U16,V_MIN_I16,V_LDEXP_F16,
-            case 52:  case 53:  case 54:  case 55:  case 56:   // V_ADD_U32,V_SUB_U32,V_SUBREV_U32,V_DOT2C_F32_F16,V_DOT2C_I32_I16,
-            case 57:  case 58:  case 59:  case 60:  case 61:   // V_DOT4C_I32_I8,V_DOT8C_I32_I4,V_FMAC_F32,V_PK_FMAC_F16,V_XNOR_B32,
+            case 31:  case 32:  case 33:  case 34:  case 38:   // V_ADD_F16,V_SUB_F16,V_SUBREV_F16,V_MUL_F16,V_ADD_U16,
+            case 39:  case 40:  case 41:  case 42:  case 43:   // V_SUB_U16,V_SUBREV_U16,V_MUL_LO_U16,V_LSHLREV_B16,V_LSHRREV_B16,
+            case 44:  case 45:  case 46:  case 47:  case 48:   // V_ASHRREV_I16,V_MAX_F16,V_MIN_F16,V_MAX_U16,V_MAX_I16,
+            case 49:  case 50:  case 51:  case 52:  case 53:   // V_MIN_U16,V_MIN_I16,V_LDEXP_F16,V_ADD_U32,V_SUB_U32,
+            case 54:  case 61:   // V_SUBREV_U32,V_XNOR_B32,
                 appendOPR_VGPR(layout.VDST,false,true);
                 appendOPR_VGPR(layout.VSRC0,true,false);
                 appendOPR_VGPR(layout.VSRC1,true,false);
                 break;
             case 4:   // V_FMAC_F64,
-                appendOPR_VGPR(layout.VDST,false,true,2);
+                appendOPR_VGPR(layout.VDST,true,true,2);
                 appendOPR_VGPR(layout.VSRC0,true,false,2);
                 appendOPR_VGPR(layout.VSRC1,true,false,2);
+                break;
+            case 22:  case 35:  case 55:  case 56:  case 57:   // V_MAC_F32,V_MAC_F16,V_DOT2C_F32_F16,V_DOT2C_I32_I16,V_DOT4C_I32_I8,
+            case 58:  case 59:  case 60:   // V_DOT8C_I32_I4,V_FMAC_F32,V_PK_FMAC_F16,
+                appendOPR_VGPR(layout.VDST,true,true);
+                appendOPR_VGPR(layout.VSRC0,true,false);
+                appendOPR_VGPR(layout.VSRC1,true,false);
                 break;
             case 25:  case 26:  case 27:   // V_ADD_CO_U32,V_SUB_CO_U32,V_SUBREV_CO_U32,
                 appendOPR_VGPR(layout.VDST,false,true);
@@ -3002,9 +3109,9 @@ namespace InstructionAPI {
     {
         layout_ENC_VOP3P & layout = insn_layout.ENC_VOP3P;
         switch (layout.OP)  {
-            case 0:  case 9:  case 14:  case 32:  case 33:   // V_PK_MAD_I16,V_PK_MAD_U16,V_PK_FMA_F16,V_MAD_MIX_F32,V_MAD_MIXLO_F16,
-            case 34:  case 35:  case 38:  case 39:   // V_MAD_MIXHI_F16,V_DOT2_F32_F16,V_DOT2_I32_I16,V_DOT2_U32_U16,
-            case 40:  case 41:  case 42:  case 43:   // V_DOT4_I32_I8,V_DOT4_U32_U8,V_DOT8_I32_I4,V_DOT8_U32_U4,
+            case 0:  case 9:  case 14:  case 32:  case 35:   // V_PK_MAD_I16,V_PK_MAD_U16,V_PK_FMA_F16,V_MAD_MIX_F32,V_DOT2_F32_F16,
+            case 38:  case 39:  case 40:  case 41:   // V_DOT2_I32_I16,V_DOT2_U32_U16,V_DOT4_I32_I8,V_DOT4_U32_U8,
+            case 42:  case 43:   // V_DOT8_I32_I4,V_DOT8_U32_U4,
                 appendOPR_VGPR(layout.VDST,false,true);
                 appendOPR_SRC_NOLIT(layout.SRC0,true,false);
                 appendOPR_SRC_SIMPLE(layout.SRC1,true,false);
@@ -3021,6 +3128,12 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VDST,false,true);
                 appendOPR_SRC_SIMPLE(layout.SRC0,true,false);
                 appendOPR_SRC_SIMPLE(layout.SRC1,true,false);
+                break;
+            case 33:  case 34:   // V_MAD_MIXLO_F16,V_MAD_MIXHI_F16,
+                appendOPR_VGPR(layout.VDST,true,true);
+                appendOPR_SRC_NOLIT(layout.SRC0,true,false);
+                appendOPR_SRC_SIMPLE(layout.SRC1,true,false);
+                appendOPR_SRC_SIMPLE(layout.SRC2,true,false);
                 break;
             case 48:   // V_PK_FMA_F32,
                 appendOPR_VGPR(layout.VDST,false,true,2);
