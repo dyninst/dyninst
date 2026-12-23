@@ -1,216 +1,209 @@
+# See the dyninst/COPYRIGHT file for copyright information.
+#
+# We provide the Paradyn Tools (below described as "Paradyn")
+# on an AS IS basis, and do not warrant its validity or performance.
+# We reserve the right to update, modify, or discontinue this
+# software at any time.  We shall have no obligation to supply such
+# updates or modifications or any other form of support to you.
+#
+# By your use of Paradyn, you understand and agree that we (or any
+# other person or entity with proprietary rights in Paradyn) are
+# under no obligation to provide either maintenance services,
+# update services, notices of latent defects, or correction of
+# defects for Paradyn.
+#
+# This library is free software; you can redistribute it and/or
+# modify it under the terms of the GNU Lesser General Public
+# License as published by the Free Software Foundation; either
+# version 2.1 of the License, or (at your option) any later version.
+#
+# This library is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with this library; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
+"""
+Mnemonics for 32- and 64-bit x86 from Zydis
+"""
+
+from dyninst import mnemonics as dynm
+from Instruction.mnemonics import Mnemonic, MnemonicParser
+
 import re
 
 
-def _read_zydis_mnemonics(file: str) -> [str]:
-    # Format is 'ZYDIS_MNEMONIC_NAME'
-    reg = re.compile(r"\s+ZYDIS_MNEMONIC_(\w+),")
-    mnemonics = []
-    with open(file, "r") as f:
-        for line in f:
-            matches = reg.search(line)
-            if matches:
-                mnemonics.append(matches.group(1).lower())
-    return sorted(mnemonics)
+class MnemonicParserX86(MnemonicParser):
+    """The mnemonic parser for 32- and 64-bit x86"""
 
-
-def _read_dyninst_mnemonics(file: str):
-    # Format is 'e_name[ = alias],[comment]'
-    mnemonics = []
-    with open(file, "r") as f:
-        for line in f:
-            entry = line.split(",", 1)[0]
-            if "=" in entry:
-                name, alias = [e.strip() for e in entry.split("=")]
-                for n in [name, alias]:
-                    if n.startswith("e_"):
-                        n = n[2:]
-                    mnemonics.append(n)
-            else:
-                e = entry.strip()
-                if e.startswith("e_"):
-                    e = e[2:]
-                mnemonics.append(e)
-
-    return sorted(mnemonics)
-
-
-class mnemonics:
     def __init__(self, zydis_dir: str, dyn_dir: str):
-        self.dyninst_prefix = "e"
+        super(MnemonicParserX86, self).__init__()
+        self.external_ = _load_zydis(zydis_dir)
+        self.dyninst_ = dynm.load(dyn_dir, "x86", self.dyninst_prefix)
+        self.pseudo_ = _load_pseudo()
+        self.aliases_ = _merge(self.external_, _get_aliases())
 
-        # Mnemonics missing in Zydis
-        self.missing = ["retf"]
+        # Zydis only has 'ret', but Dyninst distinguishes between near
+        # and far returns.
+        self.missing_ = [Mnemonic("retf", "ret_far")]
 
-        # Pseudo-mnemonics used in Dyninst
-        self.pseudo = [
-            "No_Entry",  # needs to be first
-            "fp_generic",
-            "int80",
-            "jb_jnaej_j",
-            "jcxz_jec",
-            "jnb_jae_j",
-            "movlps_movhlps",
-            "movhps_movlhps",
-            "movsd_sse",
-            "pextrd_pextrq",
-            "pinsrd_pinsrq",
-            "prefetch_w",
-            "ret_far",
-            "ret_near",
-            "lcall",
-            "undecoded",  # for every architecture; see InstructionDecoder.h
-        ]
+    @property
+    def dyninst_prefix(self) -> str:
+        return "e"
 
-        _ignored = [
-            # 8.3.13 Unsupported x87 FPU Instructions
-            "fsetpm287_nop"
-        ]
 
-        # Zydis mnemonics
-        m = _read_zydis_mnemonics(zydis_dir + "/include/Zydis/Generated/EnumMnemonic.h")
-        for i in _ignored:
-            m.remove(i)
-        self.external = sorted(m)
+def _merge(zydis: list[Mnemonic], aliases: list[Mnemonic]) -> None:
+    """
+    Add aliases from `aliases` to known mnemonics in `zydis`
+    """
 
-        # Dyninst mnemonics
-        m = _read_dyninst_mnemonics(dyn_dir + "/common/h/mnemonics/x86_entryIDs.h")
-        m = list(set(m) - set(self.pseudo))  # remove pseudo registers
-        self.dyninst = sorted(m)
+    # Zydis doesn't distinguish between near and far returns,
+    # but Dyninst does. The decoder will need to account for this.
+    zydis[zydis.index("ret")].alias = "ret_near"
 
-        # x86 has a great many aliased opcodes. This table represents the mappings between
-        # the various mnemonics associated with those opcodes. There are also opcodes with
-        # distinct values that map to the same mnemonic (e.g., 0x14 and 0x15 are "ADC").
-        # Those are left to Zydis to figure out. We just represent the single mnemonic
-        # as defined in the SDM.
-        #
-        #   AT&T aliases (e.g., call vs callq) are not included.
-        #
-        #   Aliases that come from the LLVM tablegen files are marked as such. Otherwise,
-        #   they come from the Volume 2 Instruction Set Referece in the Intel 64 and IA-32
-        #   Architectures Software Developer’s Manual (SDM) June 2021 edition with a heading like
-        #   X/Y (e.g., CBW/CWDE/CDQE).
-        #
-        #  All conditional operations are included.
-        #    Aliases for the FCMOVcc or LOOPcc mnemonics do not exist.
+    def _get_known(name: str) -> bool | None:
+        for m in zydis:
+            if m.name == name:
+                return m
+        return None
 
-        # fmt: off
-        self.aliases = {
-            "bndcu" : { "seen" : False, "values" : ["bndcn"] },
-            "bndcn" : { "seen" : False, "values" : ["bndcu"] },
-            
-            "cbw" : { "seen" : False, "values" : ["cdqe",] },
-            "cdqe" : { "seen" : False, "values" : ["cbw",] },
-        
-            "cdq" : { "seen" : False, "values" : ["cwd", "cqo",] },
-            "cqo" : { "seen" : False, "values" : ["cwd", "cdq",] },
-            "cwd" : { "seen" : False, "values" : ["cdq", "cqo",] },
+    for i, m in enumerate(aliases):
+        known = _get_known(m.name)
 
-            "cmovb" : { "seen" : False, "values" : ["cmovc", "cmovnae",] },
-            "cmovc" : { "seen" : False, "values" : ["cmovb", "cmovnae",] },
-            "cmovnae" : { "seen" : False, "values" : ["cmovb", "cmovc",] },
-            "cmovae" : { "seen" : False, "values" : ["cmovnb", "cmovnc",] },
-            "cmovnb" : { "seen" : False, "values" : ["cmovae", "cmovnc",] },
-            "cmovnc" : { "seen" : False, "values" : ["cmovae", "cmovnb",] },
-            "cmove" : { "seen" : False, "values" : ["cmovz",] },
-            "cmovz" : { "seen" : False, "values" : ["cmove",] },
-            "cmovne" : { "seen" : False, "values" : ["cmovnz",] },
-            "cmovnz" : { "seen" : False, "values" : ["cmovne",] },
-            "cmovbe" : { "seen" : False, "values" : ["cmovna",] },
-            "cmovna" : { "seen" : False, "values" : ["cmovbe",] },
-            "cmova" : { "seen" : False, "values" : ["cmovnbe",] },
-            "cmovnbe" : { "seen" : False, "values" : ["cmova",] },
-            "cmovp" : { "seen" : False, "values" : ["cmovpe",] },
-            "cmovpe" : { "seen" : False, "values" : ["cmovp",] },
-            "cmovnp" : { "seen" : False, "values" : ["cmovpo",] },
-            "cmovpo" : { "seen" : False, "values" : ["cmovnp",] },
-            "cmovl" : { "seen" : False, "values" : ["cmovnge",] },
-            "cmovnge" : { "seen" : False, "values" : ["cmovl",] },
-            "cmovge" : { "seen" : False, "values" : ["cmovnl",] },
-            "cmovnl" : { "seen" : False, "values" : ["cmovge",] },
-            "cmovle" : { "seen" : False, "values" : ["cmovng",] },
-            "cmovng" : { "seen" : False, "values" : ["cmovle",] },
-            "cmovg" : { "seen" : False, "values" : ["cmovnle",] },
-            "cmovnle" : { "seen" : False, "values" : ["cmovg",] },
-            "fcompi" : { "seen" : False, "values" : ["fcomip",] }, # From LLVM, but present in bddisasm, binutils, and xed
-            "fcomip" : { "seen" : False, "values" : ["fcompi",] },
-            "fucomip" : { "seen" : False, "values" : ["fucompi",] },
-            "fucompi" : { "seen" : False, "values" : ["fucomip",] }, # From LLVM
-            "iret" : { "seen" : False, "values" : ["iretd", "iretq",] },
-            "iretd" : { "seen" : False, "values" : ["iret", "iretq",] },
-            "iretq" : { "seen" : False, "values" : ["iret", "iretd",] },
-            "jb" : { "seen" : False, "values" : ["jc", "jnae",] },
-            "jc" : { "seen" : False, "values" : ["jb", "jnae",] },
-            "jnae" : { "seen" : False, "values" : ["jb", "jc",] },
-            "jae" : { "seen" : False, "values" : ["jnb", "jnc",] },
-            "jnb" : { "seen" : False, "values" : ["jae", "jnc",] },
-            "jnc" : { "seen" : False, "values" : ["jae", "jnb",] },
-            "je" : { "seen" : False, "values" : ["jz",] },
-            "jz" : { "seen" : False, "values" : ["je",] },
-            "jne" : { "seen" : False, "values" : ["jnz",] },
-            "jnz" : { "seen" : False, "values" : ["jne",] },
-            "jbe" : { "seen" : False, "values" : ["jna",] },
-            "jna" : { "seen" : False, "values" : ["jbe",] },
-            "ja" : { "seen" : False, "values" : ["jnbe",] },
-            "jnbe" : { "seen" : False, "values" : ["ja",] },
-            "js" : { "seen" : False, "values" : [] },
-            "jns" : { "seen" : False, "values" : [] },
-            "jp" : { "seen" : False, "values" : ["jpe",] },
-            "jpe" : { "seen" : False, "values" : ["jp",] },
-            "jnp" : { "seen" : False, "values" : ["jpo",] },
-            "jpo" : { "seen" : False, "values" : ["jnp",] },
-            "jl" : { "seen" : False, "values" : ["jnge",] },
-            "jnge" : { "seen" : False, "values" : ["jl",] },
-            "jge" : { "seen" : False, "values" : ["jnl",] },
-            "jnl" : { "seen" : False, "values" : ["jge",] },
-            "jle" : { "seen" : False, "values" : ["jng",] },
-            "jng" : { "seen" : False, "values" : ["jle",] },
-            "jg" : { "seen" : False, "values" : ["jnle",] },
-            "jnle" : { "seen" : False, "values" : ["jg",] },
-            "jcxz" : { "seen" : False, "values" : ["jecxz", "jrcxz",] },
-            "jecxz" : { "seen" : False, "values" : ["jcxz", "jrcxz",] },
-            "jrcxz" : { "seen" : False, "values" : ["jcxz", "jecxz",] },
-            "lods" : { "seen" : False, "values" : ["lodsb",] },  # LLVM, bddisasm, binutils, and xed all agree
-            "lodsb" : { "seen" : False, "values" : ["lods",] },
-            "loope" : { "seen" : False, "values" : ["loopz",] },
-            "loopz" : { "seen" : False, "values" : ["loope",] },
-            "loopne" : { "seen" : False, "values" : ["loopnz",] },
-            "loopnz" : { "seen" : False, "values" : ["loopne",] },  # Not a valid mnemonic for 0xE0, but used in LLVM, bddisasm, and binutils 
-            "monitor" : { "seen" : False, "values" : ["monitorx"] },
-            "monitorx" : { "seen" : False, "values" : ["monitor"] },
-            "mwait" : { "seen" : False, "values" : ["mwaitx"] },
-            "mwaitx" : { "seen" : False, "values" : ["mwait"] },
-            "pushf" : { "seen" : False, "values" : ["pushfd", "pushfq",] },
-            "pushfd" : { "seen" : False, "values" : ["pushf", "pushfq",] },
-            "pushfq" : { "seen" : False, "values" : ["pushf", "pushfd",] },
-            "setb" : { "seen" : False, "values" : ["setc", "setnae",] },
-            "setc" : { "seen" : False, "values" : ["setb", "setnae",] },
-            "setnae" : { "seen" : False, "values" : ["setb", "setc",] },
-            "setae" : { "seen" : False, "values" : ["setnb", "setnc",] },
-            "setnb" : { "seen" : False, "values" : ["setae", "setnc",] },
-            "setnc" : { "seen" : False, "values" : ["setae", "setnb",] },
-            "sete" : { "seen" : False, "values" : ["setz",] },
-            "setz" : { "seen" : False, "values" : ["sete",] },
-            "setne" : { "seen" : False, "values" : ["setnz",] },
-            "setnz" : { "seen" : False, "values" : ["setne",] },
-            "setbe" : { "seen" : False, "values" : ["setna",] },
-            "setna" : { "seen" : False, "values" : ["setbe",] },
-            "seta" : { "seen" : False, "values" : ["setnbe",] },
-            "setnbe" : { "seen" : False, "values" : ["seta",] },
-            "setp" : { "seen" : False, "values" : ["setpe",] },
-            "setpe" : { "seen" : False, "values" : ["setp",] },
-            "setnp" : { "seen" : False, "values" : ["setpo",] },
-            "setpo" : { "seen" : False, "values" : ["setnp",] },
-            "setl" : { "seen" : False, "values" : ["setnge",] },
-            "setnge" : { "seen" : False, "values" : ["setl",] },
-            "setge" : { "seen" : False, "values" : ["setnl",] },
-            "setnl" : { "seen" : False, "values" : ["setge",] },
-            "setle" : { "seen" : False, "values" : ["setng",] },
-            "setng" : { "seen" : False, "values" : ["setle",] },
-            "setg" : { "seen" : False, "values" : ["setnle",] },
-            "setnle" : { "seen" : False, "values" : ["setg",] },
-            "wait" : { "seen" : False, "values" : ["fwait",] },
-            "fwait" : { "seen" : False, "values" : ["wait",] },
-            "xlat" : { "seen" : False, "values" : ["xlatb",] },
-            "xlatb" : { "seen" : False, "values" : ["xlat",] }
-        }
-        # fmt: on
+        # x86 has multiple aliases for some mnemonics, so don't overwrite a known one
+        if known is not None and not known.alias:
+            known.alias = m.alias
+            del aliases[i]
+
+    return aliases
+
+
+def _load_pseudo() -> [Mnemonic]:
+    """Pseudo mnemonics used by Dyninst"""
+    return [
+        Mnemonic("No_Entry", "INVALID"),
+        # These should be replaced with the actual mnemonics they represent
+        Mnemonic("fp_generic"),
+        Mnemonic("int80"),
+        Mnemonic("jb_jnaej_j"),
+        Mnemonic("jcxz_jec"),
+        Mnemonic("jnb_jae_j"),
+        Mnemonic("movlps_movhlps"),
+        Mnemonic("movhps_movlhps"),
+        Mnemonic("movsd_sse"),
+        Mnemonic("pextrd_pextrq"),
+        Mnemonic("pinsrd_pinsrq"),
+        Mnemonic("prefetch_w"),
+        Mnemonic("lcall"),
+        Mnemonic("undecoded"),
+    ]
+
+
+def _get_aliases() -> [Mnemonic]:
+    # x86 has a great many aliased opcodes. This table represents the mappings between
+    # the various mnemonics associated with those opcodes. There are also opcodes with
+    # distinct values that map to the same mnemonic (e.g., 0x14 and 0x15 are "ADC").
+    # Those are left to Zydis to figure out. We just represent the single mnemonic
+    # as defined in the SDM.
+    #
+    #   AT&T aliases (e.g., call vs callq) are not included.
+    #
+    #   Aliases that come from the LLVM tablegen files are marked as such. Otherwise,
+    #   they come from the Volume 2 Instruction Set Referece in the Intel 64 and IA-32
+    #   Architectures Software Developer’s Manual (SDM) June 2021 edition with a heading like
+    #   X/Y (e.g., CBW/CWDE/CDQE).
+    #
+    #  All conditional operations are included.
+    #    Aliases for the FCMOVcc or LOOPcc mnemonics do not exist.
+    return [
+        Mnemonic("cmovb", "cmovc"),
+        Mnemonic("cmovb", "cmovnae"),
+        Mnemonic("cmovnb", "cmovae"),
+        Mnemonic("cmovnb", "cmovnc"),
+        Mnemonic("cmovz", "cmove"),
+        Mnemonic("cmovnz", "cmovne"),
+        Mnemonic("cmovbe", "cmovna"),
+        Mnemonic("cmovnbe", "cmova"),
+        Mnemonic("cmovp", "cmovpe"),
+        Mnemonic("cmovnp", "cmovpo"),
+        Mnemonic("cmovl", "cmovnge"),
+        Mnemonic("cmovnl", "cmovge"),
+        Mnemonic("cmovle", "cmovng"),
+        Mnemonic("cmovnle", "cmovg"),
+        Mnemonic("fcomip", "fcompi"),
+        Mnemonic("fucomip", "fucompi"),
+        Mnemonic("jb", "jc"),
+        Mnemonic("jb", "jnae"),
+        Mnemonic("jnb", "jae"),
+        Mnemonic("jnb", "jnc"),
+        Mnemonic("jz", "je"),
+        Mnemonic("jnz", "jne"),
+        Mnemonic("jbe", "jna"),
+        Mnemonic("jnbe", "ja"),
+        Mnemonic("jp", "jpe"),
+        Mnemonic("jnp", "jpo"),
+        Mnemonic("jl", "jnge"),
+        Mnemonic("jnl", "jge"),
+        Mnemonic("jle", "jng"),
+        Mnemonic("jnle", "jg"),
+        Mnemonic("lodsb", "lods"),
+        Mnemonic("loope", "loopz"),
+        Mnemonic("loopne", "loopnz"),
+        Mnemonic("setb", "setc"),
+        Mnemonic("setb", "setnae"),
+        Mnemonic("setnb", "setae"),
+        Mnemonic("setnb", "setnc"),
+        Mnemonic("setz", "sete"),
+        Mnemonic("setnz", "setne"),
+        Mnemonic("setbe", "setna"),
+        Mnemonic("setnbe", "seta"),
+        Mnemonic("setp", "setpe"),
+        Mnemonic("setnp", "setpo"),
+        Mnemonic("setl", "setnge"),
+        Mnemonic("setnl", "setge"),
+        Mnemonic("setle", "setng"),
+        Mnemonic("setnle", "setg"),
+        Mnemonic("fwait", "wait"),
+        Mnemonic("xlat", "xlatb"),
+    ]
+
+
+def _load_zydis(zydis_dir: str) -> [Mnemonic]:
+    _ignored = [
+        # 8.3.13 Unsupported x87 FPU Instructions
+        Mnemonic("fsetpm287_nop"),
+        # Dyninst uses 'e_No_Entry'
+        Mnemonic("invalid"),
+    ]
+
+    # Format is 'ZYDIS_MNEMONIC_NAME'
+    reg = re.compile(r"ZYDIS_MNEMONIC_(\w+),")
+    mnemonics: [Mnemonic] = []
+
+    file = f"{zydis_dir}/include/Zydis/Generated/EnumMnemonic.h"
+    with open(file, "r", encoding="utf-8") as f:
+        for line in f:
+            if "ZYDIS_MNEMONIC_MAX_VALUE" in line:
+                break
+
+            line = re.sub(r"\s", "", line)
+            matches = reg.search(line)
+            if not matches:
+                continue
+
+            if len(matches.groups()) != 1:
+                raise RuntimeError(f"Found too many matches in '{line}'")
+
+            mnemonics.append(Mnemonic(matches.group(1).lower()))
+
+    for i in _ignored:
+        mnemonics.remove(i)
+
+    return sorted(mnemonics)
+
+
+def load(zydis_dir: str, dyn_dir: str) -> MnemonicParserX86:
+    return MnemonicParserX86(zydis_dir, dyn_dir)
