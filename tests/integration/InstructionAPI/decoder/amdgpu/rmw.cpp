@@ -40,7 +40,8 @@ struct amdgpu_names {
 
   entryID s_cmov_b32, s_bitset1_b32, s_addk_i32, s_mov_b32;
   entryID v_fmac_f32, v_pk_fmac_f16, v_writelane_b32, v_swap_b32, v_add_f32;
-  entryID global_load_short_d16_hi, buffer_atomic_add, s_atomic_add, global_atomic_add;
+  entryID global_load_short_d16_hi, buffer_load_format_d16_x, buffer_load_format_d16_hi_x;
+  entryID buffer_atomic_add, s_atomic_add, global_atomic_add;
 };
 
 #define AMDGPU_NAMES(gen)                                                                          \
@@ -74,6 +75,8 @@ struct amdgpu_names {
     n.v_swap_b32 = amdgpu_##gen##_op_V_SWAP_B32;                                                   \
     n.v_add_f32 = amdgpu_##gen##_op_V_ADD_F32;                                                     \
     n.global_load_short_d16_hi = amdgpu_##gen##_op_GLOBAL_LOAD_SHORT_D16_HI;                       \
+    n.buffer_load_format_d16_x = amdgpu_##gen##_op_BUFFER_LOAD_FORMAT_D16_X;                       \
+    n.buffer_load_format_d16_hi_x = amdgpu_##gen##_op_BUFFER_LOAD_FORMAT_D16_HI_X;                 \
     n.buffer_atomic_add = amdgpu_##gen##_op_BUFFER_ATOMIC_ADD;                                     \
     n.s_atomic_add = amdgpu_##gen##_op_S_ATOMIC_ADD;                                               \
     n.global_atomic_add = amdgpu_##gen##_op_GLOBAL_ATOMIC_ADD;                                     \
@@ -174,6 +177,22 @@ std::vector<rmw_test> make_tests(amdgpu_names const &n) {
       di::register_rw_test{
         reg_set{n.v1, n.v2, n.v3, n.m0, n.gpumem, n.vmcnt, n.lgkmcnt},
         reg_set{n.v1, n.vmcnt, n.lgkmcnt}
+      }
+    },
+    { // buffer_load_format_d16_x v1, off, s[0:3], 0
+      {0x00, 0x00, 0x20, 0xe0, 0x00, 0x01, 0x00, 0x80},
+      di::opcode_test{n.buffer_load_format_d16_x, "BUFFER_LOAD_FORMAT_D16_X v1, S[0:3], 0x0"},
+      di::register_rw_test{
+        reg_set{n.v1, n.s0, n.s1, n.s2, n.s3, n.gpumem, n.vmcnt},
+        reg_set{n.v1, n.vmcnt}
+      }
+    },
+    { // buffer_load_format_d16_hi_x v1, off, s[0:3], 0
+      {0x00, 0x00, 0x98, 0xe0, 0x00, 0x01, 0x00, 0x80},
+      di::opcode_test{n.buffer_load_format_d16_hi_x, "BUFFER_LOAD_FORMAT_D16_HI_X v1, S[0:3], 0x0"},
+      di::register_rw_test{
+        reg_set{n.v1, n.s0, n.s1, n.s2, n.s3, n.gpumem, n.vmcnt},
+        reg_set{n.v1, n.vmcnt}
       }
     },
 

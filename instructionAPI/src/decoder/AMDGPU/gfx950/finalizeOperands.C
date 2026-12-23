@@ -987,9 +987,8 @@ namespace InstructionAPI {
     {
         layout_ENC_MUBUF & layout = insn_layout.ENC_MUBUF;
         switch (layout.OP)  {
-            case 0:  case 8:  case 16:   // BUFFER_LOAD_FORMAT_X,BUFFER_LOAD_FORMAT_D16_X,BUFFER_LOAD_UBYTE,
-            case 17:  case 18:  case 19:  case 20:   // BUFFER_LOAD_SBYTE,BUFFER_LOAD_USHORT,BUFFER_LOAD_SSHORT,BUFFER_LOAD_DWORD,
-            case 38:   // BUFFER_LOAD_FORMAT_D16_HI_X,
+            case 0:  case 16:  case 17:  case 18:   // BUFFER_LOAD_FORMAT_X,BUFFER_LOAD_UBYTE,BUFFER_LOAD_SBYTE,BUFFER_LOAD_USHORT,
+            case 19:  case 20:   // BUFFER_LOAD_SSHORT,BUFFER_LOAD_DWORD,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true);
                 if (layout.IDXEN || layout.OFFEN)  {
                     appendOPR_VGPR(layout.VADDR,true,false);
@@ -1183,6 +1182,32 @@ namespace InstructionAPI {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,layout.OFFSET)),true,false,false);
                 }
                 break;
+            case 8:  case 32:  case 33:   // BUFFER_LOAD_FORMAT_D16_X,BUFFER_LOAD_UBYTE_D16,BUFFER_LOAD_UBYTE_D16_HI,
+            case 34:  case 35:  case 36:   // BUFFER_LOAD_SBYTE_D16,BUFFER_LOAD_SBYTE_D16_HI,BUFFER_LOAD_SHORT_D16,
+            case 37:  case 38:   // BUFFER_LOAD_SHORT_D16_HI,BUFFER_LOAD_FORMAT_D16_HI_X,
+                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,true);
+                if (layout.IDXEN || layout.OFFEN)  {
+                    appendOPR_VGPR(layout.VADDR,true,false);
+                } else if (layout.OFFSET)  {
+                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::off,1),false,false,false);
+                }
+                if (layout.IDXEN && layout.OFFEN)  {
+                    appendOPR_VGPR(layout.VADDR+1,true,false);
+                }
+                appendOPR_SREG(layout.SRSRC,true,false,4);
+                appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
+                appendOPR_GPUMEM(0,true,false,1,true);
+                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::vmcnt,0,36),true,true,true);
+                if (layout.IDXEN)  {
+                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::idxen,1),false,false,false);
+                }
+                if (layout.OFFEN)  {
+                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::offen,1),false,false,false);
+                }
+                if (layout.OFFSET)  {
+                    insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,layout.OFFSET)),true,false,false);
+                }
+                break;
             case 9:   // BUFFER_LOAD_FORMAT_D16_XY,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,false,true);
                 if (layout.IDXEN || layout.OFFEN)  {
@@ -1316,31 +1341,6 @@ namespace InstructionAPI {
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
                 appendOPR_GPUMEM(0,false,true,4,true);
-                insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::vmcnt,0,36),true,true,true);
-                if (layout.IDXEN)  {
-                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::idxen,1),false,false,false);
-                }
-                if (layout.OFFEN)  {
-                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::offen,1),false,false,false);
-                }
-                if (layout.OFFSET)  {
-                    insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,layout.OFFSET)),true,false,false);
-                }
-                break;
-            case 32:  case 33:  case 34:   // BUFFER_LOAD_UBYTE_D16,BUFFER_LOAD_UBYTE_D16_HI,BUFFER_LOAD_SBYTE_D16,
-            case 35:  case 36:  case 37:   // BUFFER_LOAD_SBYTE_D16_HI,BUFFER_LOAD_SHORT_D16,BUFFER_LOAD_SHORT_D16_HI,
-                appendOPR_VGPR_OR_ACCVGPR(layout.VDATA,true,true);
-                if (layout.IDXEN || layout.OFFEN)  {
-                    appendOPR_VGPR(layout.VADDR,true,false);
-                } else if (layout.OFFSET)  {
-                    insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::off,1),false,false,false);
-                }
-                if (layout.IDXEN && layout.OFFEN)  {
-                    appendOPR_VGPR(layout.VADDR+1,true,false);
-                }
-                appendOPR_SREG(layout.SRSRC,true,false,4);
-                appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx950::idxen,1),false,false,false);
