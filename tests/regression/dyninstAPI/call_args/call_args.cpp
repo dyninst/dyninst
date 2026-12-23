@@ -67,8 +67,9 @@ namespace {
 
   // The mutatee's 'long' variable 'name'. Dyninst takes a variable's size from
   // its type. Without debug information it has no type for the variable and
-  // would write four bytes, so give it one: the mutatee's 'long' if it has
-  // debug information, Dyninst's built-in 'long' otherwise.
+  // would write four bytes, so give it one named 'long'. Which one the lookup
+  // finds doesn't matter (GCC's debug information calls the type 'long int',
+  // so it is usually Dyninst's built-in 'long'); only its size does.
   BPatch_variableExpr *find_long_variable(BPatch_image *image, char const *name) {
     BPatch_variableExpr *var = image->findVariable(name);
     if (!var) {
