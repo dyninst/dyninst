@@ -126,7 +126,7 @@ def _get_aliases() -> [Mnemonic]:
         Mnemonic("cmovz", "cmove"),
         Mnemonic("cmovnz", "cmovne"),
         Mnemonic("cmovbe", "cmovna"),
-        Mnemonic("cmovbe", "cmova"),
+        Mnemonic("cmovnbe", "cmova"),
         Mnemonic("cmovp", "cmovpe"),
         Mnemonic("cmovnp", "cmovpo"),
         Mnemonic("cmovl", "cmovnge"),
