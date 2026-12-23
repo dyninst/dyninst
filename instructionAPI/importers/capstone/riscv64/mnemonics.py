@@ -40,22 +40,55 @@ class MnemonicParserRISCV64(MnemonicParser):
 
     def __init__(self, cap_dir: str, dyn_dir: str):
         super(MnemonicParserRISCV64, self).__init__()
-        self.external_ = capm.load(cap_dir, "riscv")
-        self.dyninst_ = dynm.load(dyn_dir, "riscv64", self.dyninst_prefix)
+        self.external_ = _load_cap(cap_dir)
+        self.dyninst_ = _load_dyn(dyn_dir, self.dyninst_prefix)
         self.aliases_ = capm.load_aliases(cap_dir, "riscv")
         self.pseudo_ = [Mnemonic("INVALID")]
 
-        for m in self.external_:
-            if "aqrl" in m.name:
-                m.name = m.name.replace("aqrl", "aq_rl")
-
-        idx_invalid = self.dyninst_.index("INVALID")
-        if idx_invalid != -1:
-            del self.dyninst_[idx_invalid]
+        _clean(self.external_, self.aliases_)
 
     @property
     def dyninst_prefix(self) -> str:
         return "riscv64_op"
+
+
+def _load_dyn(dyn_dir: str, prefix: str) -> list[Mnemonic]:
+    """Load the mnemonics from Dyninst and apply fixes"""
+    dyninst = dynm.load(dyn_dir, "riscv64", prefix)
+    del dyninst[dyninst.index("INVALID")]
+    return dyninst
+
+
+def _load_cap(cap_dir: str) -> list[Mnemonic]:
+    """Load the mnemonics from Capstone and apply fixes"""
+    capstone = capm.load(cap_dir, "riscv")
+
+    for m in capstone:
+        if "aqrl" in m.name:
+            m.name = m.name.replace("aqrl", "aq_rl")
+
+    return capstone
+
+
+def _clean(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> list[Mnemonic]:
+    """Fix inconsistencies in the Capstone mnemonics"""
+    capm.dedupe(capstone, aliases)
+
+    # C_ADD_HINT is included as an alias, but not as a real instruction
+    def _remove(x: list[Mnemonic]):
+        todelete: list[int] = []
+        for i, m in enumerate(x):
+            if m.name == "c_add_hint" or m.alias == "c_add_hint":
+                todelete.append(i)
+
+        # They must be deleted in reverse order so the indices are still valid
+        # after each deletion
+        todelete.reverse()
+        for d in todelete:
+            del x[d]
+
+    _remove(capstone)
+    _remove(aliases)
 
 
 def load(cap_dir: str, dyn_dir: str) -> MnemonicParserRISCV64:
