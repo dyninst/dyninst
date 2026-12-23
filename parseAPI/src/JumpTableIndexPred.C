@@ -28,7 +28,7 @@ static void BuildEdgesAux(SliceNode::Ptr srcNode,
                           ParseAPI::Block* curBlock,
 			  map<ParseAPI::Block*, map<AssignmentPtr, SliceNode::Ptr> > &targetMap,
 			  GraphPtr newG,
-			  set<ParseAPI::Block*> &visit,
+			  set<pair<ParseAPI::Block*, EdgeTypeEnum> > &visit,
 			  EdgeTypeEnum t,
 			  const set<ParseAPI::Edge*> &allowedEdges) {
     if (targetMap.find(curBlock) != targetMap.end()) {
@@ -57,13 +57,15 @@ static void BuildEdgesAux(SliceNode::Ptr srcNode,
 	}
     }
 
-    if (visit.find(curBlock) != visit.end()) return;
-    visit.insert(curBlock);
-    // The walk visits each block once, so a block reached along several successors is
-    // connected only through the first one taken, and that edge's type decides which
-    // branch condition bounds the index.  Block::edgelist is ordered by Edge pointer;
-    // walking the successors by target address and edge type keeps the analysis graph,
-    // and with it the bound, independent of the heap layout.
+    // Coming back to the source node's block is a loop back to the source node:
+    // a path through it runs the source node again, so the walk stops there.
+    if (curBlock == srcNode->block() && t != _edgetype_end_) return;
+    // The walk visits a block once per edge type.  The outcomes of a branch can
+    // rejoin in a block that holds no slice node; each outcome must still reach
+    // the next slice node, so that Meet joins the facts of both conditions.
+    if (!visit.insert(make_pair(curBlock, t)).second) return;
+    // Block::edgelist is ordered by Edge pointer; walking the successors by target
+    // address and edge type keeps the analysis graph independent of the heap layout.
     Block::edgelist targetSet;
     curBlock->copy_targets(targetSet);
     std::vector<ParseAPI::Edge*> targets(targetSet.begin(), targetSet.end());
@@ -101,7 +103,7 @@ static void BuildEdges(SliceNode::Ptr curNode,
 		       map<ParseAPI::Block*, map<AssignmentPtr, SliceNode::Ptr> > &targetMap,
 		       GraphPtr newG,
 		       set<ParseAPI::Edge*> &allowedEdges) {
-    set<ParseAPI::Block*> visit;		     
+    set<pair<ParseAPI::Block*, EdgeTypeEnum> > visit;
     BuildEdgesAux(curNode, curNode->block(), targetMap, newG, visit, _edgetype_end_, allowedEdges);
 }		       
 
