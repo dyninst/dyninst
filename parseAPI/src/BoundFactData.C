@@ -8,6 +8,7 @@
 #include "CodeObject.h"
 #include "CFG.h"
 #include "SymbolicExpression.h"
+#include "ABI.h"
 #include <iostream>
 
 #define MAX_TABLE_ENTRY 1000000
@@ -515,6 +516,115 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
     }
 }
 
+
+// The ABI marks the callee-saved registers as read by a return and not written by a call.
+static bool IsPreservedByABI(const ABI *abi, int index) {
+    return abi->getReturnReadRegisters()[index] && !abi->getCallWrittenRegisters()[index];
+}
+
+// Whether a callee must leave reg as it found it.  The stack and frame pointers are preserved
+// by every ABI.  The ABI is the host's: a register it does not know, such as one of another
+// architecture, counts as overwritten.
+static bool IsPreservedAcrossCall(MachRegister reg, int addressWidth) {
+    if (reg.isStackPointer() || reg.isFramePointer()) return true;
+    ABI *abi{ABI::getABI(addressWidth)};
+    int const index{abi->getIndex(reg.getBaseRegister())};
+    return index >= 0 && IsPreservedByABI(abi, index);
+}
+
+// Whether the ABI serving this parse names any register of arch that a callee preserves.  If it
+// names none (the POWER tables, or a binary of another architecture than the host's), forgetting
+// every register at a call would also drop the bound of an index kept in a callee-saved
+// register, so the caller keeps the facts as they are.  This is derived from the tables
+// IsPreservedAcrossCall reads, so a table that lists the callee-saved registers turns it on.
+bool BoundFact::KnowsCallPreservedRegisters(Architecture arch, int addressWidth) {
+    // The ABI objects are per thread and never change, so the answer is cached per thread.
+    static thread_local map<pair<const ABI*, Architecture>, bool> known;
+    ABI *abi{ABI::getABI(addressWidth)};
+    pair<const ABI*, Architecture> const key{abi, arch};
+    auto const cached{known.find(key)};
+    if (cached != known.end()) return cached->second;
+    bool any{false};
+    for (auto const &entry : *abi->getIndexMap()) {
+        if (entry.first.getArchitecture() == arch && IsPreservedByABI(abi, entry.second)) {
+	    any = true;
+	    break;
+	}
+    }
+    known.emplace(key, any);
+    return any;
+}
+
+static bool UsesCallClobbered(const AST::Ptr &ast, int addressWidth) {
+    if (ast->getID() == AST::V_VariableAST) {
+        Absloc const &loc{boost::static_pointer_cast<VariableAST>(ast)->val().reg.absloc()};
+	return loc.type() == Absloc::Register && !IsPreservedAcrossCall(loc.reg(), addressWidth);
+    }
+    for (unsigned i{0}; i < ast->numChildren(); ++i)
+        if (UsesCallClobbered(ast->child(i), addressWidth)) return true;
+    return false;
+}
+
+// Forget every fact that depends on a register the callee may overwrite.  Keeping one could
+// bound the index by a value from before the call; forgetting one only loses precision.
+void BoundFact::KillCallClobbered(int addressWidth) {
+    for (auto fit = fact.begin(); fit != fact.end();) {
+        if (UsesCallClobbered(fit->first, addressWidth)) {
+	    delete fit->second;
+	    fit = fact.erase(fit);
+	} else ++fit;
+    }
+    for (auto rit = relation.begin(); rit != relation.end();) {
+        if (UsesCallClobbered((*rit)->left, addressWidth) || UsesCallClobbered((*rit)->right, addressWidth)) {
+	    delete *rit;
+	    rit = relation.erase(rit);
+	} else ++rit;
+    }
+    for (auto ait = aliasMap.begin(); ait != aliasMap.end();) {
+        if (UsesCallClobbered(ait->first, addressWidth) || UsesCallClobbered(ait->second, addressWidth))
+	    ait = aliasMap.erase(ait);
+	else ++ait;
+    }
+    // The predicate is the comparison held in the condition flags, which a callee may change.
+    pred.valid = false;
+}
+
+static bool DependsOnMemory(const AST::Ptr &ast) {
+    if (ast->getID() == AST::V_RoseAST &&
+        boost::static_pointer_cast<RoseAST>(ast)->val().op == ROSEOperation::derefOp)
+        return true;
+    for (unsigned i{0}; i < ast->numChildren(); ++i)
+        if (DependsOnMemory(ast->child(i))) return true;
+    return false;
+}
+
+// Forget everything known about memory, for a path through a call.  Telling which memory
+// the callee writes would need alias analysis: a slot of this frame whose address was
+// passed out can change as well.  A register keeps its bound, but not its alias to the
+// memory it was loaded from, which may no longer hold that value.
+void BoundFact::KillMemoryFacts() {
+    for (auto fit = fact.begin(); fit != fact.end();) {
+        if (DependsOnMemory(fit->first)) {
+	    delete fit->second;
+	    fit = fact.erase(fit);
+	} else ++fit;
+    }
+    for (auto rit = relation.begin(); rit != relation.end();) {
+        if (DependsOnMemory((*rit)->left) || DependsOnMemory((*rit)->right)) {
+	    delete *rit;
+	    rit = relation.erase(rit);
+	} else ++rit;
+    }
+    for (auto ait = aliasMap.begin(); ait != aliasMap.end();) {
+        if (DependsOnMemory(ait->first) || DependsOnMemory(ait->second))
+	    ait = aliasMap.erase(ait);
+	else ++ait;
+    }
+    if (pred.valid && (DependsOnMemory(pred.e1) || DependsOnMemory(pred.e2))) pred.valid = false;
+    // The pushed constant is in memory at the stack top, which a callee may overwrite,
+    // as it may an argument passed on the stack.
+    stackTop.valid = false;
+}
 
 bool BoundFact::operator != (const BoundFact &bf) const {    
     if (pred != bf.pred) return true; 

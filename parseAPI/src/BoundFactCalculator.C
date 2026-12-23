@@ -324,6 +324,20 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
 	        parsing_printf("From %lx to %lx\n", srcNode->addr(), node->addr());
 	    }
 	}
+	// After the branch condition: it holds at the branch, before the call.
+	if (edge->crossesCall()) {
+	    CodeSource const *cs{func->obj()->cs()};
+	    if (BoundFact::KnowsCallPreservedRegisters(cs->getArch(), cs->getAddressWidth())) {
+	        parsing_printf("\t\tA call lies between %lx and %lx, forget the registers it may overwrite\n", srcNode->addr(), node->addr());
+	        prevFact->KillCallClobbered(cs->getAddressWidth());
+	    } else {
+	        parsing_printf("\t\tA call lies between %lx and %lx, but the ABI names no register this architecture preserves across a call; keep the register facts\n", srcNode->addr(), node->addr());
+	    }
+	    // Unlike the registers, this needs no ABI table: a callee may write memory on every
+	    // architecture.
+	    parsing_printf("\t\tA call lies between %lx and %lx, forget what is known about memory\n", srcNode->addr(), node->addr());
+	    prevFact->KillMemoryFacts();
+	}
 
 	parsing_printf("\t\tFact from %lx after applying transfer function\n", srcNode->addr());
 	prevFact->Print();
