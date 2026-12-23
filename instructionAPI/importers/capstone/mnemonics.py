@@ -114,7 +114,7 @@ def load_aliases(src_dir: str, arch: str) -> list[Mnemonic]:
 
                 raise RuntimeError(f"Failed to find match for '{text}'")
 
-            if not len(match.groups()) != 2:
+            if len(match.groups()) != 1:
                 raise RuntimeError(f"Found too many matches: '{pattern}' -> '{text}'")
 
             return match[1].lower()
