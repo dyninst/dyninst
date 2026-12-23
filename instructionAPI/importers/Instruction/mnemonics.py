@@ -59,7 +59,7 @@ class Mnemonic:
         if isinstance(rhs, str):
             return self.name == rhs
 
-        return self.name == rhs.name
+        return self.name == rhs.name and self.alias == rhs.alias
 
 
 class MnemonicParser(object):
