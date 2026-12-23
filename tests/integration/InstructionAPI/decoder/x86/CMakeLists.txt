@@ -43,6 +43,13 @@ dyninst_add_test(
 )
 
 dyninst_add_test(
+  instructionAPI_x86_push_pop_rex_tests
+  TYPE integration
+  SOURCE_FILES push_pop_rex.cpp
+  DEPS instructionAPI register_tests
+)
+
+dyninst_add_test(
   instructionAPI_x86_read_write_tests
   TYPE integration
   SOURCE_FILES read_write.cpp

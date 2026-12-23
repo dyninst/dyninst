@@ -1168,7 +1168,7 @@ namespace Dyninst { namespace InstructionAPI {
 
         int offset_position = locs->opcode_position;
         if(locs->modrm_position > offset_position &&
-           locs->modrm_operand < (int)(insn_to_complete->m_Operands.size())) {
+           locs->modrm_operand < (int)(m_Operands.size())) {
           offset_position = locs->modrm_position;
         }
 
@@ -1600,7 +1600,7 @@ namespace Dyninst { namespace InstructionAPI {
           // implicit regs are not extended
           r = makeRegisterID((r.val() & 0xFF), reg_size, false);
           entryID entryid = decodedInstruction->getEntry()->getID(locs);
-          if(locs->rex_b && insn_to_complete->m_Operands.empty() &&
+          if(locs->rex_b && m_Operands.empty() &&
              (entryid == e_push || entryid == e_pop || entryid == e_xchg ||
               ((*(b.start + locs->opcode_position) & 0xf0) == 0xb0))) {
             r = MachRegister((r.val()) | x86_64::r8.val());
@@ -1610,7 +1610,7 @@ namespace Dyninst { namespace InstructionAPI {
           r = MachRegister((r.val() & ~r.getArchitecture()) | m_Arch);
 
           entryID entryid = decodedInstruction->getEntry()->getID(locs);
-          if(insn_to_complete->m_Operands.empty() &&
+          if(m_Operands.empty() &&
              (entryid == e_push || entryid == e_pop || entryid == e_xchg ||
               ((*(b.start + locs->opcode_position) & 0xf0) == 0xb0))) {
             unsigned int opcode_byte = *(b.start + locs->opcode_position);
@@ -1844,7 +1844,7 @@ namespace Dyninst { namespace InstructionAPI {
 
     if(insn_to_complete->getOperation().getID() == e_endbr32 ||
        insn_to_complete->getOperation().getID() == e_endbr64) {
-      insn_to_complete->m_Operands.clear();
+      m_Operands.clear();
       return true;
     }
 
