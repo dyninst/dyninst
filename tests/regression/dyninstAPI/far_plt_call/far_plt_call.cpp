@@ -76,15 +76,14 @@ unsigned long const kHoleSize{64};
 // Allocate a hole, then a gap of kGapMiB, and free the hole, so the next
 // small allocation, the jump slot, lands before the gap: the rewriter takes
 // the smallest free block that is large enough (AddressSpace::findFreeIndex),
-// which is the hole.  'hole_addr' is set to the hole's address.
-bool make_gap(BPatch_binaryEdit *edit, unsigned long &hole_addr)
+// which is the hole.
+bool make_gap(BPatch_binaryEdit *edit)
 {
   BPatch_variableExpr *hole{edit->malloc(static_cast<int>(kHoleSize))};
   if (!hole)  {
     std::cerr << "Cannot allocate the hole\n";
     return false;
   }
-  hole_addr = reinterpret_cast<unsigned long>(hole->getBaseAddr());
   // BPatch_addressSpace::malloc takes an int: allocate the gap in pieces.
   for (unsigned long left{kGapMiB}; left > 0;)  {
     unsigned long const piece{left < 1024 ? left : 1024};
@@ -98,10 +97,11 @@ bool make_gap(BPatch_binaryEdit *edit, unsigned long &hole_addr)
 }
 
 // Whether the jump slot for 'callee' in the rewritten file 'path' is in the
-// hole at 'hole_addr'.  The rewriter marks the slot with a relocation that
-// names the callee.
-bool slot_in_hole(std::string const &path, char const *callee,
-                  unsigned long hole_addr)
+// hole.  The rewriter marks the slot with a relocation that names the callee.
+// The hole is the first allocation, so it starts the new code section,
+// .dyninstInst.  Both addresses come from the output: for a PIE the rewriter
+// moves the whole image, so an address from before the rewrite would not do.
+bool slot_in_hole(std::string const &path, char const *callee)
 {
   namespace st = Dyninst::SymtabAPI;
   st::Symtab *obj{nullptr};
@@ -109,6 +109,13 @@ bool slot_in_hole(std::string const &path, char const *callee,
     std::cerr << "Cannot open " << path << " with SymtabAPI\n";
     return false;
   }
+  st::Region *inst{nullptr};
+  if (!obj->findRegion(inst, ".dyninstInst") || !inst)  {
+    std::cerr << "No .dyninstInst section in " << path << '\n';
+    st::Symtab::closeSymtab(obj);
+    return false;
+  }
+  unsigned long const hole_addr{inst->getMemOffset()};
   std::vector<st::Region *> regions;
   obj->getAllRegions(regions);
   std::vector<unsigned long> slots;
@@ -206,8 +213,7 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
-  unsigned long hole_addr{0};
-  if (!make_gap(edit, hole_addr))  {
+  if (!make_gap(edit))  {
     return EXIT_FAILURE;
   }
 
@@ -235,7 +241,7 @@ int main(int argc, char **argv)
 
   // Without this, a slot placed next to the call would still exit with
   // kExitCode, and the test would pass without a far call.
-  bool const far_slot{slot_in_hole(rewritten, "far_plt_call_exit", hole_addr)};
+  bool const far_slot{slot_in_hole(rewritten, "far_plt_call_exit")};
   int const status{run(rewritten, dirname(rt))};
   // The rewritten file is over 2 GB: don't leave it behind.
   std::remove(rewritten.c_str());
