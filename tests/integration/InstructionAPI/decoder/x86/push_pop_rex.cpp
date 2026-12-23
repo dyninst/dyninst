@@ -13,12 +13,11 @@
 #include <vector>
 
 /*
- *  x86_64 REX.B register-in-opcode decoding tests
+ *  x86_64 REX.B decoding tests for push, pop and xchg
  *
- *  push, pop and xchg with rAX encode a register in the low bits of the
- *  opcode, extended by REX.B. The other register operand of these
- *  instructions (the stack pointer, or rAX) is fixed and must not be
- *  extended (dyninst/dyninst#2725).
+ *  REX.B extends the register encoded in the opcode or in the ModRM byte.
+ *  The other register operand of these instructions (the stack pointer,
+ *  or rAX) is fixed and must not be extended (dyninst/dyninst#2725).
  */
 
 namespace di = Dyninst::InstructionAPI;
@@ -147,6 +146,21 @@ std::vector<rex_test> make_tests64() {
         }
       }
     },
+    { // pop (%r9): the register is in the ModRM byte, the stack pointer is still implicit
+      {0x41, 0x8f, 0x01},
+      di::opcode_test(e_pop, "pop (%r9)"),
+      di::register_rw_test{
+        reg_set{r9, rsp},
+        reg_set{rsp}
+      },
+      di::mem_test{
+        reads_memory, writes_memory,
+        di::register_rw_test{
+          reg_set{rsp},
+          reg_set{r9}
+        }
+      }
+    },
     { // push %rax
       {0x50},
       di::opcode_test(e_push, "push %rax"),
@@ -179,6 +193,21 @@ std::vector<rex_test> make_tests64() {
     },
     { // push %r12
       {0x41, 0x54},
+      di::opcode_test(e_push, "push %r12"),
+      di::register_rw_test{
+        reg_set{r12, rsp},
+        reg_set{rsp}
+      },
+      di::mem_test{
+        !reads_memory, writes_memory,
+        di::register_rw_test{
+          reg_set{},
+          reg_set{rsp}
+        }
+      }
+    },
+    { // push %r12, ModRM form
+      {0x41, 0xff, 0xf4},
       di::opcode_test(e_push, "push %r12"),
       di::register_rw_test{
         reg_set{r12, rsp},

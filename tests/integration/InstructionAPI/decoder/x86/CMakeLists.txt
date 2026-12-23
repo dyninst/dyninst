@@ -32,7 +32,7 @@ dyninst_add_test(
   instructionAPI_x86_fucompp_tests
   TYPE integration
   SOURCE_FILES fucompp.cpp
-  DEPS instructionAPI memory_tests register_tests opcode_tests
+  DEPS instructionAPI register_tests
 )
 
 dyninst_add_test(
@@ -53,5 +53,5 @@ dyninst_add_test(
   instructionAPI_x86_read_write_tests
   TYPE integration
   SOURCE_FILES read_write.cpp
-  DEPS instructionAPI memory_tests register_tests opcode_tests
+  DEPS instructionAPI register_tests
 )
