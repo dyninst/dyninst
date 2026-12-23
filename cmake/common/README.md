@@ -15,7 +15,8 @@ Each subdirectory is one feature:
 
 A repository adds the subdirectories it uses to `CMAKE_MODULE_PATH` and
 includes their modules. Settings that differ between repositories, such as
-which requirements its tests can name, stay outside this directory.
+the requirements only one repository's tests name, stay outside this
+directory.
 
 ## Copying and checking
 
@@ -52,6 +53,10 @@ list above.
   `dyninst_test_requirement` and `dyninst_test_skip_reason`.
 - `dyninst_test_skip.h`: `skip_message()`, which a test uses to report that
   it is skipped.
+- `DyninstCommonTestRequirements.cmake`: the requirements every repository
+  can name (see Shared requirements below).
+- `DyninstCheckStaticExeSupported.cmake`: whether the toolchain can link a
+  static executable, for the `static_exe` requirement.
 
 ### Adding a test
 
@@ -197,10 +202,70 @@ puts `ctest/` on the include path for `dyninst_test_skip.h`.
 
 A requirement is a condition, known when CMake runs, that a test needs.
 The project defines its own, in a file that includes
-`DyninstAddTest.cmake` and is included before any test is added;
-Dyninst's is `tests/cmake/DyninstTestRequirements.cmake`, and
+`DyninstAddTest.cmake` and `DyninstCommonTestRequirements.cmake`, and is
+included before any test is added; Dyninst's is
+`tests/cmake/DyninstTestRequirements.cmake`, and
 [`tests/README.md`](https://github.com/dyninst/dyninst/blob/master/tests/README.md)
 lists them.
+
+#### Shared requirements
+
+`DyninstCommonTestRequirements.cmake` defines the requirements that mean
+the same in every repository, so that a test can move between them
+unchanged:
+
+| Requirement      | Met when                                      |
+| :--------------- | :-------------------------------------------- |
+| `test_binaries`  | a test_binaries checkout is found (below)     |
+| `dynamic`        | `DYNINST_ENABLE_DYNAMIC_TESTS`                |
+| `static_exe`     | the toolchain links static executables        |
+| `codegen:<arch>` | Dyninst generates code for `<arch>`           |
+| `host:<arch>`    | Dyninst was built on `<arch>`                 |
+| `native`         | Dyninst generates code for the host           |
+
+`codegen:` and `host:` accept the architectures in
+`DYNINST_CODEGEN_ARCHES` and `DYNINST_HOST_ARCHES`. `codegen:i386` is
+also met for x86_64, which builds the IA-32 emitter too.
+
+A repository that includes the file must first:
+
+- Run `find_package(Dyninst)`, which sets `DYNINST_HOST_ARCH`,
+  `DYNINST_CODEGEN_ARCH`, `DYNINST_CODEGEN_NATIVE` and the two lists;
+  Dyninst itself includes `DyninstPlatform.cmake`. A missing one is a
+  configuration error.
+- Define the option `DYNINST_ENABLE_DYNAMIC_TESTS`, ON by default; it is
+  an error if it is not defined.
+- Set `DYNINST_TEST_BINARIES_CLONE_REQUESTED` to true if its own settings
+  ask for test_binaries, as Dyninst's `DYNINST_ENABLE_TESTS=ALL` does.
+
+It must not define any of these requirements itself: a requirement
+defined twice is a configuration error.
+
+#### test_binaries
+
+The [test_binaries](https://github.com/dyninst/test_binaries) repository
+holds prebuilt binaries for tests that read them. Two cache variables
+find it:
+
+| Variable                      | Default | What it does                       |
+| :---------------------------- | :------ | :--------------------------------- |
+| `DYNINST_TEST_BINARIES_DIR`   | empty   | the checkout to use                |
+| `DYNINST_TEST_BINARIES_CLONE` | OFF     | clone it if missing (advanced)     |
+
+A clone is wanted when `DYNINST_TEST_BINARIES_CLONE` is ON or the
+repository set `DYNINST_TEST_BINARIES_CLONE_REQUESTED`. Then:
+
+- With `DYNINST_TEST_BINARIES_DIR` empty, the checkout is
+  `<build>/tests/test_binaries`.
+- If the checkout does not exist, it is cloned (`git clone --depth=1`). A
+  failed clone stops the configuration.
+- An existing checkout is used as it is, never updated. The configure
+  output shows its path and commit.
+
+Without a clone, a `DYNINST_TEST_BINARIES_DIR` that exists is used, so
+one checkout can serve several build trees, or a branch of test_binaries
+can be tested. The `test_binaries` requirement is met when the checkout
+exists; tests find it at `${DYNINST_TEST_BINARIES_DIR}`.
 
 A new requirement is defined with
 
