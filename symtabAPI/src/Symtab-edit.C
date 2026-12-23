@@ -221,8 +221,10 @@ bool Symtab::addSymbol(Symbol *newSym, Symbol *referringSymbol)
         newSym->getVersionFileName(rstr);
         if (referringSymbol->getVersions(vers) && vers != NULL && vers->size() > 0) 
         {
-            auto newSymVers = std::vector<std::string>{(*vers)[0]};
-            newSym->setVersions(newSymVers);
+            // setVersions keeps a pointer to the vector, so it must outlive
+            // this call.
+            auto *newSymVers = new std::vector<std::string>{(*vers)[0]};
+            newSym->setVersions(*newSymVers);
         }
     }else{
         newSym->setReferringSymbol(referringSymbol);
