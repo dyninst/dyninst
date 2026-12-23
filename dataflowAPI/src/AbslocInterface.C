@@ -170,6 +170,12 @@ AbsRegion AbsRegionConverter::convert(RegisterAST::Ptr reg) {
    *
    *  For example, eax and rax are treated the same, but the FLAG register
    *  is separated into CF, ZF, etc.
+   *
+   *  On aarch64, a 32-bit general-purpose register w<N> is the low half of
+   *  x<N>, and writing w<N> zeroes the upper half of x<N>. Both names are
+   *  therefore the same location: a write of w<N> defines x<N>, and a read of
+   *  w<N> uses x<N>. The same holds for wsp/sp and wzr/xzr. Floating-point
+   *  and flag registers keep their own names.
    */
   auto const machReg = reg->getID();
   auto const is_x86 = (machReg.getArchitecture() == Dyninst::Arch_x86);
@@ -177,6 +183,10 @@ AbsRegion AbsRegionConverter::convert(RegisterAST::Ptr reg) {
 
   if((is_x86 || is_x86_64) && !reg->getID().isFlag()) {
     return AbsRegion(Absloc(reg->getID().getBaseRegister()));
+  }
+  if(machReg.getArchitecture() == Dyninst::Arch_aarch64 &&
+     (machReg.isGeneralPurpose() || machReg == aarch64::wsp || machReg == aarch64::wzr)) {
+    return AbsRegion(Absloc(machReg.getBaseRegister()));
   }
   return AbsRegion(Absloc(reg->getID()));
 }
