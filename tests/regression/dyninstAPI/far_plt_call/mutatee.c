@@ -1,10 +1,7 @@
 /*
  * far_plt_call rewrites this program so that work() calls the library's
- * far_plt_call_exit(EXIT_CODE) on entry.  Unrewritten, it exits with 1.
+ * far_plt_call_exit(42) on entry.  Unrewritten, it exits with 1.
  */
-
-/* Must match kExitCode in far_plt_call.cpp. */
-#define EXIT_CODE 42
 
 int far_plt_call_status(void);
 

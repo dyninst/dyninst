@@ -5,8 +5,9 @@
 // calls through it in the same new region.  The test allocates 64 bytes in that
 // region, then a gap of more than 2 GiB, and frees the 64 bytes.  The jump slot
 // for the call then lands in the freed hole, and the instrumentation after the
-// gap.  On x86_64, EmitterAMD64Stat::emitPLTCall reaches the slot with a 32-bit
-// displacement and asserts when it is out of reach (issue #2613).
+// gap; the test checks that the slot is in the hole.  On x86_64,
+// EmitterAMD64Stat::emitPLTCall reaches the slot with a 32-bit displacement and
+// asserts when it is out of reach (issue #2613).
 //
 // The snippet calls the library's far_plt_call_exit(kExitCode) at the entry of
 // the mutatee's work().  The unrewritten mutatee exits with 1, so exit status
@@ -35,10 +36,13 @@
 #include "BPatch_object.h"
 #include "BPatch_point.h"
 #include "BPatch_snippet.h"
+#include "Region.h"
+#include "Symtab.h"
+#include "relocationEntry.h"
 
 namespace {
 
-// Must match EXIT_CODE in mutatee.c.
+// The snippet's argument, and so the rewritten mutatee's exit status.
 int const kExitCode{42};
 
 // Just over 2 GiB, so a 32-bit displacement can't reach across it.
@@ -67,15 +71,20 @@ BPatch_function *find_function(BPatch_image *image, char const *name)
   return funcs[0];
 }
 
+unsigned long const kHoleSize{64};
+
 // Allocate a hole, then a gap of kGapMiB, and free the hole, so the next
-// small allocation, the jump slot, lands before the gap.
-bool make_gap(BPatch_binaryEdit *edit)
+// small allocation, the jump slot, lands before the gap: the rewriter takes
+// the smallest free block that is large enough (AddressSpace::findFreeIndex),
+// which is the hole.  'hole_addr' is set to the hole's address.
+bool make_gap(BPatch_binaryEdit *edit, unsigned long &hole_addr)
 {
-  BPatch_variableExpr *hole{edit->malloc(64)};
+  BPatch_variableExpr *hole{edit->malloc(static_cast<int>(kHoleSize))};
   if (!hole)  {
     std::cerr << "Cannot allocate the hole\n";
     return false;
   }
+  hole_addr = reinterpret_cast<unsigned long>(hole->getBaseAddr());
   // BPatch_addressSpace::malloc takes an int: allocate the gap in pieces.
   for (unsigned long left{kGapMiB}; left > 0;)  {
     unsigned long const piece{left < 1024 ? left : 1024};
@@ -86,6 +95,47 @@ bool make_gap(BPatch_binaryEdit *edit)
     left -= piece;
   }
   return edit->free(*hole);
+}
+
+// Whether the jump slot for 'callee' in the rewritten file 'path' is in the
+// hole at 'hole_addr'.  The rewriter marks the slot with a relocation that
+// names the callee.
+bool slot_in_hole(std::string const &path, char const *callee,
+                  unsigned long hole_addr)
+{
+  namespace st = Dyninst::SymtabAPI;
+  st::Symtab *obj{nullptr};
+  if (!st::Symtab::openFile(obj, path))  {
+    std::cerr << "Cannot open " << path << " with SymtabAPI\n";
+    return false;
+  }
+  std::vector<st::Region *> regions;
+  obj->getAllRegions(regions);
+  std::vector<unsigned long> slots;
+  for (st::Region *reg : regions)  {
+    for (st::relocationEntry const &rel : reg->getRelocations())  {
+      if (rel.name() == callee)  {
+        slots.push_back(rel.rel_addr());
+      }
+    }
+  }
+  st::Symtab::closeSymtab(obj);
+  if (slots.empty())  {
+    std::cerr << "No relocation for " << callee << " in " << path << '\n';
+    return false;
+  }
+  for (unsigned long const slot : slots)  {
+    if (slot >= hole_addr && slot < hole_addr + kHoleSize)  {
+      return true;
+    }
+  }
+  std::cerr << "The jump slot for " << callee << " is not in the hole at 0x"
+            << std::hex << hole_addr << ": relocations at";
+  for (unsigned long const slot : slots)  {
+    std::cerr << " 0x" << slot;
+  }
+  std::cerr << std::dec << '\n';
+  return false;
 }
 
 // Run 'exe' with 'libpath' prepended to LD_LIBRARY_PATH; its exit status, or
@@ -156,7 +206,8 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
-  if (!make_gap(edit))  {
+  unsigned long hole_addr{0};
+  if (!make_gap(edit, hole_addr))  {
     return EXIT_FAILURE;
   }
 
@@ -182,9 +233,15 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
+  // Without this, a slot placed next to the call would still exit with
+  // kExitCode, and the test would pass without a far call.
+  bool const far_slot{slot_in_hole(rewritten, "far_plt_call_exit", hole_addr)};
   int const status{run(rewritten, dirname(rt))};
   // The rewritten file is over 2 GB: don't leave it behind.
   std::remove(rewritten.c_str());
+  if (!far_slot)  {
+    return EXIT_FAILURE;
+  }
   if (status != kExitCode)  {
     std::cerr << "rewritten mutatee exited with " << status << ", expected "
               << kExitCode << '\n';

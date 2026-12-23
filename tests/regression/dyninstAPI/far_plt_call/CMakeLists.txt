@@ -18,7 +18,7 @@ dyninst_add_test(
   dyninstAPI_far_plt_call
   TYPE regression
   SOURCE_FILES far_plt_call.cpp
-  DEPS dyninstAPI
+  DEPS dyninstAPI symtabAPI
   ARGS $<TARGET_FILE:far_plt_call_mutatee> ${CMAKE_CURRENT_BINARY_DIR}/rewritten
   REQUIRES host:x86_64 native
   PROPERTIES ENVIRONMENT "DYNINSTAPI_RT_LIB=$<TARGET_FILE:dyninstAPI_RT>"
