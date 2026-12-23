@@ -48,20 +48,26 @@ namespace Dyninst {
   }
 
   /*
-   * The application binary interface of one architecture.
+   * The application binary interface of one architecture: the registers that
+   * liveness tracks and the calling-convention register sets.
    *
-   * An ABI fixes two things:
+   * get(arch) builds one ABI per architecture on first use, from that
+   * architecture's abi::definition (common/src/ABI/<arch>.C):
    *
-   *  - The liveness layout: the registers tracked by a LivenessSet and the bit
-   *    each one occupies. There is one bit per base register
-   *    (MachRegister::getBaseRegister()), so every alias of a physical register
-   *    (eax/ax/al, xmm0/ymm0, w0, ...) shares the bit of its base register.
+   *  - The layout: each base register (MachRegister::getBaseRegister()) of the
+   *    definition's register namespace gets one bit, in register order. An
+   *    alias of a physical register (eax/ax/al, xmm0/ymm0, w0, ...) maps to
+   *    the bit of its base register. A register with no bit is not tracked.
    *
-   *  - The calling-convention register sets, each available as a LivenessSet
-   *    so it can be combined directly with liveness results. Use
-   *    LivenessSet::registers() for the equivalent register_set.
+   *  - The register sets: the definition lists the parameter, return and
+   *    preserved registers of function calls and of system calls, and the
+   *    registers both always read (the ABI globals).
+   *    The ABI turns them into LivenessSets over the layout and derives the
+   *    call and return sets below from them. LivenessSet::registers() gives
+   *    the equivalent register_set.
    *
-   * ABIs are immutable singletons; get() is safe to call from any thread.
+   * An ABI is immutable after construction; get() is safe to call from any
+   * thread.
    */
   class DYNINST_EXPORT ABI final {
   public:
