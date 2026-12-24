@@ -210,7 +210,6 @@ class DYNINST_EXPORT Symbol : public AnnotatableSparse
    // then any it inherits; they are empty for an unversioned symbol.
    void setVersionFileName(std::string fileName);
    void setVersions(std::vector<std::string> vers);
-   bool  setVersionNum(unsigned verNum);
    void setVersionHidden() { versionHidden_ = true; }
 
    std::string const &getVersionFileName() const { return versionFileName_; }
