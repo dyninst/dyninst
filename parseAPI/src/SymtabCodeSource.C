@@ -682,14 +682,12 @@ SymtabCodeSource::init_linkage()
         }
     }
 
+    // Handle 2-PLT style PLT used for Indirect Branch Tracking (IBT) in Intel CET
     SymtabAPI::Region * plt_sec = NULL;
-    if (_symtab->findRegion(plt_sec, ".plt.sec")) {
-        // Handle 2-PLT style PLT used for Indirect Branch Tracking (IBT) in Intel CET
-        SymtabAPI::Region * rela_plt = NULL;
-        if (!_symtab->findRegion(rela_plt, ".rela.plt") &&
-            !_symtab->findRegion(rela_plt, ".rel.plt"))  {
-            return;
-        }
+    SymtabAPI::Region * rela_plt = NULL;
+    if (_symtab->findRegion(plt_sec, ".plt.sec") &&
+        (_symtab->findRegion(rela_plt, ".rela.plt") ||
+         _symtab->findRegion(rela_plt, ".rel.plt")))  {
         // Get PLT related relocation entries
         map<Address, string> rel_addr_to_name;
         std::vector<SymtabAPI::relocationEntry> &relocs = rela_plt->getRelocations();
@@ -732,13 +730,19 @@ SymtabCodeSource::init_linkage()
                 }
             }
         }
-        return;
     }
+
+    // .plt.got holds the stubs of functions that also have a GOT entry of
+    // their own, so they jump through that slot (a GLOB_DAT relocation) rather
+    // than one in .got.plt.  An entry is 8 bytes, or 16 when it starts with
+    // ENDBR; either way the jump is in its first 8, which is where a call goes.
     SymtabAPI::Region * plt_got = NULL;
     SymtabAPI::Region * rela_dyn = NULL;
     if (!_symtab->findRegion(plt_got, ".plt.got")) return;
-    if (!_symtab->findRegion(rela_dyn, ".rela.dyn")) return;
-    if (plt_got->getMemSize() <= 16) return ;
+    if (!_symtab->findRegion(rela_dyn, ".rela.dyn") &&
+        !_symtab->findRegion(rela_dyn, ".rel.dyn"))  {
+        return;
+    }
 
     map<Address, string> rel_addr_to_name;
     std::vector<SymtabAPI::relocationEntry> &relocs = rela_dyn->getRelocations();
@@ -751,12 +755,16 @@ SymtabCodeSource::init_linkage()
     unsigned long decoded = 0;
     while (decoded < plt_got->getMemSize()) {
         InstructionAPI::Instruction i = dec.decode();
+        if (!i.isValid())  {
+            break;
+        }
         Address rel_addr{SymtabAPI::plt_stub_got_slot(
             static_cast<const unsigned char *>(i.ptr()), i.size(),
             plt_got->getMemOffset() + decoded, getArch(), got_base)};
         if (rel_addr != ADDRESS_INVALID &&
             rel_addr_to_name.find(rel_addr) != rel_addr_to_name.end())  {
-            _linkage[plt_got->getMemOffset() + decoded] = rel_addr_to_name[rel_addr];
+            Address stub{plt_got->getMemOffset() + decoded - decoded % 8};
+            _linkage[stub] = rel_addr_to_name[rel_addr];
         }
         decoded += i.size();
     }
