@@ -138,8 +138,8 @@ namespace InstructionAPI {
             case 74:  case 75:  case 82:  case 83:  case 92:   // DS_OR_B64,DS_XOR_B64,DS_MIN_F64,DS_MAX_F64,DS_ADD_F64,
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,2);
-                appendOPR_DSMEM(0,false,true,2,true);
-                appendOPR_DSMEM(0,true,false,2,true);
+                appendOPR_DSMEM(0,false,true,1,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -148,8 +148,8 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA1,true,false,2);
-                appendOPR_DSMEM(0,false,true,2,true);
-                appendOPR_DSMEM(0,true,false,2,true);
+                appendOPR_DSMEM(0,false,true,1,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -157,7 +157,7 @@ namespace InstructionAPI {
             case 77:   // DS_WRITE_B64,
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,2);
-                appendOPR_DSMEM(0,false,true,2,true);
+                appendOPR_DSMEM(0,false,true,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -166,7 +166,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA1,true,false,2);
-                appendOPR_DSMEM(0,false,true,2,true);
+                appendOPR_DSMEM(0,false,true,1,true);
                 if (layout.OFFSET0)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset0"),Result(u8,layout.OFFSET0)),true,false,false);
                 }
@@ -191,8 +191,8 @@ namespace InstructionAPI {
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,2);
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,2);
-                appendOPR_DSMEM(0,false,true,2,true);
-                appendOPR_DSMEM(0,true,false,2,true);
+                appendOPR_DSMEM(0,false,true,1,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -202,8 +202,8 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA1,true,false,2);
-                appendOPR_DSMEM(0,false,true,2,true);
-                appendOPR_DSMEM(0,true,false,2,true);
+                appendOPR_DSMEM(0,false,true,1,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -213,8 +213,8 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA1,true,false,2);
-                appendOPR_DSMEM(0,false,true,2,true);
-                appendOPR_DSMEM(0,true,false,2,true);
+                appendOPR_DSMEM(0,false,true,1,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -222,7 +222,7 @@ namespace InstructionAPI {
             case 118:   // DS_READ_B64,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,2);
                 appendOPR_VGPR(layout.ADDR,true,false);
-                appendOPR_DSMEM(0,true,false,2,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -230,7 +230,7 @@ namespace InstructionAPI {
             case 119:  case 120:   // DS_READ2_B64,DS_READ2ST64_B64,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,4);
                 appendOPR_VGPR(layout.ADDR,true,false);
-                appendOPR_DSMEM(0,true,false,2,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset0"),Result(u8,layout.OFFSET0)),true,false,false);
                 }
@@ -263,7 +263,7 @@ namespace InstructionAPI {
             case 222:   // DS_WRITE_B96,
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,3);
-                appendOPR_DSMEM(0,false,true,3,true);
+                appendOPR_DSMEM(0,false,true,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -271,7 +271,7 @@ namespace InstructionAPI {
             case 223:   // DS_WRITE_B128,
                 appendOPR_VGPR(layout.ADDR,true,false);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA0,true,false,4);
-                appendOPR_DSMEM(0,false,true,4,true);
+                appendOPR_DSMEM(0,false,true,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -279,7 +279,7 @@ namespace InstructionAPI {
             case 254:   // DS_READ_B96,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,3);
                 appendOPR_VGPR(layout.ADDR,true,false);
-                appendOPR_DSMEM(0,true,false,3,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -287,7 +287,7 @@ namespace InstructionAPI {
             case 255:   // DS_READ_B128,
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,4);
                 appendOPR_VGPR(layout.ADDR,true,false);
-                appendOPR_DSMEM(0,true,false,4,true);
+                appendOPR_DSMEM(0,true,false,1,true);
                 if (layout.OFFSET0 || layout.OFFSET1)  {
                     insn_in_progress->appendOperand(NamedImmediate::makeNamedImmediate(std::string("offset"),Result(u16,(layout.OFFSET1 << 8) + layout.OFFSET0)),true,false,false);
                 }
@@ -313,7 +313,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,2);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -322,7 +322,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,3);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,3,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -331,7 +331,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,true,4);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -349,7 +349,7 @@ namespace InstructionAPI {
             case 29:   // FLAT_STORE_DWORDX2,
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,2);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
@@ -358,7 +358,7 @@ namespace InstructionAPI {
             case 30:   // FLAT_STORE_DWORDX3,
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,3);
-                appendOPR_GPUMEM(0,false,true,3,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
@@ -367,7 +367,7 @@ namespace InstructionAPI {
             case 31:   // FLAT_STORE_DWORDX4,
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,4);
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
@@ -416,9 +416,9 @@ namespace InstructionAPI {
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.SC0 != 0,2);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,2);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -427,9 +427,9 @@ namespace InstructionAPI {
                 appendOPR_VGPR_OR_ACCVGPR(layout.VDST,false,layout.SC0 != 0,2);
                 appendOPR_VGPR(layout.ADDR,true,false,2);
                 appendOPR_VGPR_OR_ACCVGPR(layout.DATA,true,false,4);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -467,7 +467,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -482,7 +482,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,true,false,3,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -497,7 +497,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -528,7 +528,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -543,7 +543,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,3,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -558,7 +558,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -646,8 +646,8 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -663,8 +663,8 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -704,7 +704,7 @@ namespace InstructionAPI {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -720,7 +720,7 @@ namespace InstructionAPI {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,3,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -736,7 +736,7 @@ namespace InstructionAPI {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
@@ -768,7 +768,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
@@ -784,7 +784,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,3,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
@@ -800,7 +800,7 @@ namespace InstructionAPI {
                 if (layout.SADDR != 0x7f)  {
                     appendOPR_SREG(layout.SADDR,true,false,2);
                 }
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 appendOPR_FLAT_SCRATCH(0,true,false,2,true);
                 appendOPR_SDST_M0(124,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
@@ -859,7 +859,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 2:   // TBUFFER_LOAD_FORMAT_XYZ,
@@ -867,7 +867,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,3,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 3:   // TBUFFER_LOAD_FORMAT_XYZW,
@@ -875,7 +875,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 4:  case 12:   // TBUFFER_STORE_FORMAT_X,TBUFFER_STORE_FORMAT_D16_X,
@@ -891,7 +891,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 6:   // TBUFFER_STORE_FORMAT_XYZ,
@@ -899,7 +899,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,3,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 7:   // TBUFFER_STORE_FORMAT_XYZW,
@@ -907,7 +907,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 9:   // TBUFFER_LOAD_FORMAT_D16_XY,
@@ -915,7 +915,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 10:   // TBUFFER_LOAD_FORMAT_D16_XYZ,
@@ -923,7 +923,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,3,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 11:   // TBUFFER_LOAD_FORMAT_D16_XYZW,
@@ -931,7 +931,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 13:   // TBUFFER_STORE_FORMAT_D16_XY,
@@ -939,7 +939,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 14:   // TBUFFER_STORE_FORMAT_D16_XYZ,
@@ -947,7 +947,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,3,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
             case 15:   // TBUFFER_STORE_FORMAT_D16_XYZW,
@@ -955,7 +955,7 @@ namespace InstructionAPI {
                 appendOPR_VGPR(layout.VADDR,true,false,2);
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 break;
         }
@@ -1002,7 +1002,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1026,7 +1026,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,3,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1050,7 +1050,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1100,7 +1100,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1124,7 +1124,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,3,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1148,7 +1148,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1198,7 +1198,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1222,7 +1222,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,3,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1246,7 +1246,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1270,7 +1270,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1294,7 +1294,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,3,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1318,7 +1318,7 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1411,8 +1411,8 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1436,8 +1436,8 @@ namespace InstructionAPI {
                 }
                 appendOPR_SREG(layout.SRSRC,true,false,4);
                 appendOPR_SSRC_NOLIT(layout.SOFFSET,true,false);
-                appendOPR_GPUMEM(0,false,true,2,true);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::vmcnt,0,36),true,true,true);
                 if (layout.IDXEN)  {
                     insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::idxen,1),false,false,false);
@@ -1467,28 +1467,28 @@ namespace InstructionAPI {
                 appendOPR_SREG(layout.SDATA,false,true,2);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 2:  case 7:   // S_LOAD_DWORDX4,S_SCRATCH_LOAD_DWORDX4,
                 appendOPR_SREG(layout.SDATA,false,true,4);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 3:   // S_LOAD_DWORDX8,
                 appendOPR_SREG(layout.SDATA,false,true,8);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,8,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 4:   // S_LOAD_DWORDX16,
                 appendOPR_SREG(layout.SDATA,false,true,16);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,16,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 8:   // S_BUFFER_LOAD_DWORD,
@@ -1502,28 +1502,28 @@ namespace InstructionAPI {
                 appendOPR_SREG(layout.SDATA,false,true,2);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,2,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 10:   // S_BUFFER_LOAD_DWORDX4,
                 appendOPR_SREG(layout.SDATA,false,true,4);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,4,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 11:   // S_BUFFER_LOAD_DWORDX8,
                 appendOPR_SREG(layout.SDATA,false,true,8);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,8,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 12:   // S_BUFFER_LOAD_DWORDX16,
                 appendOPR_SREG(layout.SDATA,false,true,16);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,true,false,16,true);
+                appendOPR_GPUMEM(0,true,false,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 16:  case 21:   // S_STORE_DWORD,S_SCRATCH_STORE_DWORD,
@@ -1537,14 +1537,14 @@ namespace InstructionAPI {
                 appendOPR_SREG(layout.SDATA,true,false,2);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 18:  case 23:   // S_STORE_DWORDX4,S_SCRATCH_STORE_DWORDX4,
                 appendOPR_SREG(layout.SDATA,true,false,4);
                 appendOPR_SREG(layout.SBASE,true,false,2);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 24:   // S_BUFFER_STORE_DWORD,
@@ -1558,14 +1558,14 @@ namespace InstructionAPI {
                 appendOPR_SREG(layout.SDATA,true,false,2);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,false,true,2,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 26:   // S_BUFFER_STORE_DWORDX4,
                 appendOPR_SREG(layout.SDATA,true,false,4);
                 appendOPR_SREG(layout.SBASE,true,false,4);
                 processOPR_SMEM_OFFSET(layout);
-                appendOPR_GPUMEM(0,false,true,4,true);
+                appendOPR_GPUMEM(0,false,true,1,true);
                 insn_in_progress->appendOperand(makeRegisterExpression(amdgpu_gfx940::lgkmcnt,0,16),true,true,true);
                 break;
             case 32:  case 33:  case 34:  case 35:   // S_DCACHE_INV,S_DCACHE_WB,S_DCACHE_INV_VOL,S_DCACHE_WB_VOL,
@@ -1696,25 +1696,25 @@ namespace InstructionAPI {
                 break;
             case 28:   // S_GETPC_B64,
                 appendOPR_SDST(layout.SDST,false,true,2);
-                appendOPR_PC(0,true,false,2,true);
+                appendOPR_PC(0,true,false,1,true);
                 break;
             case 29:   // S_SETPC_B64,
                 setBranch();
                 setModifyPC();
                 appendOPR_SREG(layout.SSRC0,true,false,2);
-                appendOPR_PC(0,false,true,2,true);
+                appendOPR_PC(0,false,true,1,true);
                 break;
             case 30:   // S_SWAPPC_B64,
                 setBranch();
                 setModifyPC();
                 appendOPR_SDST(layout.SDST,false,true,2);
                 appendOPR_SREG(layout.SSRC0,true,false,2);
-                appendOPR_PC(0,false,true,2,true);
-                appendOPR_PC(0,true,false,2,true);
+                appendOPR_PC(0,false,true,1,true);
+                appendOPR_PC(0,true,false,1,true);
                 break;
             case 31:   // S_RFE_B64,
                 appendOPR_SREG(layout.SSRC0,true,false,2);
-                appendOPR_PC(0,false,true,2,true);
+                appendOPR_PC(0,false,true,1,true);
                 break;
             case 32:  case 33:  case 34:  case 35:   // S_AND_SAVEEXEC_B64,S_OR_SAVEEXEC_B64,S_XOR_SAVEEXEC_B64,S_ANDN2_SAVEEXEC_B64,
             case 36:  case 37:  case 38:   // S_ORN2_SAVEEXEC_B64,S_NAND_SAVEEXEC_B64,S_NOR_SAVEEXEC_B64,
@@ -1749,7 +1749,7 @@ namespace InstructionAPI {
             case 46:   // S_CBRANCH_JOIN,
                 appendOPR_SREG(layout.SSRC0,true,false);
                 appendOPR_SDST_EXEC(126,false,true,2,true);
-                appendOPR_PC(0,false,true,2,true);
+                appendOPR_PC(0,false,true,1,true);
                 break;
             case 50:   // S_SET_GPR_IDX_IDX,
                 appendOPR_SSRC(layout.SSRC0,true,false);
@@ -1829,7 +1829,7 @@ namespace InstructionAPI {
             case 46:   // S_CBRANCH_JOIN,
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                 appendOPR_SDST_EXEC(126,false,true,2,true);
-                appendOPR_PC(0,false,true,2,true);
+                appendOPR_PC(0,false,true,1,true);
                 break;
             case 50:   // S_SET_GPR_IDX_IDX,
                 insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
@@ -1900,12 +1900,12 @@ namespace InstructionAPI {
             case 41:   // S_CBRANCH_G_FORK,
                 appendOPR_SSRC_NOLIT(layout.SSRC0,true,false,2);
                 appendOPR_SSRC_NOLIT(layout.SSRC1,true,false,2);
-                appendOPR_PC(0,false,true,2,true);
+                appendOPR_PC(0,false,true,1,true);
                 break;
             case 43:   // S_RFE_RESTORE_B64,
                 appendOPR_SSRC(layout.SSRC0,true,false,2);
                 appendOPR_SSRC(layout.SSRC1,true,false);
-                appendOPR_PC(0,false,true,2,true);
+                appendOPR_PC(0,false,true,1,true);
                 break;
         }
     }
@@ -2082,17 +2082,17 @@ namespace InstructionAPI {
                 if (COND_SOP2_INST_LITERAL_has_lit_0(insn_long))  {
                     insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                     appendOPR_SSRC_NOLIT(layout.SSRC1,true,false,2);
-                    appendOPR_PC(0,false,true,2,true);
+                    appendOPR_PC(0,false,true,1,true);
                 }
                 else if (COND_SOP2_INST_LITERAL_has_lit_1(insn_long))  {
                     appendOPR_SSRC_NOLIT(layout.SSRC0,true,false,2);
                     insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
-                    appendOPR_PC(0,false,true,2,true);
+                    appendOPR_PC(0,false,true,1,true);
                 }
                 else  {
                     insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
                     insn_in_progress->appendOperand(Immediate::makeImmediate(Result(u32,layout.LITERAL)),true,false);
-                    appendOPR_PC(0,false,true,2,true);
+                    appendOPR_PC(0,false,true,1,true);
                 }
                 break;
         }
@@ -2271,8 +2271,8 @@ namespace InstructionAPI {
                 setCall();
                 appendOPR_SDST(layout.SDST,false,true,2);
                 makeBranchTarget(isCall,isConditional,layout.SIMM16);
-                appendOPR_PC(0,false,true,2,true);
-                appendOPR_PC(0,true,false,2,true);
+                appendOPR_PC(0,false,true,1,true);
+                appendOPR_PC(0,true,false,1,true);
                 break;
         }
     }
