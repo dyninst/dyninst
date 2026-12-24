@@ -141,3 +141,37 @@ def load_aliases(src_dir: str, arch: str) -> list[Mnemonic]:
             mnemonics.append(Mnemonic(real, alias))
 
     return sorted(mnemonics)
+
+
+def dedupe(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> list[Mnemonic]:
+    """
+    Remove aliases from `aliases` that are in `capstone`
+
+    Example:
+        On riscv64, "li" is listed both as a real instruction and as an alias of "addi"
+
+          RISCV_INS_LI,
+          RISCV_INS_ALIAS_LI, // Real instr.: RISCV_ADDI
+
+        A single name cannot be both a real instruction and an alias, so we treat this
+        case as a real instruction and delete the alias. It's unclear why these
+        ambiguities exist in Capstone.
+    """
+
+    def _get_known(name: str) -> Mnemonic | None:
+        for m in capstone:
+            if m.name == name:
+                return m
+        return None
+
+    todelete = []
+    for i, m in enumerate(aliases):
+        if _get_known(m.alias) is not None:
+            todelete.append(i)
+
+    # They must be deleted in reverse order so that the indices are still valid
+    # after each deletion
+    todelete.reverse()
+
+    for d in todelete:
+        del aliases[d]
