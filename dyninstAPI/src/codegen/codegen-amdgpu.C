@@ -33,6 +33,8 @@
 #include "patching/function.h"
 #include "codegen/codegen.h"
 #include "codegen/emitters/amdgpu/emit-amdgpu.h"
+#include "registers/abi.h"
+#include "dyninstAPI/src/registerSpace/RegisterConversion.h"
 #include "dyninstAPI/src/registerSpace/registerSpace.h"
 #include <cstdint>
 #include <cstdio>
@@ -86,7 +88,21 @@ void insnCodeGen::generateBranch(codeGen &gen, Dyninst::Address from, Dyninst::A
     // The long jump needs two independent 64-bit SGPR pairs (the s_getpc/s_setpc PC pair and the
     // diff-constant pair). Allocate two pairs rather than one contiguous 4-register block: each is
     // independently even-aligned, and 2+2 non-contiguous SGPRs can be found where 4 contiguous cannot.
+    //
+    // The PC pair must not be the ABI's return-address registers, s[30:31]: an s_setpc_b64 to them
+    // is a device-function return, so a re-parse of the instrumented object would read the
+    // springboard as one. Hold them for the PC pair's allocation only; the diff pair may use them.
+    Dyninst::ABI const &abi = Dyninst::ABI::get(funcInstance->function()->region()->getArch());
+    std::vector<std::pair<registerSlot *, registerSlot::livenessState_t>> returnAddress;
+    for (Dyninst::MachRegister const &r : abi.getReturnAddressRegisters().registers()) {
+      if (registerSlot *slot = (*regSpace)[convertRegID(r)]) {
+        returnAddress.emplace_back(slot, slot->liveState);
+        slot->liveState = registerSlot::live;
+      }
+    }
     Dyninst::Register pcPair = regSpace->allocateRegister(gen, registerSlot::SGPR, /* numRegs */ 2, /* alignment */ 2);
+    for (auto const &saved : returnAddress)
+      saved.first->liveState = saved.second;
     Dyninst::Register diffPair = regSpace->allocateRegister(gen, registerSlot::SGPR, /* numRegs */ 2, /* alignment */ 2);
     if (pcPair == Dyninst::Null_Register || diffPair == Dyninst::Null_Register) {
       fprintf(stderr, "AMDGPU generateBranch: no SGPR pairs (pair-aligned) for a long jump from %#lx to %#lx\n",
