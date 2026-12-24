@@ -45,7 +45,9 @@ class Mnemonic:
     comment: str = ""
 
     def __lt__(self, other):
-        return self.name < other.name
+        return self.name < other.name or (
+            self.name == other.name and self.alias < other.alias
+        )
 
     def __hash__(self):
         return hash((self.name, self.alias))
@@ -57,7 +59,7 @@ class Mnemonic:
         if isinstance(rhs, str):
             return self.name == rhs
 
-        return self.name == rhs.name
+        return self.name == rhs.name and self.alias == rhs.alias
 
 
 class MnemonicParser(object):
