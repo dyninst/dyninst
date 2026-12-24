@@ -593,14 +593,25 @@ ReadWriteInfo LivenessAnalyzer::calcRWSets(Instruction curInsn, Block *blk, Addr
   if(curInsn.isCall()) {
       // Call instructions not at the end of a block are thunks, which are not ABI-compliant.
       // So make conservative assumptions about what they may read (ABI) but don't assume they write anything.
-      ret.read |= (abi->getCallReadRegisters());
+      LivenessSet callee;
+      if(calleeReads(blk, callee)) {
+        // The callee runs after the call instruction, so what the call writes
+        // (the return address) is not read from the caller.
+        ret.read |= (callee - ret.written);
+      } else {
+        ret.read |= (abi->getCallReadRegisters());
+      }
       if(blk->lastInsnAddr() == a)
       {
           ret.written |= (abi->getCallWrittenRegisters());
       }
   }
   else if(curInsn.isReturn()) {
-    ret.read |= (abi->getReturnReadRegisters());
+    // A summary collects what a function reads, not what its caller uses
+    // after the return.
+    if(!summaryMode_) {
+      ret.read |= (abi->getReturnReadRegisters());
+    }
     // Nothing written implicitly by a return
   }
   else if(curInsn.isBranch()) {
@@ -637,6 +648,51 @@ void *LivenessAnalyzer::getPtrToInstruction(Block *block, Address addr) const{
 	if (addr > block->end()) return NULL;
 	return block->region()->getPtrToInstruction(addr);
 }
+// The registers read by the call that ends `callBlock`: the upward-exposed reads
+// of its callee. False when the callee is unknown (no single call target that
+// is a function entry), when it is being summarized (recursion), or on
+// architectures other than AMDGPU; the caller then assumes the ABI's call reads.
+bool LivenessAnalyzer::calleeReads(Block *callBlock, LivenessSet &reads)
+{
+    if(!isArchitectureAMDGPU(abi->getArchitecture())) return false;
+    Function *callee = nullptr;
+    {
+        boost::lock_guard<Block> g(*callBlock);
+        for (Edge *e : callBlock->targets()) {
+            if (e->type() != CALL) continue;
+            if (e->sinkEdge() || callee) return false;
+            std::vector<Function*> funcs;
+            e->trg()->getFuncs(funcs);
+            for (Function *f : funcs) {
+                if (f->entry() == e->trg()) callee = f;
+            }
+            if (!callee) return false;
+        }
+    }
+    if (!callee) return false;
+    if (!summarizer_) {
+        summarizer_ = std::make_shared<LivenessAnalyzer>(abi->getArchitecture(), 8);
+        summarizer_->summaryMode_ = true;
+    }
+    LivenessAnalyzer &s = summaryMode_ ? *this : *summarizer_;
+    return s.upwardExposedReads(callee, reads);
+}
+
+// The registers `callee` reads before writing them on some path from its entry.
+bool LivenessAnalyzer::upwardExposedReads(Function *callee, LivenessSet &reads)
+{
+    if (summarizing_.count(callee)) return false;
+    summarizing_.insert(callee);
+    analyze(callee);
+    summarizing_.erase(callee);
+    // A callee reads a callee-saved register only to save it: by the ABI it
+    // cannot depend on the value, so that read is not an input. A callee-saved
+    // register that is also a call input (the stack pointer) stays.
+    reads = blockData(callee, callee->entry()).in -
+            (abi->getCalleeSavedRegisters() - abi->getCallReadRegisters());
+    return true;
+}
+
 bool LivenessAnalyzer::hasReturnEdge(Block *block)
 {
     boost::lock_guard<Block> g(*block);
