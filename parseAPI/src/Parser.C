@@ -1035,6 +1035,13 @@ Parser::finalize(Function *f)
         }
     }
 
+    // No rule above changed an edge, so the walk's blocks are the function's.
+    // Only now link its return blocks to the fall-through blocks of the calls
+    // to it: a walk that a rule redoes may pass through blocks the function
+    // does not contain, such as a callee behind a jump that becomes a tail call.
+    for (auto rit = f->ret_begin(); rit != f->ret_end(); ++rit)
+        f->delayed_link_return(f->obj(), *rit);
+
     // is this the first time we've parsed this function?
     if (unlikely( !f->_extents.empty() )) {
         _parse_data->remove_extents(f->_extents);
