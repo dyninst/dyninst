@@ -27,6 +27,7 @@
  * License along with this library; if not, write to the Free Software
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
+#include <algorithm>
 #include <vector>
 #include <map>
 #include <atomic>
@@ -622,6 +623,23 @@ SymtabCodeSource::init_hints(RegionMap &rmap, hint_filt * filt)
             FILE__, __LINE__, entryOffset);
       }
     }
+
+    // The parser creates and finalizes the hint functions in the order of
+    // _hints, and finalizing a function can change the boundaries of others.
+    // The loop above appends in an order that depends on the thread schedule
+    // and on the order of Symtab's function list, which is built from a hash
+    // map keyed by the Symbol objects' heap addresses.  Sort the hints by
+    // address, then by the file offset of their region (the regions of a
+    // relocatable object overlap), then by name.
+    std::sort(_hints.begin(), _hints.end(), [](const Hint& a, const Hint& b) {
+        if (a._addr != b._addr)
+            return a._addr < b._addr;
+        const Offset ra{static_cast<SymtabCodeRegion*>(a._reg)->symRegion()->getFileOffset()};
+        const Offset rb{static_cast<SymtabCodeRegion*>(b._reg)->symRegion()->getFileOffset()};
+        if (ra != rb)
+            return ra < rb;
+        return a._name < b._name;
+    });
 }
 
 void
