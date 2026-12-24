@@ -204,10 +204,10 @@ class DYNINST_EXPORT Symbol : public AnnotatableSparse
    bool  setCommonStorage(bool cs) { isCommonStorage_ = cs; return true; }
 
    // ELF symbol versioning, for SymtabAPI and the rewriter only. The version
-   // file name is the library that must provide this symbol (a version
-   // requirement); it is empty for a symbol this file defines. The version
-   // names are the symbol's version first, then any it inherits; they are
-   // empty for an unversioned symbol.
+   // file name is the library that must provide this symbol's version (a
+   // version requirement); it is empty for a symbol whose version, if any, is
+   // defined by this file. The version names are the symbol's version first,
+   // then any it inherits; they are empty for an unversioned symbol.
    void setVersionFileName(std::string fileName);
    void setVersions(std::vector<std::string> vers);
    bool  setVersionNum(unsigned verNum);
