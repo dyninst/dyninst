@@ -65,6 +65,33 @@ namespace {
     return slash == std::string::npos ? path : path.substr(slash + 1);
   }
 
+  // The mutatee's 'long' variable 'name'. Dyninst takes a variable's size from
+  // its type. Without debug information it has no type for the variable and
+  // would write four bytes, so give it one named 'long'. Which one the lookup
+  // finds doesn't matter (GCC's debug information calls the type 'long int',
+  // so it is usually Dyninst's built-in 'long'); only its size does.
+  BPatch_variableExpr *find_long_variable(BPatch_image *image, char const *name) {
+    BPatch_variableExpr *var = image->findVariable(name);
+    if (!var) {
+      return nullptr;
+    }
+    BPatch_type *const long_type = image->findType("long");
+    if (!long_type) {
+      std::cerr << "No type named long\n";
+      return nullptr;
+    }
+    if (long_type->getSize() != sizeof(long)) {
+      std::cerr << "The type long has " << long_type->getSize() << " bytes, expected "
+                << sizeof(long) << '\n';
+      return nullptr;
+    }
+    if (!var->setType(long_type)) {
+      std::cerr << "Cannot set the type of " << name << '\n';
+      return nullptr;
+    }
+    return var;
+  }
+
   std::string dirname(std::string const &path) {
     auto const slash = path.rfind('/');
     return slash == std::string::npos ? "." : path.substr(0, slash);
@@ -153,7 +180,7 @@ int main(int argc, char **argv) {
 
   BPatch_function *record_and_double = find_function(image, "record_and_double");
   BPatch_function *f1 = find_function(image, "f1");
-  BPatch_variableExpr *kept_minus_double = image->findVariable("kept_minus_double");
+  BPatch_variableExpr *kept_minus_double = find_long_variable(image, "kept_minus_double");
   if (!record_and_double || !f1 || !kept_minus_double) {
     std::cerr << "Cannot find record_and_double, f1 or kept_minus_double\n";
     return EXIT_FAILURE;
@@ -174,7 +201,7 @@ int main(int argc, char **argv) {
 
   BPatch_function *record_and_triple = find_function(image, "record_and_triple");
   BPatch_function *f2 = find_function(image, "f2");
-  BPatch_variableExpr *reused_minus_triple = image->findVariable("reused_minus_triple");
+  BPatch_variableExpr *reused_minus_triple = find_long_variable(image, "reused_minus_triple");
   if (!record_and_triple || !f2 || !reused_minus_triple) {
     std::cerr << "Cannot find record_and_triple, f2 or reused_minus_triple\n";
     return EXIT_FAILURE;
