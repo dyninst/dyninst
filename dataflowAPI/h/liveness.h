@@ -40,6 +40,7 @@
 #include "bitArray.h"
 #include "registers/abi.h"
 #include <map>
+#include <memory>
 #include <set>
 #include "Register.h"
 
@@ -72,6 +73,15 @@ class DYNINST_EXPORT LivenessAnalyzer{
 	bool isExitBlock(Dyninst::ParseAPI::Block *block);
 	bool hasReturnEdge(Dyninst::ParseAPI::Block *block);
 	Dyninst::ABI const* abi;
+
+	// AMDGPU: the registers a call to a known callee reads are the callee's
+	// upward-exposed reads (read before written), computed by a second analyzer
+	// in summary mode. In that mode a return reads only its own operands.
+	bool summaryMode_{false};
+	std::shared_ptr<LivenessAnalyzer> summarizer_;
+	std::set<Dyninst::ParseAPI::Function*> summarizing_;
+	bool calleeReads(Dyninst::ParseAPI::Block *callBlock, Dyninst::LivenessSet &reads);
+	bool upwardExposedReads(Dyninst::ParseAPI::Function *callee, Dyninst::LivenessSet &reads);
 
 public:
 	typedef enum {Before, After} Type;

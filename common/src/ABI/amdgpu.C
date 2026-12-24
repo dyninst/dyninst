@@ -139,10 +139,10 @@ namespace Dyninst { namespace abi {
       if(isPreserved) d.function.preserved.insert(r);
 
       // Read by every function and meaningful after it returns: the return
-      // address, the stack pointer s32, the frame pointer s33, EXEC, and the
-      // scratch base.
+      // address, the stack pointer s32, EXEC, and the scratch base. The frame
+      // pointer s33 is callee-saved, not an input.
       bool const isGlobal =
-          d.function.return_address.contains(r) || inRange(r, SGPR, 32, 33) ||
+          d.function.return_address.contains(r) || inRange(r, SGPR, 32, 32) ||
           named(r, {"exec", "exec_lo", "exec_hi", "flat_scratch", "flat_scratch_lo", "flat_scratch_hi"}) ||
           (passesScratchResource(arch) && inRange(r, SGPR, 0, 3));
       if(isGlobal) d.function.globals.insert(r);
