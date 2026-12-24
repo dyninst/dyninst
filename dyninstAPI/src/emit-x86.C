@@ -40,7 +40,6 @@
 #include "compiler_annotations.h"
 #include "codegen/codegen.h"
 #include "patching/function.h"
-#include "Symbol.h"
 #include "dyninstAPI/src/emit-x86.h"
 #include "dyninstAPI/src/inst-x86.h"
 #include "dyninstAPI/src/debug.h"
@@ -1450,14 +1449,7 @@ void EmitterAMD64::emitRestoreFlagsFromStackSlot(codeGen &gen)
    emitSimpleInsn(0x9D, gen);
 }
 
-// SysV AMD64 caller-saved ("volatile") GPRs. A standard-ABI callee may clobber
-// these freely, and a caller normally does not keep them live across a call --
-// EXCEPT for GCC IPA-SRA local clones (.isra/.constprop), which co-allocate
-// scratch registers across the call between a clone and its callers. dyninst
-// cannot see that contract from the callee, so it must conservatively preserve
-// any of these that an inserted snippet clobbers (e.g. %r11 trashed by an
-// instrumentation reporter's printf inside an instrumented
-// std::string::operator=.isra.0 clone whose caller kept %r11 live across it).
+// The SysV AMD64 caller-saved ("volatile") GPRs.
 static bool isCallerSavedGPR(int enc)
 {
    switch (enc) {
@@ -1468,28 +1460,6 @@ static bool isCallerSavedGPR(int enc)
       default:               // RBX, RBP, R12-R15: callee-saved (preserved by the
          return false;       // inserted call by ABI); RSP handled separately.
    }
-}
-
-// True if the instrumented function is a GCC local clone (.isra/.constprop/
-// .part/.cold). Only such clones can carry a non-standard calling convention in
-// which a caller keeps a caller-saved register live across a call, so the
-// conservative save below is restricted to them -- ordinary functions keep the
-// normal liveness-based pruning. Uses SymtabAPI's clone predicate so the
-// detection lives in one place (Symbol::isClone: name carries a clone suffix).
-//
-// A function can have several symbol-table names (aliases), so check all of
-// them rather than just the primary symTabName(); treat the function as a clone
-// if any name is a clone name.
-static bool isCloneFunc(baseTramp *inst)
-{
-   if (!inst || !inst->point() || !inst->point()->func())
-      return false;
-   func_instance *f = inst->point()->func();
-   for (auto it = f->symtab_names_begin(); it != f->symtab_names_end(); ++it) {
-      if (Dyninst::SymtabAPI::Symbol::isClone(*it))
-         return true;
-   }
-   return false;
 }
 
 bool shouldSaveReg(registerSlot *reg, baseTramp *inst, bool saveFlags)
@@ -1505,25 +1475,30 @@ bool shouldSaveReg(registerSlot *reg, baseTramp *inst, bool saveFlags)
       regalloc_printf("\t shouldSaveReg for iRPC\n");
    }
    if (reg->liveState != registerSlot::live) {
-      // A register that is dead at this point normally need not be preserved.
-      // EXCEPTION: intra-procedural liveness cannot see a caller that keeps a
-      // caller-saved register (e.g. %r10/%r11) live across the call under a
-      // non-standard ABI -- only GCC local clones (.isra/.constprop/...) have
-      // such an ABI. For a clone callee, preserve any caller-saved register the
-      // inserted snippet clobbers even when dead here, or we silently corrupt
-      // the caller. isCloneFunc() is checked first: it is false for almost every
-      // function, so non-clones take the normal "dead -> don't save" path
-      // immediately (and we avoid the per-register clobbered/caller-saved work).
-      bool needSave = isCloneFunc(inst)
+      // A caller-saved register that liveness reports dead here can still hold
+      // a value the program needs. Liveness assumes the standard ABI: a call
+      // overwrites every caller-saved register, and a caller keeps none of
+      // them live across a call. GCC's -fipa-ra (on at -O2) breaks both
+      // assumptions when it can see the callee's code: a caller keeps a value
+      // in a caller-saved register across a direct call to a function that
+      // never writes it. The instrumented function may have such a caller, and
+      // at a point before a call, the function itself may keep a value across
+      // that call. Neither shows in the binary, so save every dead
+      // caller-saved register the instrumentation writes, in every function.
+      // Until the body has been generated once, definedRegs is not valid and
+      // all of them are saved; shouldRegenBaseTramp then regenerates the tramp
+      // without the ones the body did not write. An iRPC has no point: it
+      // runs with every register already saved (irpcRegSpace).
+      bool needSave = inst->point()
                       && isCallerSavedGPR(reg->encoding())
-                      && (!(inst && inst->validOptimizationInfo())
+                      && (!inst->validOptimizationInfo()
                           || inst->definedRegs[reg->encoding()]);
       if (!needSave) {
          regalloc_printf("\t Reg %u not live, concluding don't save\n", reg->number);
          return false;
       }
-      regalloc_printf("\t Reg %u dead but caller-saved & clobbered on a clone; "
-                      "saving conservatively for non-standard-ABI safety\n", reg->number);
+      regalloc_printf("\t Reg %u dead but caller-saved and written by the "
+                      "instrumentation; saving it\n", reg->number);
       // fall through to save
    }
    if (saveFlags) {
