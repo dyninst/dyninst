@@ -1,6 +1,7 @@
 include_guard(GLOBAL)
 
 add_subdirectory(CallFallthrough)
+add_subdirectory(HintOrder)
 add_subdirectory(IndirectControlFlowAnalysis)
 add_subdirectory(JumpTableLoopIndex)
 add_subdirectory(JumpTableReread)
