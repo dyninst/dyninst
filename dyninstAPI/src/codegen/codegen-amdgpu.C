@@ -134,7 +134,20 @@ void insnCodeGen::generateBranch(codeGen &gen, Dyninst::Address from, Dyninst::A
     // The long jump needs two independent 64-bit SGPR pairs (the s_getpc/s_setpc PC pair and the
     // diff-constant pair). Allocate two pairs rather than one contiguous 4-register block: each is
     // independently even-aligned, and 2+2 non-contiguous SGPRs can be found where 4 contiguous cannot.
+    //
+    // The PC pair must not be s[30:31]: an s_setpc_b64 to s[30:31] is a device-function return, so a
+    // re-parse of the instrumented object would read the springboard as one. Hold s30-s31 for the
+    // PC pair's allocation only; the diff pair may use them.
+    std::vector<std::pair<registerSlot *, registerSlot::livenessState_t>> returnAddress;
+    for (Dyninst::Register r : {30u, 31u}) {
+      if (registerSlot *slot = (*regSpace)[r]) {
+        returnAddress.emplace_back(slot, slot->liveState);
+        slot->liveState = registerSlot::live;
+      }
+    }
     Dyninst::Register pcPair = regSpace->allocateRegister(gen, registerSlot::SGPR, /* numRegs */ 2, /* alignment */ 2);
+    for (auto const &saved : returnAddress)
+      saved.first->liveState = saved.second;
     Dyninst::Register diffPair = regSpace->allocateRegister(gen, registerSlot::SGPR, /* numRegs */ 2, /* alignment */ 2);
     if (pcPair == Dyninst::Null_Register || diffPair == Dyninst::Null_Register) {
       fprintf(stderr, "AMDGPU generateBranch: no SGPR pairs (pair-aligned) for a long jump from %#lx to %#lx\n",
