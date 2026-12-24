@@ -238,8 +238,22 @@ bool IndirectControlFlowAnalyzer::NewJumpTableAnalysis(std::vector<std::pair< Ad
               inst.tableEntryMap);
 
     inst.tableEnd += inst.indexStride;
-    if (jumpTableOutEdges.size() > 0 && inst.indexStride > 0)
-        func->getJumpTables()[block->last()] = inst;
+    if (jumpTableOutEdges.size() > 0 && inst.indexStride > 0) {
+        // A jump can be analyzed more than once while its function is parsed: first without a
+        // bound, then again once a bound is found.  finalize_jump_tables, which runs once after
+        // the parse, removes the over-read edges through this record, so the record must hold the
+        // entries from every analysis of the jump, not just the latest.
+        auto& tables{func->getJumpTables()};
+        auto old{tables.find(block->last())};
+        if (old != tables.end()) {
+            inst.tableEntryMap.insert(old->second.tableEntryMap.begin(), old->second.tableEntryMap.end());
+            // The start stays that of the latest analysis: finalize_jump_tables also uses it as
+            // the end of the table before this one, so a lower start from an analysis without a
+            // bound would cut that table short.
+            inst.tableEnd = std::max(inst.tableEnd, old->second.tableEnd);
+        }
+        tables[block->last()] = inst;
+    }
 
     parsing_printf(", find %lu edges\n", jumpTableOutEdges.size());
     outEdges.insert(outEdges.end(), jumpTableOutEdges.begin(), jumpTableOutEdges.end());
