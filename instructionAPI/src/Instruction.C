@@ -45,6 +45,30 @@
 namespace Dyninst { namespace InstructionAPI {
 
   namespace {
+    // An AMDGPU s_setpc_b64 to the return address in s[30:31] returns from a device
+    // function (AMDGPUUsage: SGPR30-31 hold the return address on entry). A setpc
+    // to any other pair is an indirect jump.
+    bool isAmdgpuReturn(Instruction const& insn) {
+      switch(insn.getOperation().getID()) {
+        case amdgpu_gfx908_op_S_SETPC_B64:
+        case amdgpu_gfx90a_op_S_SETPC_B64:
+        case amdgpu_gfx940_op_S_SETPC_B64:
+        case amdgpu_gfx950_op_S_SETPC_B64: break;
+        default: return false;
+      }
+      std::set<RegisterAST::Ptr> regs;
+      insn.getReadSet(regs);
+      bool s30 = false, s31 = false;
+      for(auto const& r : regs) {
+        MachRegister const m = r->getID();
+        if(!m.isGeneralPurpose()) continue;
+        if(m.name() == "s30") s30 = true;
+        else if(m.name() == "s31") s31 = true;
+        else return false;
+      }
+      return s30 && s31;
+    }
+
     bool is_valid_mnemonic(Dyninst::Architecture arch, entryID id) {
       switch(arch) {
         case Arch_x86:
@@ -413,6 +437,9 @@ namespace Dyninst { namespace InstructionAPI {
     }
     if(isSoftwareInterrupt(*this)) {
       return c_InterruptInsn;
+    }
+    if(isAmdgpuReturn(*this)) {
+      return c_ReturnInsn;
     }
     return c;
   }
