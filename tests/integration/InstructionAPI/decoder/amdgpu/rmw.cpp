@@ -34,7 +34,7 @@ struct rmw_test {
 
 // The registers and opcodes the tests use, which each architecture defines separately
 struct amdgpu_names {
-  Dyninst::MachRegister s0, s1, s2, s3, s4, s5, s6;
+  Dyninst::MachRegister s0, s1, s2, s3, s4, s5, s6, s7;
   Dyninst::MachRegister v0, v1, v2, v3, v4;
   Dyninst::MachRegister scc, m0, gpumem, vmcnt, lgkmcnt;
 
@@ -42,6 +42,7 @@ struct amdgpu_names {
   entryID v_fmac_f32, v_pk_fmac_f16, v_writelane_b32, v_swap_b32, v_add_f32;
   entryID global_load_short_d16_hi, buffer_load_format_d16_x, buffer_load_format_d16_hi_x;
   entryID buffer_atomic_add, s_atomic_add, global_atomic_add;
+  entryID s_cmov_b64, s_mov_b64, s_bfm_b64, v_mad_u64_u32;
 };
 
 #define AMDGPU_NAMES(gen)                                                                          \
@@ -55,6 +56,7 @@ struct amdgpu_names {
     n.s4 = r::s4;                                                                                  \
     n.s5 = r::s5;                                                                                  \
     n.s6 = r::s6;                                                                                  \
+    n.s7 = r::s7;                                                                                  \
     n.v0 = r::v0;                                                                                  \
     n.v1 = r::v1;                                                                                  \
     n.v2 = r::v2;                                                                                  \
@@ -80,6 +82,10 @@ struct amdgpu_names {
     n.buffer_atomic_add = amdgpu_##gen##_op_BUFFER_ATOMIC_ADD;                                     \
     n.s_atomic_add = amdgpu_##gen##_op_S_ATOMIC_ADD;                                               \
     n.global_atomic_add = amdgpu_##gen##_op_GLOBAL_ATOMIC_ADD;                                     \
+    n.s_cmov_b64 = amdgpu_##gen##_op_S_CMOV_B64;                                                   \
+    n.s_mov_b64 = amdgpu_##gen##_op_S_MOV_B64;                                                     \
+    n.s_bfm_b64 = amdgpu_##gen##_op_S_BFM_B64;                                                     \
+    n.v_mad_u64_u32 = amdgpu_##gen##_op_V_MAD_U64_U32;                                             \
     return n;                                                                                      \
   }()
 
@@ -138,6 +144,11 @@ std::vector<rmw_test> make_tests(amdgpu_names const &n) {
       {0x06, 0x02, 0x84, 0xbe},
       di::opcode_test{n.s_cmov_b32, "S_CMOV_B32 s4, s6"},
       di::register_rw_test{ reg_set{n.s4, n.s6, n.scc}, reg_set{n.s4} }
+    },
+    { // s_cmov_b64 s[4:5], s[6:7]
+      {0x06, 0x03, 0x84, 0xbe},
+      di::opcode_test{n.s_cmov_b64, "S_CMOV_B64 S[4:5], S[6:7]"},
+      di::register_rw_test{ reg_set{n.s4, n.s5, n.s6, n.s7, n.scc}, reg_set{n.s4, n.s5} }
     },
     { // s_bitset1_b32 s4, s5
       {0x05, 0x1a, 0x84, 0xbe},
@@ -250,6 +261,26 @@ std::vector<rmw_test> make_tests(amdgpu_names const &n) {
       {0x05, 0x00, 0x84, 0xbe},
       di::opcode_test{n.s_mov_b32, "S_MOV_B32 s4, s5"},
       di::register_rw_test{ reg_set{n.s5}, reg_set{n.s4} }
+    },
+    { // s_mov_b64 s[4:5], s[6:7]
+      {0x06, 0x01, 0x84, 0xbe},
+      di::opcode_test{n.s_mov_b64, "S_MOV_B64 S[4:5], S[6:7]"},
+      di::register_rw_test{ reg_set{n.s6, n.s7}, reg_set{n.s4, n.s5} }
+    },
+
+    // --- Plain destinations that share one register with a source: only that one is read ---
+    { // s_bfm_b64 s[4:5], s4, s6
+      {0x04, 0x06, 0x84, 0x91},
+      di::opcode_test{n.s_bfm_b64, "S_BFM_B64 S[4:5], s4, s6"},
+      di::register_rw_test{ reg_set{n.s4, n.s6}, reg_set{n.s4, n.s5} }
+    },
+    { // v_mad_u64_u32 v[2:3], s[4:5], v2, v4, v[0:1]
+      {0x02, 0x04, 0xe8, 0xd1, 0x02, 0x09, 0x02, 0x04},
+      di::opcode_test{n.v_mad_u64_u32, "V_MAD_U64_U32 V[2:3], S[4:5], v2, v4, V[0:1]"},
+      di::register_rw_test{
+        reg_set{n.v2, n.v4, n.v0, n.v1},
+        reg_set{n.v2, n.v3, n.s4, n.s5}
+      }
     },
   };
   // clang-format on

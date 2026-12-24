@@ -45,6 +45,11 @@ using namespace std;
 namespace Dyninst { namespace InstructionAPI {
 
   DYNINST_EXPORT void Operand::getReadSet(std::set<RegisterAST::Ptr>& regsRead) const {
+    // A MultiRegisterAST never compares equal to one of the registers it is made of,
+    // so the check in the loop does not recognize them as the operand itself.
+    if(!m_isRead && boost::dynamic_pointer_cast<MultiRegisterAST>(op_value)) {
+      return;
+    }
     for(auto r : getUsedRegisters(op_value)) {
       if(m_isRead || !(*r == *op_value)) {
         regsRead.insert(r);
