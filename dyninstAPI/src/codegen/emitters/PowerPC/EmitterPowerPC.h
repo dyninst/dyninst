@@ -36,7 +36,6 @@
 #include "codegen/RegControl.h"
 #include "dyn_register.h"
 #include "emitter.h"
-#include "function_cache.h"
 #include "opcode.h"
 #include "registerSpace/registerSlot.h"
 
@@ -56,7 +55,6 @@ namespace Dyninst { namespace DyninstAPI {
   public:
     virtual ~EmitterPowerPC() = default;
 
-    bool clobberAllFuncCall(registerSpace *rs, func_instance *callee) override;
 
     codeBufIndex_t emitA(opCode op, Dyninst::Register src1, long dst, codeGen &gen,
                          Dyninst::DyninstAPI::RegControl rc) override;
@@ -182,10 +180,6 @@ namespace Dyninst { namespace DyninstAPI {
 
   protected:
     virtual bool emitCallInstruction(codeGen &, func_instance *, bool, Address);
-
-  private:
-    // clobberAllFuncCall can be expensive, so don't re-analyze functions
-    Dyninst::DyninstAPI::function_cache clobbered_functions;
   };
 
 }}

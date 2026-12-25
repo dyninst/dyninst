@@ -13,42 +13,6 @@
 
 namespace Dyninst { namespace DyninstAPI {
 
-bool functionCallAST::initRegisters(codeGen &gen) {
-  // For now, we only care if we should save everything. "Everything", of course,
-  // is platform dependent. This is the new location of the clobberAllFuncCalls
-  // that had previously been in emitCall.
-
-  bool ret = true;
-
-  // First, check children
-  for(unsigned i = 0; i < children.size(); i++) {
-    if(!children[i]->initRegisters(gen)) {
-      ret = false;
-    }
-  }
-
-  if(callReplace_) {
-    return true;
-  }
-
-  // We also need a function object.
-  func_instance *callee = func_;
-  if(!callee) {
-    // Painful lookup time
-    callee = gen.addrSpace()->findOnlyOneFunction(func_name_.c_str());
-  }
-  assert(callee);
-
-  // Marks registers as used based on the callee's behavior
-  // This means we'll save them if necessary (also, lets us use
-  // them in our generated code because we've saved, instead
-  // of saving others).
-  assert(gen.codeEmitter());
-  gen.codeEmitter()->clobberAllFuncCall(gen.rs(), callee);
-
-  return ret;
-}
-
 bool functionCallAST::generateCode_phase2(codeGen &gen, Address &,
                                       Dyninst::Register &retReg) {
   // We call this anyway... not that we'll ever be kept.

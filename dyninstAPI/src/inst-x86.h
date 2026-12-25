@@ -164,6 +164,5 @@ struct stackItemLocation {
 stackItemLocation getHeightOf(stackItem sitem, codeGen &gen);
 
 class parse_func;
-bool writesFPRs(parse_func *func, unsigned level = 0);
 
 #endif

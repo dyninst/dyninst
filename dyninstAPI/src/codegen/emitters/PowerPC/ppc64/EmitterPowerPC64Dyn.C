@@ -2,6 +2,7 @@
 #include "codegen/emitters/PowerPC/generators.h"
 #include "codegen/emitters/PowerPC/ppc64/EmitterPowerPC64Dyn.h"
 #include "inst-power.h"
+#include "patching/function.h"
 
 namespace Dyninst { namespace DyninstAPI {
 
