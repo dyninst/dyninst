@@ -1410,10 +1410,10 @@ bool registerSpace::checkLive(Register reg, const LivenessSet &liveRegs){
 	else {
 #if defined(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9_CODEGEN)
 		// AMDGPU: the codegen Register <-> MachRegister mapping is a 1:1 derivation (convertRegID),
-		// so there is no regToMachReg* multimap to range over. The build is single codegen-arch,
-		// so the ids are this arch's; #2532 generalizes this to the instrumented object's arch.
+		// so there is no regToMachReg* multimap to range over. Name the register in the
+		// generation the live set was computed for.
 		assert(addr_width == 8 && "AMDGPU has 64-bit (8-byte) address space, but has 32 bit registers");
-		MachRegister const mr = convertRegID(reg, Arch_amdgpu_gfx908);
+		MachRegister const mr = convertRegID(reg, liveRegs.getABI()->getArchitecture());
 		assert(liveRegs.getABI()->getIndex(mr) >= 0);
 		return liveRegs.contains(mr);
 #else

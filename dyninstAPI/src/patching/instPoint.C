@@ -475,6 +475,19 @@ LivenessSet instPoint::liveRegisters(){
 	// Each analyzer is built on first use, so an IA-32 build, which sees only
 	// 4-byte code, never builds the 8-byte one.
 	LivenessAnalyzer *live;
+#if defined(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9_CODEGEN)
+	// One AMDGPU build instruments every gfx9 generation, and each decodes to
+	// its own registers. Analyze with the object's own ABI: under another
+	// generation's ABI none of its registers would be tracked, and nothing
+	// would ever be live.
+	switch (func()->function()->region()->getArch()) {
+		case Arch_amdgpu_gfx908: { static LivenessAnalyzer gfx908(Arch_amdgpu_gfx908, 8); live = &gfx908; break; }
+		case Arch_amdgpu_gfx90a: { static LivenessAnalyzer gfx90a(Arch_amdgpu_gfx90a, 8); live = &gfx90a; break; }
+		case Arch_amdgpu_gfx940: { static LivenessAnalyzer gfx940(Arch_amdgpu_gfx940, 8); live = &gfx940; break; }
+		case Arch_amdgpu_gfx950: { static LivenessAnalyzer gfx950(Arch_amdgpu_gfx950, 8); live = &gfx950; break; }
+		default: assert(!"instPoint::liveRegisters: not an AMDGPU object"); return LivenessSet();
+	}
+#else
 	if (func()->function()->region()->getAddressWidth() == 4) {
 		static LivenessAnalyzer live1(4);
 		live = &live1;
@@ -482,6 +495,7 @@ LivenessSet instPoint::liveRegisters(){
 		static LivenessAnalyzer live2(8);
 		live = &live2;
 	}
+#endif
 	if (liveRegs_.getABI() == live->getABI()){
 		return liveRegs_;
 	}	
