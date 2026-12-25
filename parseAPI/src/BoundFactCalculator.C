@@ -179,6 +179,10 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
     unordered_set<Node::Ptr, Node::NodePtrHasher> inQueue;
     unordered_map<Node::Ptr, int, Node::NodePtrHasher> inQueueLimit;
     unordered_map<Node::Ptr, int, Node::NodePtrHasher> changes;
+    // An SCC is first iterated without widening, so that a fixpoint the
+    // iteration reaches within the visit limit is found exactly. Only if
+    // the limit stops it is the SCC iterated again, with widening.
+    bool widen = false;
 
     for (int curOrder = 0; curOrder <= orderStamp; ++curOrder) {
         // We first determine which nodes are
@@ -266,7 +270,7 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	    bool changed = newFactIn != NULL && (oldFactIn == NULL || *oldFactIn != *newFactIn);
 	    // A fact that keeps growing around a loop is widened,
 	    // so that the iteration ends without the visit limit
-	    if (changed && oldFactIn != NULL && allPredsCalculated &&
+	    if (widen && changed && oldFactIn != NULL && allPredsCalculated &&
 	        ++changes[curNode] >= WIDEN_AFTER_CHANGES) {
 	        newFactIn->Meet(*oldFactIn);
 	        Widen(*oldFactIn, *newFactIn);
@@ -305,6 +309,18 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	    }
 
         }
+	if (stillChanging && !widen) {
+	    parsing_printf("Analyze SCC %d again with widening\n", curOrder);
+	    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+	        inQueueLimit.erase(*nit);
+	        changes.erase(*nit);
+	    }
+	    ClearFacts(curNodes);
+	    widen = true;
+	    --curOrder;
+	    continue;
+	}
+	widen = false;
 	if (stillChanging) SetSCCToUnknown(curNodes);
     }
 
@@ -696,6 +712,21 @@ void BoundFactsCalculator::Widen(BoundFact &oldFact, BoundFact &newFact) {
         parsing_printf("\t\tNo constant to widen %s to, drop its bound\n", fit->first->format().c_str());
         delete fit->second;
         fit = newFact.fact.erase(fit);
+    }
+}
+
+void BoundFactsCalculator::ClearFacts(const vector<Node::Ptr> &curNodes) {
+    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+        auto fit = boundFactsIn.find(*nit);
+        if (fit != boundFactsIn.end()) {
+            delete fit->second;
+            boundFactsIn.erase(fit);
+        }
+        fit = boundFactsOut.find(*nit);
+        if (fit != boundFactsOut.end()) {
+            delete fit->second;
+            boundFactsOut.erase(fit);
+        }
     }
 }
 

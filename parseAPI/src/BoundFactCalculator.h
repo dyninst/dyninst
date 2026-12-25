@@ -17,8 +17,8 @@ using namespace Dyninst::ParseAPI;
 // To avoid the bound fact calculation from deadlock
 #define IN_QUEUE_LIMIT 10
 
-// A node's facts are widened once they have grown this many times
-// with all of the node's predecessors calculated
+// When an SCC is iterated with widening, a node's facts are widened once
+// they have grown this many times with all of its predecessors calculated
 #define WIDEN_AFTER_CHANGES 2
 
 
@@ -39,6 +39,7 @@ class BoundFactsCalculator {
     void CollectComparedConstants();
     void Widen(BoundFact &oldFact, BoundFact &newFact);
     bool WidenInterval(const AST::Ptr &var, const StridedInterval &oldSI, StridedInterval &newSI);
+    void ClearFacts(const std::vector<Node::Ptr> &curNodes);
     void SetSCCToUnknown(const std::vector<Node::Ptr> &curNodes);
 
     std::unordered_map<Node::Ptr, int, Node::NodePtrHasher> analysisOrder, nodeColor;
