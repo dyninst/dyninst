@@ -53,13 +53,21 @@ inline int sizeThroughPointer(int size, unsigned addressWidth) {
   return size == 0 ? static_cast<int>(addressWidth) : size;
 }
 
-// For use where 'gen' is the codeGen of the code being generated.
-#define ACCESS_SIZE_CHECK(size, access)                                                            \
-  do {                                                                                             \
-    if(reportUnsupportedAccessSize((size), gen.addrSpace()->getAddressWidth(), (access))) {        \
-      return false;                                                                                \
-    }                                                                                              \
-  } while(0)
+// True if 'op' moves no data to or from memory, or 'size' is one it can move.
+// Otherwise the size has been reported (reportUnsupportedAccessSize) and no
+// code is to be generated.
+bool accessSizeSupported(opCode op, int size, codeGen &gen);
+
+// The ASTs emit through these three, not through Emitter::emitV, emitVload
+// and emitVstore themselves, so that no size reaches an emitter unchecked.
+// The arguments are the emitter's. If accessSizeSupported is false they emit
+// nothing and return false.
+bool emitCheckedV(opCode op, Dyninst::Register src1, Dyninst::Register src2, Dyninst::Register dst,
+                  codeGen &gen, int size, bool s = true);
+bool emitCheckedVload(opCode op, Dyninst::Address src1, Dyninst::Register src2,
+                      Dyninst::Register dst, codeGen &gen, int size);
+bool emitCheckedVstore(opCode op, Dyninst::Register src1, Dyninst::Register src2,
+                       Dyninst::Address dst, codeGen &gen, int size);
 
 #define REGISTER_CHECK(r)                                                                          \
   do {                                                                                             \

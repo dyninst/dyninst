@@ -180,14 +180,18 @@ public:
     return NULL;
   }
 
-  virtual void emitVariableStore(opCode, Dyninst::Register, Dyninst::Register, codeGen &,
+  // False if the store's size cannot be emitted; it has then been reported.
+  virtual bool emitVariableStore(opCode, Dyninst::Register, Dyninst::Register, codeGen &,
                                  int, AddressSpace *) {
     assert(!"Never call this on anything but an operand");
+    return false;
   }
 
-  virtual void emitVariableLoad(opCode, Dyninst::Register, Dyninst::Register, codeGen &,
+  // False if the load's size cannot be emitted; it has then been reported.
+  virtual bool emitVariableLoad(opCode, Dyninst::Register, Dyninst::Register, codeGen &,
                                 int, AddressSpace *) {
     assert(!"Never call this on anything but an operand");
+    return false;
   }
 
   virtual operandType getoType() const {

@@ -273,3 +273,49 @@ bool reportUnsupportedAccessSize(int size, unsigned addressWidth, char const *ac
   showErrorCallback(109, msg.str());
   return true;
 }
+
+namespace {
+// What 'op' does to memory, or nullptr if it moves no data to or from it (it
+// computes an address, say, or works on registers).
+char const *memoryAccess(opCode op) {
+  switch(op) {
+    case loadOp:
+    case loadFrameRelativeOp:
+    case loadRegRelativeOp:
+    case loadIndirOp:
+      return "load";
+    case storeOp:
+    case storeFrameRelativeOp:
+    case storeIndirOp:
+      return "store";
+    default:
+      return nullptr;
+  }
+}
+}
+
+bool accessSizeSupported(opCode op, int size, codeGen &gen) {
+  char const *access = memoryAccess(op);
+  return !access || !reportUnsupportedAccessSize(size, gen.addrSpace()->getAddressWidth(), access);
+}
+
+bool emitCheckedV(opCode op, Dyninst::Register src1, Dyninst::Register src2, Dyninst::Register dst,
+                  codeGen &gen, int size, bool s) {
+  if(!accessSizeSupported(op, size, gen)) return false;
+  gen.emitter()->emitV(op, src1, src2, dst, gen, size, gen.addrSpace(), s);
+  return true;
+}
+
+bool emitCheckedVload(opCode op, Dyninst::Address src1, Dyninst::Register src2,
+                      Dyninst::Register dst, codeGen &gen, int size) {
+  if(!accessSizeSupported(op, size, gen)) return false;
+  gen.emitter()->emitVload(op, src1, src2, dst, gen, size, gen.addrSpace());
+  return true;
+}
+
+bool emitCheckedVstore(opCode op, Dyninst::Register src1, Dyninst::Register src2,
+                       Dyninst::Address dst, codeGen &gen, int size) {
+  if(!accessSizeSupported(op, size, gen)) return false;
+  gen.emitter()->emitVstore(op, src1, src2, dst, gen, size, gen.addrSpace());
+  return true;
+}
