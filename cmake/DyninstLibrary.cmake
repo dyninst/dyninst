@@ -315,12 +315,7 @@ function(dyninst_library _target)
         $<$<COMPILE_LANGUAGE:CXX>:${DYNINST_CXX_LINK_FLAGS}>
     )
 
-    target_compile_options(
-      ${t}
-      PRIVATE
-        $<$<COMPILE_LANGUAGE:C>:${SUPPORTED_C_WARNING_FLAGS}>
-        $<$<COMPILE_LANGUAGE:CXX>:${SUPPORTED_CXX_WARNING_FLAGS}>
-    )
+    dyninst_target_warning_flags(${t})
 
     target_compile_options(
       ${t}

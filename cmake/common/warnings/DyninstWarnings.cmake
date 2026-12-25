@@ -157,8 +157,10 @@ message(STATUS "Using CXX warning flags: ${SUPPORTED_CXX_WARNING_FLAGS}")
 
 # dyninst_target_warning_flags(<target>)
 #   Add the warning flags to a target: SUPPORTED_C_WARNING_FLAGS to its C
-#   sources and SUPPORTED_CXX_WARNING_FLAGS to its C++ sources, as PRIVATE
-#   options, so they do not pass to the targets that link with it.
+#   and assembly (ASM, such as .S) sources and SUPPORTED_CXX_WARNING_FLAGS to
+#   its C++ sources, as PRIVATE options, so they do not pass to the targets
+#   that link with it.  An assembly source gets the C flags because the C
+#   compiler preprocesses it.
 #
 # dyninst_add_executable(<name> <add_executable arguments>...)
 # dyninst_add_library(<name> <add_library arguments>...)
@@ -169,6 +171,7 @@ function(dyninst_target_warning_flags _target)
     ${_target}
     PRIVATE
       "$<$<COMPILE_LANGUAGE:C>:${SUPPORTED_C_WARNING_FLAGS}>"
+      "$<$<COMPILE_LANGUAGE:ASM>:${SUPPORTED_C_WARNING_FLAGS}>"
       "$<$<COMPILE_LANGUAGE:CXX>:${SUPPORTED_CXX_WARNING_FLAGS}>"
   )
 endfunction()

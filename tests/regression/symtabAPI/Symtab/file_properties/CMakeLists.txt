@@ -9,12 +9,12 @@ dyninst_check_pie_supported(LANGUAGES CXX)
 set(_all_tests "")
 
 macro(make_lib_test test_type test_name)
-  add_library(${test_name} ${test_type} test.cpp)
+  dyninst_add_library(${test_name} ${test_type} test.cpp)
   list(APPEND _all_tests ${test_name})
 endmacro()
 
 macro(make_exec_test test_name)
-  add_executable(${test_name} test.cpp)
+  dyninst_add_executable(${test_name} test.cpp)
   target_compile_definitions(${test_name} PRIVATE "HAS_MAIN")
   list(APPEND _all_tests ${test_name})
 endmacro()
@@ -105,23 +105,21 @@ function(_file_properties_test checker test_name will_fail)
 endfunction()
 
 foreach(test_name ${_all_tests})
-  # TODO: get __attribute__((section(".interp"))) working
-  if(NOT "${test_name}" MATCHES "sharedlib" AND NOT "${test_name}" MATCHES "hasmain")
+  # isExec is true only for an object that cannot be a shared library.  A
+  # shared library with a SONAME, as CMake gives them, is one.
+  set(_fail TRUE)
+  if("${test_name}" MATCHES "exectest")
     set(_fail FALSE)
-    if(NOT "${test_name}" MATCHES "exectest" OR "${test_name}" MATCHES "staticlib")
-      set(_fail TRUE)
-    endif()
-    _file_properties_test(isExec ${test_name} ${_fail} $<TARGET_FILE:isExec>)
   endif()
+  _file_properties_test(isExec ${test_name} ${_fail} $<TARGET_FILE:isExec>)
 
-  # TODO: get __attribute__((section(".interp"))) working
-  if(NOT "${test_name}" MATCHES "sharedlib" AND NOT "${test_name}" MATCHES "hasmain")
-    set(_fail FALSE)
-    if("${test_name}" MATCHES "staticlib")
-      set(_fail TRUE)
-    endif()
-    _file_properties_test(isExecutable ${test_name} ${_fail} $<TARGET_FILE:isExecutable>)
+  # A "hasmain" shared library has an INTERP segment, so it is also an
+  # executable
+  set(_fail FALSE)
+  if("${test_name}" MATCHES "staticlib|sharedlib_none")
+    set(_fail TRUE)
   endif()
+  _file_properties_test(isExecutable ${test_name} ${_fail} $<TARGET_FILE:isExecutable>)
 
   set(_fail FALSE)
   if(NOT "${test_name}" MATCHES "sharedlib")

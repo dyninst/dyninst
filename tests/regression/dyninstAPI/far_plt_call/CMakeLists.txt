@@ -7,7 +7,7 @@ dyninst_add_test_executable(
 )
 if(TARGET far_plt_call_mutatee)
   # The instrumentation calls into this library, another object than the mutatee.
-  add_library(far_plt_call_lib SHARED lib.c)
+  dyninst_add_library(far_plt_call_lib SHARED lib.c)
   target_link_libraries(far_plt_call_mutatee PRIVATE far_plt_call_lib)
 endif()
 

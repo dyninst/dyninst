@@ -139,10 +139,9 @@ that several tests run with different arguments is made once with
   `${DYNINST_PLATFORM_CAPABILITIES}` to get the library's platform
   macros, such as `os_linux`.
 
-- `COMPILE_OPTIONS`: PRIVATE compile options for every source. C++
-  sources are already compiled with `SUPPORTED_CXX_WARNING_FLAGS`, which
-  come first, so an option here, such as `-Wframe-larger-than=50000`,
-  can relax one.
+- `COMPILE_OPTIONS`: PRIVATE compile options for every source. The
+  warning flags (see `warnings/`) come first, so an option here, such as
+  `-Wframe-larger-than=50000`, can relax one.
 
 - `REQUIRES`: Requirements the test needs (see Requirements below). If
   any is not met, nothing is built for the test, and it runs a
@@ -353,9 +352,10 @@ keeps its place among the other messages.
 accept. It sets `SUPPORTED_C_WARNING_FLAGS` and `SUPPORTED_CXX_WARNING_FLAGS`
 to them, and the configure output shows both lists.
 
-`dyninst_add_test` compiles every test with the C++ list. For other
-targets, the module has three functions that add the C list to C sources
-and the C++ list to C++ sources, as PRIVATE options:
+The module has three functions that add the C list to C and assembly
+(`.S`) sources and the C++ list to C++ sources, as PRIVATE options. An
+assembly source gets the C list because the C compiler preprocesses it.
+`dyninst_add_test` and `dyninst_add_test_executable` use them too.
 
 | Function | Does |
 | :--- | :--- |

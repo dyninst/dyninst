@@ -4,7 +4,7 @@ include_guard(GLOBAL)
 # Zydis has the built-in callback that lets decoding and parsing continue past
 # them, and the library is x86-64 assembly.
 if(DYNINST_HOST_ARCH_X86_64)
-  add_library(zydis_unknown_insn SHARED unknown_insn.S)
+  dyninst_add_library(zydis_unknown_insn SHARED unknown_insn.S)
   set_target_properties(zydis_unknown_insn PROPERTIES LINKER_LANGUAGE C)
   target_link_options(zydis_unknown_insn PRIVATE -nostdlib)
 endif()
