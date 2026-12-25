@@ -74,14 +74,14 @@ elseif(DYNINST_CODEGEN_ARCH_PPC64LE)
     emitters/PowerPC/ppc64/EmitterPowerPC64Stat.C
   )
 
-elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX908)
+elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
+  # One build for the gfx9 family (DYNINST_CODEGEN_ARCH_AMDGPU_GFX9): the emitter of each generation
+  # (gfx908, gfx90a, gfx940, gfx950) is built in, and the instrumented object's is picked at run time.
   list(
     APPEND _headers
     codegen-amdgpu.h
     emitters/amdgpu/emit-amdgpu.h
     emitters/amdgpu/amdgpu-encode.hpp
-    emitters/amdgpu/gfx908/emit-amdgpu-gfx908.h
-    emitters/amdgpu/gfx908/amdgpu-gfx908-details.h
     emitters/amdgpu/gfx908/amdgpu-gfx908-encoding.h
     emitters/amdgpu/gfx90a/amdgpu-gfx90a-encoding.h
     emitters/amdgpu/gfx940/amdgpu-gfx940-encoding.h
@@ -92,8 +92,7 @@ elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX908)
     APPEND _sources
     codegen-amdgpu.C
     emitters/amdgpu/emit-amdgpu.C
-    emitters/amdgpu/gfx908/emit-amdgpu-gfx908.C
-    emitters/amdgpu/gfx908/amdgpu-gfx908-details.C
+    emitters/amdgpu/emit-amdgpu-gens.C
   )
 endif()
 

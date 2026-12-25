@@ -19,14 +19,7 @@ set(
   "ppc64le"
   "riscv64"
 )
-set(
-  DYNINST_CODEGEN_ARCHES
-  ${DYNINST_HOST_ARCHES}
-  "amdgpu_gfx908"
-  "amdgpu_gfx90a"
-  "amdgpu_gfx940"
-  "amdgpu_gfx950"
-)
+set(DYNINST_CODEGEN_ARCHES ${DYNINST_HOST_ARCHES} "amdgpu_gfx9")
 
 # The choices for the DYNINST_CODEGEN_ARCH option; empty is the host's
 set_property(CACHE DYNINST_CODEGEN_ARCH PROPERTY STRINGS "" ${DYNINST_CODEGEN_ARCHES})
@@ -36,6 +29,13 @@ set_property(CACHE DYNINST_CODEGEN_ARCH PROPERTY STRINGS "" ${DYNINST_CODEGEN_AR
 # For each <alias> of a canonical <arch>, set _dyninst_arch_alias_<alias> to <arch>.
 set(_dyninst_arch_alias_amd64 "x86_64")
 set(_dyninst_arch_alias_i686 "i386")
+# One AMDGPU code generator serves every gfx9 generation, so each generation's name is an alias of
+# amdgpu_gfx9.
+set(_dyninst_arch_alias_amdgpu_gfx908 "amdgpu_gfx9")
+set(_dyninst_arch_alias_amdgpu_gfx90a "amdgpu_gfx9")
+set(_dyninst_arch_alias_amdgpu_gfx940 "amdgpu_gfx9")
+set(_dyninst_arch_alias_amdgpu_gfx942 "amdgpu_gfx9")
+set(_dyninst_arch_alias_amdgpu_gfx950 "amdgpu_gfx9")
 
 # Sets <out> to the name of architecture <arch> in <valid>, resolving aliases, and
 # DYNINST_<kind>_ARCH_<ARCH> to TRUE in the caller. Stops with <what> in the message

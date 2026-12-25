@@ -1,36 +1,40 @@
 #include "Architecture.h"
 #include "dyninstAPI/src/binaryEdit.h"
-#include "dyninstAPI/src/codegen/emitters/amdgpu/gfx908/emit-amdgpu-gfx908.h"
+#include "dyninstAPI/src/codegen/emitters/amdgpu/emit-amdgpu.h"
 #include "registerSpace/registerSpace.h"
 #include "registerSpace/RegisterConversion.h"
 #include "registers/MachRegister.h"
 #include "registers/abstract_regs.h"
 #include "emitter_test.h"
 
-int main() {
+#include <cstdio>
+
+// Checks the exact bytes the emitter of generation `arch` writes. Every gfx9 generation encodes
+// these instructions identically, so the expected bytes are the same for each. `s0` is the
+// generation's s0 register, and `name` labels the output.
+static bool checkGeneration(char const *name, Dyninst::Architecture arch, Dyninst::MachRegister s0) {
   using Dyninst::verify_emitter;
   using Dyninst::emitter_buffer_t;
   using namespace NS_amdgpu;
 
-  // Source the codegen register from its MachRegister identity: convertRegID(sN) yields the codegen
-  // register (operand code) for s<n>. A register block is named by its first register.
-  auto sreg = [](uint32_t n) {
-    return convertRegID(Dyninst::MachRegister(Dyninst::amdgpu_gfx908::s0.val() + static_cast<int32_t>(n)));
+  std::printf("== %s\n", name);
+
+  // The codegen register of s<n>: convertRegID gives its operand code. A register block is named
+  // by its first register.
+  auto sreg = [s0](uint32_t n) {
+    return convertRegID(Dyninst::MachRegister(s0.val() + static_cast<int32_t>(n)));
   };
 
-  constexpr auto arch = Dyninst::Arch_amdgpu_gfx908;
-  auto const size = Dyninst::getArchAddressWidth(arch);
-  auto *rs = registerSpace::getRegisterSpace(size);
-
-  BinaryEdit bin_edit{};
+  auto *rs = registerSpace::getRegisterSpaceForArch(arch);
 
   constexpr auto buffer_size = 128;
 
   codeGen gen(buffer_size);
-  gen.setAddrSpace(&bin_edit);
+  // Use the generation's emitter directly: AddressSpace::getEmitter() picks it by the loaded
+  // object's architecture, and this test loads no object.
+  EmitterAmdgpu *const emitter = amdgpuEmitter(arch);
+  gen.setCodeEmitter(emitter);
   gen.setRegisterSpace(rs);
-
-  auto *emitter = static_cast<EmitterAmdgpuGfx908*>(gen.emitter());
 
   bool failed = false;
 
@@ -256,7 +260,28 @@ int main() {
     0x01,0x00,0x0e,0xc2,0x00,0x00,0x00,0x00  // s_atomic_sub s8, s[2:3], 0x0
   }});
 
-  return failed ? EXIT_FAILURE : EXIT_SUCCESS;
+  // Jump from 0x1000 to 0x2000 with the PC in s[4:5] and the distance in s[6:7]. s_getpc_b64 gives
+  // the address after itself, 0x1004, so the distance is 0xffc.
+  emitter->emitLongJump(sreg(4), sreg(6), /* from = */ 0x1000, /* to = */ 0x2000, gen);
+  failed |= !verify_emitter(gen, emitter_buffer_t<32>{{
+    0x00,0x1c,0x84,0xbe,                     // s_getpc_b64 s[4:5]
+    0xff,0x00,0x86,0xbe,0xfc,0x0f,0x00,0x00, // s_mov_b32 s6, 0xffc
+    0xff,0x00,0x87,0xbe,0x00,0x00,0x00,0x00, // s_mov_b32 s7, 0x0
+    0x04,0x06,0x04,0x80,                     // s_add_u32 s4, s4, s6
+    0x05,0x07,0x05,0x82,                     // s_addc_u32 s5, s5, s7
+    0x04,0x1d,0x80,0xbe                      // s_setpc_b64 s[4:5]
+  }});
+
+  return !failed;
+}
+
+int main() {
+  bool ok = true;
+  ok &= checkGeneration("gfx908", Dyninst::Arch_amdgpu_gfx908, Dyninst::amdgpu_gfx908::s0);
+  ok &= checkGeneration("gfx90a", Dyninst::Arch_amdgpu_gfx90a, Dyninst::amdgpu_gfx90a::s0);
+  ok &= checkGeneration("gfx940", Dyninst::Arch_amdgpu_gfx940, Dyninst::amdgpu_gfx940::s0);
+  ok &= checkGeneration("gfx950", Dyninst::Arch_amdgpu_gfx950, Dyninst::amdgpu_gfx950::s0);
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /*
@@ -275,7 +300,6 @@ These require a valid baseTramp (codeGen::bt())
 These aren't tested.
   void emitConditionalBranch(bool onConditionTrue, int16_t wordOffset, codeGen &gen);
   void emitShortJump(int16_t wordOffset, codeGen &gen);
-  void emitLongJump(Register reg, uint64_t fromAddress, uint64_t toAddress, codeGen &gen);
   codeBufIndex_t emitIf(Register expr_reg, Register target, RegControl rc, codeGen &gen);
 
 These need to expand over many 'opcode' values

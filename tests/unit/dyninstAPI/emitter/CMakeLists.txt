@@ -4,7 +4,7 @@ add_library(emitter_test INTERFACE)
 target_sources(emitter_test INTERFACE emitter_test.h)
 
 # Each emitter is built only for its codegen architecture.
-foreach(_arch i386 x86_64 amdgpu_gfx908 aarch64)
+foreach(_arch i386 x86_64 amdgpu_gfx9 aarch64)
   set(_deps emitter_test dyninstAPI)
   if(_arch STREQUAL "aarch64")
     set(_deps dyninstAPI)
