@@ -86,7 +86,7 @@ def _clean(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> None:
         # Map it to C_ADD. This mirrors the non-compressed form.
         "c_add_hint": "c_add"
     }
-    
+
     for ms in (capstone, aliases):
         for r in _replacements:
             _replace(ms, r, _replacements[r])
