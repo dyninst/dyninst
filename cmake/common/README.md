@@ -408,7 +408,7 @@ To add warnings, add a level. The steps are at the top of
 
 ### Options and other flags
 
-The module declares four options:
+The module declares five options:
 
 | Option | Default | Meaning |
 | :--- | :--- | :--- |
@@ -416,6 +416,14 @@ The module declares four options:
 | `DYNINST_WARNINGS_AS_ERRORS` | `OFF` | make warnings errors |
 | `DYNINST_EXTRA_WARNINGS` | empty | more flags to try |
 | `DYNINST_DISABLE_DIAGNOSTIC_SUPPRESSIONS` | `OFF` | drop every suppression |
+| `DYNINST_MAX_FRAME_SIZE` | empty | the stack frame limit, or the repository's |
+
+The stack frame limit is the size, in bytes, of the largest stack frame
+that `-Wframe-larger-than` (level 4) allows; with 0, the flag is left out.
+A repository sets its own with `REQUESTED_MAX_FRAME_SIZE` before the
+include, as with the level, and otherwise gets Dyninst's, 20480.
+`DYNINST_MAX_FRAME_SIZE`, when set, overrides both. `MAX_FRAME_SIZE` is
+the limit in use.
 
 `-Werror` reaches only the compiler, not the assembler or the linker, so
 `DYNINST_WARNINGS_AS_ERRORS` adds three flags, each only if the toolchain

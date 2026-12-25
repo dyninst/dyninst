@@ -35,7 +35,7 @@ set(
   Wformat-overflow=2
   Wformat-signedness
   Wformat=2
-  Wframe-larger-than=${defaultMaxFrameSize}
+  ${_frame_size_flag}
   Wjump-misses-init
   Wlogical-op
   Wmismatched-tags

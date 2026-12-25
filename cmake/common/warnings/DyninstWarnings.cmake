@@ -8,6 +8,8 @@
 # A project can set, before including this module:
 #
 #   REQUESTED_WARNING_LEVEL  its default level, 0 to the highest or max (the default)
+#   REQUESTED_MAX_FRAME_SIZE its stack frame limit in bytes, 0 for none (20480, the
+#                            default, is Dyninst's); MAX_FRAME_SIZE is the one in use
 #   REQUESTED_WARNING_FLAGS  flags of its own; they follow the levels' flags, so that
 #                            one such as Wno-unknown-pragmas wins
 
@@ -47,9 +49,36 @@ if(DYNINST_DISABLE_DIAGNOSTIC_SUPPRESSIONS)
   add_compile_definitions(DYNINST_DIAGNOSTIC_NO_SUPPRESSIONS)
 endif()
 
-# The frame size limit for every build type.  A project can raise it for particular files
-# with larger frames.
-set(defaultMaxFrameSize 20480)
+# The stack frame size limit, -Wframe-larger-than, for every build type; 0 for none.
+# A project can raise it for particular files with larger frames.
+set(
+  DYNINST_MAX_FRAME_SIZE
+  ""
+  CACHE STRING
+  "Warn about stack frames larger than this many bytes; 0 for no limit.  Empty for the project's default."
+)
+mark_as_advanced(DYNINST_MAX_FRAME_SIZE)
+
+# MAX_FRAME_SIZE, the limit in use: DYNINST_MAX_FRAME_SIZE when the user sets it,
+# else the repository's REQUESTED_MAX_FRAME_SIZE, else Dyninst's 20480
+if(NOT "${DYNINST_MAX_FRAME_SIZE}" STREQUAL "")
+  set(MAX_FRAME_SIZE "${DYNINST_MAX_FRAME_SIZE}")
+elseif(DEFINED REQUESTED_MAX_FRAME_SIZE)
+  set(MAX_FRAME_SIZE "${REQUESTED_MAX_FRAME_SIZE}")
+else()
+  set(MAX_FRAME_SIZE 20480)
+endif()
+if(NOT "${MAX_FRAME_SIZE}" MATCHES "^[0-9]+$")
+  message(
+    FATAL_ERROR
+    "Frame size limit '${MAX_FRAME_SIZE}' is not a number of bytes, or 0"
+  )
+endif()
+message(STATUS "Stack frame size limit: ${MAX_FRAME_SIZE}")
+set(_frame_size_flag "")
+if(MAX_FRAME_SIZE GREATER 0)
+  set(_frame_size_flag "Wframe-larger-than=${MAX_FRAME_SIZE}")
+endif()
 
 # The warning levels, in their own file.  The highest is the last one defined there.
 include("${CMAKE_CURRENT_LIST_DIR}/DyninstWarningLevels.cmake")
