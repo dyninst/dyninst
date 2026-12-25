@@ -1,7 +1,9 @@
 # The compiler warning flags: the flags of the warning levels up to the one chosen, see
 # DyninstWarningLevels.cmake, and any the project adds.  The ones the C and C++
 # compilers accept become SUPPORTED_C_WARNING_FLAGS and SUPPORTED_CXX_WARNING_FLAGS.
-# The functions at the end add them to a target.
+# With DYNINST_WARNINGS_AS_ERRORS, the linker flag that makes its warnings errors
+# becomes SUPPORTED_LINKER_WARNING_FLAGS.  The functions at the end add them to a
+# target.
 #
 # A project can set, before including this module:
 #
@@ -98,8 +100,9 @@ if(DYNINST_EXTRA_WARNINGS)
   )
 endif()
 
+# -Werror does not reach the assembler, so its warnings need its own option
 if(DYNINST_WARNINGS_AS_ERRORS)
-  list(APPEND REQUESTED_WARNING_FLAGS "Werror")
+  list(APPEND REQUESTED_WARNING_FLAGS "Werror" "Wa,--fatal-warnings")
   message(STATUS "DYNINST_WARNINGS_AS_ERRORS set: treating warnings as errors")
 endif()
 
@@ -148,19 +151,49 @@ endif()
 
 unset(CMAKE_REQUIRED_FLAGS)
 
+# -Werror does not reach the linker either.  The flag goes in
+# CMAKE_REQUIRED_LIBRARIES, which reaches the link line in every CMake version.
+# The Intel compilers link with the GNU linker too.
+set(SUPPORTED_LINKER_WARNING_FLAGS "")
+if(
+  DYNINST_WARNINGS_AS_ERRORS
+  AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|Intel|IntelLLVM)$"
+  AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|Intel|IntelLLVM)$"
+)
+  include(CheckCSourceCompiles)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_LIBRARIES "-Wl,--fatal-warnings")
+  check_c_source_compiles(
+    "int main(){return 0;}"
+    HAS_C_LINKER_FATAL_WARNINGS
+    FAIL_REGEX "unrecognized|unknown|unused"
+  )
+  check_cxx_source_compiles(
+    "int main(){return 0;}"
+    HAS_CXX_LINKER_FATAL_WARNINGS
+    FAIL_REGEX "unrecognized|unknown|unused"
+  )
+  unset(CMAKE_REQUIRED_LIBRARIES)
+  if(HAS_C_LINKER_FATAL_WARNINGS AND HAS_CXX_LINKER_FATAL_WARNINGS)
+    set(SUPPORTED_LINKER_WARNING_FLAGS "-Wl,--fatal-warnings")
+  endif()
+endif()
+
 if(MSVC)
   message(STATUS "TODO: Set up custom warning flags for MSVC")
 endif()
 
 message(STATUS "Using C warning flags: ${SUPPORTED_C_WARNING_FLAGS}")
 message(STATUS "Using CXX warning flags: ${SUPPORTED_CXX_WARNING_FLAGS}")
+message(STATUS "Using linker warning flags: ${SUPPORTED_LINKER_WARNING_FLAGS}")
 
 # dyninst_target_warning_flags(<target>)
 #   Add the warning flags to a target: SUPPORTED_C_WARNING_FLAGS to its C
 #   and assembly (ASM, such as .S) sources and SUPPORTED_CXX_WARNING_FLAGS to
 #   its C++ sources, as PRIVATE options, so they do not pass to the targets
 #   that link with it.  An assembly source gets the C flags because the C
-#   compiler preprocesses it.
+#   compiler preprocesses it.  An executable, shared library or module also
+#   gets SUPPORTED_LINKER_WARNING_FLAGS when it is linked.
 #
 # dyninst_add_executable(<name> <add_executable arguments>...)
 # dyninst_add_library(<name> <add_library arguments>...)
@@ -174,6 +207,10 @@ function(dyninst_target_warning_flags _target)
       "$<$<COMPILE_LANGUAGE:ASM>:${SUPPORTED_C_WARNING_FLAGS}>"
       "$<$<COMPILE_LANGUAGE:CXX>:${SUPPORTED_CXX_WARNING_FLAGS}>"
   )
+  get_target_property(_type ${_target} TYPE)
+  if(_type MATCHES "^(EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY)$")
+    target_link_options(${_target} PRIVATE ${SUPPORTED_LINKER_WARNING_FLAGS})
+  endif()
 endfunction()
 
 # Whether a target compiles sources of its own

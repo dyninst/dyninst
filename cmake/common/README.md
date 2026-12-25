@@ -350,12 +350,14 @@ keeps its place among the other messages.
 
 `DyninstWarnings.cmake` checks which warning flags the C and C++ compilers
 accept. It sets `SUPPORTED_C_WARNING_FLAGS` and `SUPPORTED_CXX_WARNING_FLAGS`
-to them, and the configure output shows both lists.
+to them, and `SUPPORTED_LINKER_WARNING_FLAGS` to the linker's, and the
+configure output shows all three lists.
 
 The module has three functions that add the C list to C and assembly
 (`.S`) sources and the C++ list to C++ sources, as PRIVATE options. An
 assembly source gets the C list because the C compiler preprocesses it.
-`dyninst_add_test` and `dyninst_add_test_executable` use them too.
+An executable or shared library also gets the linker list when it is
+linked. `dyninst_add_test` and `dyninst_add_test_executable` use them too.
 
 | Function | Does |
 | :--- | :--- |
@@ -411,9 +413,22 @@ The module declares four options:
 | Option | Default | Meaning |
 | :--- | :--- | :--- |
 | `DYNINST_WARNING_LEVEL` | empty | the level, or the repository's |
-| `DYNINST_WARNINGS_AS_ERRORS` | `OFF` | add `-Werror` |
+| `DYNINST_WARNINGS_AS_ERRORS` | `OFF` | make warnings errors |
 | `DYNINST_EXTRA_WARNINGS` | empty | more flags to try |
 | `DYNINST_DISABLE_DIAGNOSTIC_SUPPRESSIONS` | `OFF` | drop every suppression |
+
+`-Werror` reaches only the compiler, not the assembler or the linker, so
+`DYNINST_WARNINGS_AS_ERRORS` adds three flags, each only if the toolchain
+accepts it:
+
+| Flag | Makes errors of | In |
+| :--- | :--- | :--- |
+| `-Werror` | the compiler's warnings | the C and C++ lists |
+| `-Wa,--fatal-warnings` | the assembler's | the C and C++ lists |
+| `-Wl,--fatal-warnings` | the linker's | the linker list |
+
+The assembler runs for `.S` files and for every C or C++ file, so its
+flag also covers inline `asm`.
 
 `DYNINST_EXTRA_WARNINGS` is a `;`-separated list without the leading `-`, as
 in `Wnull-dereference;Wuseless-cast`.
