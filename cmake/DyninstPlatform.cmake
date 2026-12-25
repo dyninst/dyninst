@@ -29,8 +29,8 @@ set_property(CACHE DYNINST_CODEGEN_ARCH PROPERTY STRINGS "" ${DYNINST_CODEGEN_AR
 # For each <alias> of a canonical <arch>, set _dyninst_arch_alias_<alias> to <arch>.
 set(_dyninst_arch_alias_amd64 "x86_64")
 set(_dyninst_arch_alias_i686 "i386")
-# The gfx9 AMDGPU codegen is one family build (per-gen emitters selected at runtime), so the per-gen
-# names are aliases of the canonical amdgpu_gfx9 codegen arch.
+# One AMDGPU code generator serves every gfx9 generation, so each generation's name is an alias of
+# amdgpu_gfx9.
 set(_dyninst_arch_alias_amdgpu_gfx908 "amdgpu_gfx9")
 set(_dyninst_arch_alias_amdgpu_gfx90a "amdgpu_gfx9")
 set(_dyninst_arch_alias_amdgpu_gfx940 "amdgpu_gfx9")

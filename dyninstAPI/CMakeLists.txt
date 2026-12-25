@@ -103,8 +103,8 @@ elseif(DYNINST_CODEGEN_ARCH_PPC64LE)
 elseif(DYNINST_CODEGEN_ARCH_AARCH64)
   list(APPEND _sources src/addressSpace-aarch64.C)
 elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
-  # One gfx9-family AMDGPU codegen build (guarded by the neutral DYNINST_CODEGEN_ARCH_AMDGPU_GFX9):
-  # all per-gen emitters (gfx908/gfx90a/gfx940) compile in and are selected per object at runtime.
+  # One build for the gfx9 family (DYNINST_CODEGEN_ARCH_AMDGPU_GFX9): the emitter of each generation
+  # (gfx908, gfx90a, gfx940) is built in, and the instrumented object's is picked at run time.
   list(
     APPEND _sources
     src/addressSpace-amdgpu.C

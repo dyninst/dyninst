@@ -263,10 +263,9 @@ public:
   // set PC = PC + SignExtend(wordOffset * 4) + 4
   void emitShortJump(int16_t wordOffset, codeGen &gen);
 
-  // Long (64-bit) PC-relative jump via the s_getpc/s_setpc idiom. Takes TWO independent SGPR pairs
-  // (the PC pair and the diff-constant pair) rather than one contiguous 4-block: each is independently
-  // even-aligned, and 2+2 non-contiguous SGPRs can be found where 4 contiguous cannot -- and it lets
-  // the caller place the pairs clear of registers reserved by the call path.
+  // Long (64-bit) PC-relative jump through s_getpc_b64 and s_setpc_b64. It takes two SGPR pairs, one
+  // for the PC and one for the distance, rather than four consecutive SGPRs: two free pairs are easier
+  // to find than four consecutive free SGPRs, and the caller can keep each clear of registers in use.
   void emitLongJump(Register pcPair, Register diffPair, uint64_t fromAddress, uint64_t toAddress,
                     codeGen &gen);
 
