@@ -66,7 +66,8 @@ class baseTramp;
   X(ENC_SMEM, S_LOAD_DWORDX16) X(ENC_SMEM, S_STORE_DWORD) X(ENC_SMEM, S_STORE_DWORDX2)            \
   X(ENC_SMEM, S_STORE_DWORDX4) X(ENC_SMEM, S_DCACHE_WB) X(ENC_SMEM, S_ATOMIC_ADD)                 \
   X(ENC_SMEM, S_ATOMIC_SUB) X(ENC_SOPP, S_WAITCNT) X(ENC_SOPP, S_NOP) X(ENC_SOPP, S_ENDPGM)       \
-  X(ENC_SOPP, S_BRANCH) X(ENC_SOPP, S_CBRANCH_SCC0) X(ENC_SOPP, S_CBRANCH_SCC1)
+  X(ENC_SOPP, S_BRANCH) X(ENC_SOPP, S_CBRANCH_SCC0) X(ENC_SOPP, S_CBRANCH_SCC1)                   \
+  X(ENC_SOPP, S_TTRACEDATA)
 
 // An opcode, independent of the generation. The emitter names opcodes through this enum, and
 // toOpCode() gives the instrumented generation's value. Each enumerator is the bare mnemonic.
@@ -278,6 +279,10 @@ public:
   // which sets SCC to sgpr != 0).
   void emitSccSave(Register sgpr, codeGen &gen);
   void emitSccRestore(Register sgpr, codeGen &gen);
+
+  // s_ttracedata: while a thread trace (SQTT) is being collected, writes the value in M0 to the
+  // trace; otherwise does nothing.
+  void emitTTraceData(codeGen &gen);
 
 
 protected:
