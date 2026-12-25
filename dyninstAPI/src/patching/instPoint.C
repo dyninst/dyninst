@@ -484,6 +484,7 @@ LivenessSet instPoint::liveRegisters(){
 		case Arch_amdgpu_gfx908: { static LivenessAnalyzer gfx908(Arch_amdgpu_gfx908, 8); live = &gfx908; break; }
 		case Arch_amdgpu_gfx90a: { static LivenessAnalyzer gfx90a(Arch_amdgpu_gfx90a, 8); live = &gfx90a; break; }
 		case Arch_amdgpu_gfx940: { static LivenessAnalyzer gfx940(Arch_amdgpu_gfx940, 8); live = &gfx940; break; }
+		case Arch_amdgpu_gfx950: { static LivenessAnalyzer gfx950(Arch_amdgpu_gfx950, 8); live = &gfx950; break; }
 		default: assert(!"instPoint::liveRegisters: not an AMDGPU object"); return LivenessSet();
 	}
 #else

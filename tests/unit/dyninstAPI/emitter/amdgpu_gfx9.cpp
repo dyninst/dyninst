@@ -280,6 +280,7 @@ int main() {
   ok &= checkGeneration("gfx908", Dyninst::Arch_amdgpu_gfx908, Dyninst::amdgpu_gfx908::s0);
   ok &= checkGeneration("gfx90a", Dyninst::Arch_amdgpu_gfx90a, Dyninst::amdgpu_gfx90a::s0);
   ok &= checkGeneration("gfx940", Dyninst::Arch_amdgpu_gfx940, Dyninst::amdgpu_gfx940::s0);
+  ok &= checkGeneration("gfx950", Dyninst::Arch_amdgpu_gfx950, Dyninst::amdgpu_gfx950::s0);
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 

@@ -45,6 +45,7 @@
 #include "codegen/emitters/amdgpu/gfx908/amdgpu-gfx908-encoding.h"
 #include "codegen/emitters/amdgpu/gfx90a/amdgpu-gfx90a-encoding.h"
 #include "codegen/emitters/amdgpu/gfx940/amdgpu-gfx940-encoding.h"
+#include "codegen/emitters/amdgpu/gfx950/amdgpu-gfx950-encoding.h"
 
 #include <cassert>
 #include <cstddef>
@@ -89,6 +90,7 @@
 DYNINST_AMDGPU_GEN_TABLES(amdgpu_gfx908)
 DYNINST_AMDGPU_GEN_TABLES(amdgpu_gfx90a)
 DYNINST_AMDGPU_GEN_TABLES(amdgpu_gfx940)
+DYNINST_AMDGPU_GEN_TABLES(amdgpu_gfx950)
 
 #undef DYNINST_AMDGPU_GEN_TABLES
 #undef DYNINST_AMDGPU_GEN_OP
@@ -171,10 +173,12 @@ EmitterAmdgpu *amdgpuEmitter(Dyninst::Architecture arch) {
   static EmitterAmdgpuGen<Dyninst::amdgpu_gfx908::Tables> gfx908;
   static EmitterAmdgpuGen<Dyninst::amdgpu_gfx90a::Tables> gfx90a;
   static EmitterAmdgpuGen<Dyninst::amdgpu_gfx940::Tables> gfx940;
+  static EmitterAmdgpuGen<Dyninst::amdgpu_gfx950::Tables> gfx950;
   switch (arch) {
     case Dyninst::Arch_amdgpu_gfx908: return &gfx908;
     case Dyninst::Arch_amdgpu_gfx90a: return &gfx90a;
     case Dyninst::Arch_amdgpu_gfx940: return &gfx940;
+    case Dyninst::Arch_amdgpu_gfx950: return &gfx950;
     default: return nullptr;
   }
 }

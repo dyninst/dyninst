@@ -55,7 +55,7 @@ elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
   # One build for the gfx9 family. arch_amdgpu_gfx9_codegen
   # (DYNINST_CODEGEN_ARCH_AMDGPU_GFX9_CODEGEN) guards the AMDGPU code generator, which names
   # no single generation: the emitter and register space of each generation (gfx908, gfx90a,
-  # gfx940) are built in, and getEmitter() and getRegisterSpace() pick the instrumented
+  # gfx940, gfx950) are built in, and getEmitter() and getRegisterSpace() pick the instrumented
   # object's at run time.
   set(ARCH_DEFINES_CODEGEN -Darch_amdgpu_gfx9_codegen -Darch_64bit)
   set(CAP_DEFINES -Dcap_registers -Dcap_tramp_liveness)

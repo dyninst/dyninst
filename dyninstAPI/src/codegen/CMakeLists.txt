@@ -76,7 +76,7 @@ elseif(DYNINST_CODEGEN_ARCH_PPC64LE)
 
 elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
   # One build for the gfx9 family (DYNINST_CODEGEN_ARCH_AMDGPU_GFX9): the emitter of each generation
-  # (gfx908, gfx90a, gfx940) is built in, and the instrumented object's is picked at run time.
+  # (gfx908, gfx90a, gfx940, gfx950) is built in, and the instrumented object's is picked at run time.
   list(
     APPEND _headers
     codegen-amdgpu.h

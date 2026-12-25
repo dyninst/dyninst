@@ -35,6 +35,7 @@ set(_dyninst_arch_alias_amdgpu_gfx908 "amdgpu_gfx9")
 set(_dyninst_arch_alias_amdgpu_gfx90a "amdgpu_gfx9")
 set(_dyninst_arch_alias_amdgpu_gfx940 "amdgpu_gfx9")
 set(_dyninst_arch_alias_amdgpu_gfx942 "amdgpu_gfx9")
+set(_dyninst_arch_alias_amdgpu_gfx950 "amdgpu_gfx9")
 
 # Sets <out> to the name of architecture <arch> in <valid>, resolving aliases, and
 # DYNINST_<kind>_ARCH_<ARCH> to TRUE in the caller. Stops with <what> in the message
