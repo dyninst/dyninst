@@ -480,16 +480,18 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
             retReg = allocateAndKeep(gen);
           }
           assert(loperand->getOVar());
-          loperand->emitVariableLoad(loadConstOp, retReg, retReg, gen, size,
-                                     gen.addrSpace());
+          if(!loperand->emitVariableLoad(loadConstOp, retReg, retReg, gen, size, gen.addrSpace())) {
+            return false;
+          }
           break;
         case operandType::variableValue:
           if(retReg == Dyninst::Null_Register) {
             retReg = allocateAndKeep(gen);
           }
           assert(loperand->getOVar());
-          loperand->emitVariableLoad(loadOp, retReg, retReg, gen, size,
-                                     gen.addrSpace());
+          if(!loperand->emitVariableLoad(loadOp, retReg, retReg, gen, size, gen.addrSpace())) {
+            return false;
+          }
           break;
         case operandType::DataAddr: {
           addr = reinterpret_cast<Dyninst::Address>(loperand->getOValue());
@@ -497,8 +499,9 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
             retReg = allocateAndKeep(gen);
           }
           assert(!loperand->getOVar());
-          gen.emitter()->emitVload(loadConstOp, addr, retReg, retReg, gen, size,
-                    gen.addrSpace());
+          if(!emitCheckedVload(loadConstOp, addr, retReg, retReg, gen, size)) {
+            return false;
+          }
         } break;
         case operandType::FrameAddr: {
           // load the address fp + addr into dest
@@ -507,8 +510,9 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
           }
           Dyninst::Register temp = gen.rs()->getScratchRegister(gen);
           addr = (Dyninst::Address)loperand->getOValue();
-          gen.emitter()->emitVload(loadFrameAddr, addr, temp, retReg, gen, size,
-                    gen.addrSpace());
+          if(!emitCheckedVload(loadFrameAddr, addr, temp, retReg, gen, size)) {
+            return false;
+          }
           break;
         }
         case operandType::RegOffset: {
@@ -520,8 +524,10 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
           }
           addr = (Dyninst::Address)loperand->operand()->getOValue();
 
-          gen.emitter()->emitVload(loadRegRelativeAddr, addr, (long)loperand->getOValue(), retReg, gen,
-                    size, gen.addrSpace());
+          if(!emitCheckedVload(loadRegRelativeAddr, addr, (long)loperand->getOValue(), retReg, gen,
+                               size)) {
+            return false;
+          }
           break;
         }
         case operandType::DataIndir:
@@ -552,6 +558,11 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
       if(!roperand) {
         return false;
       }
+      // Checked here as well as where the store is emitted: the optimized
+      // assignment emits a store of its own.
+      if(!accessSizeSupported(storeOp, size, gen)) {
+        return false;
+      }
       bool result = generateOptimizedAssignment(gen, size);
       if(result) {
         break;
@@ -570,23 +581,26 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
       src2 = gen.rs()->allocateRegister(gen);
       switch(loperand->getoType()) {
         case operandType::variableValue:
-          loperand->emitVariableStore(storeOp, src1, src2, gen, size,
-                                      gen.addrSpace());
+          if(!loperand->emitVariableStore(storeOp, src1, src2, gen, size, gen.addrSpace())) {
+            return false;
+          }
           loperand->decUseCount(gen);
           break;
         case operandType::DataAddr:
           addr = (Dyninst::Address)loperand->getOValue();
           assert(loperand->getOVar() == NULL);
-          gen.emitter()->emitVstore(storeOp, src1, src2, addr, gen, size,
-                     gen.addrSpace());
+          if(!emitCheckedVstore(storeOp, src1, src2, addr, gen, size)) {
+            return false;
+          }
           // We are not calling generateCode for the left branch,
           // so need to decrement the refcount by hand
           loperand->decUseCount(gen);
           break;
         case operandType::FrameAddr:
           addr = (Dyninst::Address)loperand->getOValue();
-          gen.emitter()->emitVstore(storeFrameRelativeOp, src1, src2, addr, gen, size,
-                     gen.addrSpace());
+          if(!emitCheckedVstore(storeFrameRelativeOp, src1, src2, addr, gen, size)) {
+            return false;
+          }
           loperand->decUseCount(gen);
           break;
         case operandType::RegOffset: {
@@ -596,12 +610,15 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
           // This is cheating, but I need to pass 4 data values into emitVstore, and
           // it only allows for 3.  Prepare the dest address in scratch register src2.
 
-          gen.emitter()->emitVload(loadRegRelativeAddr, addr, (long)loperand->getOValue(), src2, gen,
-                    size, gen.addrSpace());
+          if(!emitCheckedVload(loadRegRelativeAddr, addr, (long)loperand->getOValue(), src2, gen,
+                               size)) {
+            return false;
+          }
 
           // Same as DataIndir at this point.
-          gen.emitter()->emitV(storeIndirOp, src1, 0, src2, gen, size,
-                gen.addrSpace());
+          if(!emitCheckedV(storeIndirOp, src1, 0, src2, gen, size)) {
+            return false;
+          }
           loperand->decUseCount(gen);
           break;
         }
@@ -614,8 +631,9 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
           REGISTER_CHECK(tmp);
 
           // tmp now contains address to store into
-          gen.emitter()->emitV(storeIndirOp, src1, 0, tmp, gen, size,
-                gen.addrSpace());
+          if(!emitCheckedV(storeIndirOp, src1, 0, tmp, gen, size)) {
+            return false;
+          }
           gen.rs()->freeRegister(tmp);
           loperand->decUseCount(gen);
           break;
@@ -649,8 +667,9 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
           }
           REGISTER_CHECK(tmp);
 
-          gen.emitter()->emitV(storeIndirOp, src1, 0, tmp, gen, size,
-                gen.addrSpace());
+          if(!emitCheckedV(storeIndirOp, src1, 0, tmp, gen, size)) {
+            return false;
+          }
           gen.rs()->freeRegister(tmp);
           break;
         }
@@ -664,6 +683,7 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
       if(!roperand) {
         return false;
       }
+      int const storeSize = sizeThroughPointer(size, gen.addrSpace()->getAddressWidth());
       if(!roperand->generateCode_phase2(gen, addr, src1)) {
         ERROR_RETURN;
       }
@@ -672,7 +692,9 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
       }
       REGISTER_CHECK(src1);
       REGISTER_CHECK(src2);
-      gen.emitter()->emitV(op, src1, 0, src2, gen, size, gen.addrSpace());
+      if(!emitCheckedV(op, src1, 0, src2, gen, storeSize)) {
+        return false;
+      }
       gen.rs()->freeRegister(src1);
       gen.rs()->freeRegister(src2);
       retReg = Dyninst::Null_Register;
@@ -729,8 +751,9 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
         if(retReg == Dyninst::Null_Register) {
           retReg = allocateAndKeep(gen);
         }
-        gen.emitter()->emitV(op, src1, right_dest, retReg, gen, size,
-              gen.addrSpace(), signedOp);
+        if(!emitCheckedV(op, src1, right_dest, retReg, gen, size, signedOp)) {
+          return false;
+        }
         if(src1 != Dyninst::Null_Register) {
           // Don't free inputs until afterwards; we have _no_ idea
           gen.rs()->freeRegister(src1);

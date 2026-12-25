@@ -33,6 +33,8 @@
 #define BPATCH_FILE
 
 #include <string.h>
+#include <set>
+#include <sstream>
 
 #include "BPatch.h"
 #include "BPatch_addressSpace.h"
@@ -390,6 +392,28 @@ codeGenASTPtr generateFieldRef(const BPatch_snippet &lOperand,
         return codeGenASTPtr(ast);
 }
 
+// A variable for which Dyninst has no type information has type_Untyped,
+// whose size is that of an int, so code that reads or writes the variable
+// uses that many bytes whatever the variable's real size. Tell the user,
+// once for each variable, how to give the size. The default error callback
+// only prints serious errors.
+static void reportIfUntypedVariable(const BPatch_snippet &operand)
+{
+   auto *var = const_cast<BPatch_variableExpr *>(
+      dynamic_cast<const BPatch_variableExpr *>(&operand));
+   if (!var || var->getType() != BPatch::bpatch->type_Untyped) return;
+
+   static std::set<const BPatch_variableExpr *> reported;
+   if (!reported.insert(var).second) return;
+
+   char const *name = var->getName();
+   std::ostringstream msg;
+   msg << "variable " << (name ? name : "<no name>") << " has no type information: it is read and "
+       << "written as " << var->getSize() << " bytes. Use BPatch_variableExpr::setType "
+       << "to give it a type of its size.";
+   BPatch_reportError(BPatchSerious, 109, msg.str().c_str());
+}
+
 /*
  * BPatch_arithExpr::BPatch_arithExpr
  *
@@ -467,6 +491,9 @@ BPatch_arithExpr::BPatch_arithExpr(BPatch_binOp op,
                         assert(0);
         };
 
+        reportIfUntypedVariable(lOperand);
+        reportIfUntypedVariable(rOperand);
+
         ast_wrapper->setType(lOperand.ast_wrapper->getType());
         ast_wrapper->setTypeChecking(BPatch::bpatch->isTypeChecked());
 }
@@ -487,6 +514,7 @@ BPatch_arithExpr::BPatch_arithExpr(BPatch_unOp op,
 
         switch(op) {
                 case BPatch_negate: {
+                  reportIfUntypedVariable(lOperand);
                   codeGenASTPtr negOne = operandAST::Constant((void *)-1);
           BPatch_type *type = BPatch::bpatch->stdTypes->findType("int");
           assert(type != NULL);
@@ -507,6 +535,7 @@ BPatch_arithExpr::BPatch_arithExpr(BPatch_unOp op,
    }
 
    case BPatch_deref: {
+          reportIfUntypedVariable(lOperand);
           ast_wrapper = operandAST::DataIndir(lOperand.ast_wrapper);
 
           BPatch_type *type = const_cast<BPatch_type *> (lOperand.ast_wrapper->getType());
@@ -539,6 +568,9 @@ BPatch_boolExpr::BPatch_boolExpr(BPatch_relOp op,
                                          const BPatch_snippet &lOperand,
                                          const BPatch_snippet &rOperand)
 {
+    reportIfUntypedVariable(lOperand);
+    reportIfUntypedVariable(rOperand);
+
     auto &lop_ast = lOperand.ast_wrapper;
     auto &rop_ast = rOperand.ast_wrapper;
 
@@ -724,6 +756,7 @@ BPatch_funcCallExpr::BPatch_funcCallExpr(
     unsigned int i;
     for (i = 0; i < args.size(); i++) {
         assert(args[i]->ast_wrapper);
+        reportIfUntypedVariable(*args[i]);
         ast_args.push_back(args[i]->ast_wrapper);
     }
 
