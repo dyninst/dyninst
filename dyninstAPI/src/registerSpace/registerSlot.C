@@ -9,7 +9,6 @@ void registerSlot::cleanSlot() {
   // liveState = live;
   // liveState does not change
   keptValue = false;
-  beenUsed = false;
   // initialState doesn't change
   // offLimits doesn't change
   spilledState = unspilled;
