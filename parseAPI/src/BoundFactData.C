@@ -332,9 +332,10 @@ void StridedInterval::Intersect(StridedInterval &rhs) {
 }
 
 void StridedInterval::DeleteElement(int64_t val) {
-    // Need to figure out a general way to calculate it
+    // Only an end of an interval of more than one value can be removed exactly.
+    if (stride <= 0 || low == high) return;
     if (val == low) low += stride;
-    if (val == high) low -= stride;
+    else if (val == high) high -= stride;
 }
 
 string StridedInterval::format() {
@@ -516,20 +517,39 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
 }
 
 
-bool BoundFact::operator != (const BoundFact &bf) const {    
-    if (pred != bf.pred) return true; 
+// Whether every relation of a is also in b.
+static bool RelationsIn(const vector<BoundFact::Relation*> &a, const vector<BoundFact::Relation*> &b) {
+    for (auto ait = a.begin(); ait != a.end(); ++ait) {
+        bool found = false;
+        for (auto bit = b.begin(); bit != b.end() && !found; ++bit)
+            found = !(**ait != **bit);
+        if (!found) return false;
+    }
+    return true;
+}
+
+// Two facts are compared by value. The maps are keyed by AST pointers, and a
+// copy of a fact has its own intervals, so equal facts seldom share pointers.
+bool BoundFact::operator != (const BoundFact &bf) const {
+    if (pred != bf.pred) return true;
     if (stackTop != bf.stackTop) return true;
     if (fact.size() != bf.fact.size()) return true;
-    if (relation.size() != bf.relation.size()) return true;
-    for (size_t i = 0; i < relation.size(); ++i)
-        if (*relation[i] != *bf.relation[i]) return true;
+    // The relations are a set: a relation can be in a vector more than once.
+    if (!RelationsIn(relation, bf.relation) || !RelationsIn(bf.relation, relation)) return true;
     if (aliasMap.size() != bf.aliasMap.size()) return true;
     for (auto ait = aliasMap.begin(); ait != aliasMap.end(); ++ait) {
-        auto bit = bf.aliasMap.find(ait->first);
-	if (bit == bf.aliasMap.end()) return true;
-	if (!(*(ait->second) == *(bit->second))) return true;
+        auto bit = bf.aliasMap.begin();
+        while (bit != bf.aliasMap.end() && !(*(ait->first) == *(bit->first))) ++bit;
+        if (bit == bf.aliasMap.end()) return true;
+        if (!(*(ait->second) == *(bit->second))) return true;
     }
-    return !equal(fact.begin(), fact.end(), bf.fact.begin());
+    for (auto fit = fact.begin(); fit != fact.end(); ++fit) {
+        auto bit = bf.fact.begin();
+        while (bit != bf.fact.end() && !(*(fit->first) == *(bit->first))) ++bit;
+        if (bit == bf.fact.end()) return true;
+        if (*(fit->second) != *(bit->second)) return true;
+    }
+    return false;
 }
 
 BoundFact::BoundFact() {

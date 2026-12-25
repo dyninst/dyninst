@@ -7,7 +7,20 @@
 #include "Instruction.h"
 #include "JumpTableIndexPred.h"
 #include "registers/x86_64_regs.h"
+
+#include <algorithm>
 using namespace Dyninst::InstructionAPI;
+
+// The order in which the nodes of an SCC are visited: by address, then by
+// the location an assignment writes. The virtual entry and exit nodes have
+// no assignment and come first at their address.
+static bool SliceNodeOrder(const Node::Ptr &a, const Node::Ptr &b) {
+    SliceNode::Ptr x = boost::static_pointer_cast<SliceNode>(a);
+    SliceNode::Ptr y = boost::static_pointer_cast<SliceNode>(b);
+    if (x->addr() != y->addr()) return x->addr() < y->addr();
+    if (!x->assign() || !y->assign()) return !x->assign() && y->assign();
+    return x->assign()->out() < y->assign()->out();
+}
 
 void BoundFactsCalculator::NaturalDFS(Node::Ptr cur) {
     nodeColor[cur] = 1;
@@ -161,9 +174,15 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
      */
 
     DetermineAnalysisOrder();
+    CollectComparedConstants();
     queue<Node::Ptr> workingList;
     unordered_set<Node::Ptr, Node::NodePtrHasher> inQueue;
     unordered_map<Node::Ptr, int, Node::NodePtrHasher> inQueueLimit;
+    unordered_map<Node::Ptr, int, Node::NodePtrHasher> changes;
+    // An SCC is first iterated without widening, so that a fixpoint the
+    // iteration reaches within the visit limit is found exactly. Only if
+    // the limit stops it is the SCC iterated again, with widening.
+    bool widen = false;
 
     for (int curOrder = 0; curOrder <= orderStamp; ++curOrder) {
         // We first determine which nodes are
@@ -174,10 +193,17 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	for (; nbegin != nend; ++nbegin) {
 	    if (analysisOrder[*nbegin] == curOrder) {
 	        curNodes.push_back(*nbegin);
-		workingList.push(*nbegin);
-		inQueue.insert(*nbegin);
 	    }
 	}
+	// The slice keeps its nodes in a hash set ordered by pointer;
+	// visit them in address order so that the result does not
+	// depend on where the nodes were allocated
+	std::sort(curNodes.begin(), curNodes.end(), SliceNodeOrder);
+	for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+	    workingList.push(*nit);
+	    inQueue.insert(*nit);
+	}
+	bool stillChanging = false;
 
 	if (!HasIncomingEdgesFromLowerLevel(curOrder, curNodes) && !curNodes.empty()) {
 	    // If this SCC is an entry SCC,
@@ -198,9 +224,25 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 
 	    SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(curNode);
 	    ++inQueueLimit[curNode];
-	    if (inQueueLimit[curNode] > IN_QUEUE_LIMIT) continue;
-
 	    BoundFact* oldFactIn = GetBoundFactIn(curNode);
+	    bool allPredsCalculated;
+	    if (inQueueLimit[curNode] > IN_QUEUE_LIMIT) {
+	        // The node is not calculated again. If its facts do not
+	        // cover what its predecessors give now, the facts of this
+	        // SCC are not a fixpoint and cannot be used as bounds.
+	        if (!stillChanging) {
+	            BoundFact* newFactIn = Meet(curNode, allPredsCalculated);
+	            if (newFactIn != NULL && oldFactIn != NULL) newFactIn->Meet(*oldFactIn);
+	            if (newFactIn != NULL && (oldFactIn == NULL || *oldFactIn != *newFactIn)) {
+	                parsing_printf("Bound facts at %lx still change after %d visits, drop the facts of SCC %d\n",
+	                               node->addr(), IN_QUEUE_LIMIT, curOrder);
+	                stillChanging = true;
+	            }
+	            if (newFactIn != NULL) delete newFactIn;
+	        }
+	        continue;
+	    }
+
 	    parsing_printf("Calculate Meet for %lx", node->addr());
 	    if (node->assign()) {
 	        parsing_printf(", insn: %s, assignment %s\n", node->assign()->insn().format().c_str(), node->assign()->format().c_str());
@@ -218,14 +260,25 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	    // We find all predecessors of the current node
 	    // and calculates the union of the analysis results
 	    // from the predecessors
-	    BoundFact* newFactIn = Meet(curNode);
+	    BoundFact* newFactIn = Meet(curNode, allPredsCalculated);
 	    parsing_printf("\tNew fact at %lx\n", node->addr());
 	    if (newFactIn != NULL) newFactIn->Print(); else parsing_printf("\t\tNot calculated\n");
 
 	    // If the current node has not been calcualted yet,
 	    // or the new meet results are different from the
 	    // old ones, we keep the new results
-	    if (newFactIn != NULL && (oldFactIn == NULL || *oldFactIn != *newFactIn)) {
+	    bool changed = newFactIn != NULL && (oldFactIn == NULL || *oldFactIn != *newFactIn);
+	    // A fact that keeps growing around a loop is widened,
+	    // so that the iteration ends without the visit limit
+	    if (widen && changed && oldFactIn != NULL && allPredsCalculated &&
+	        ++changes[curNode] >= WIDEN_AFTER_CHANGES) {
+	        newFactIn->Meet(*oldFactIn);
+	        Widen(*oldFactIn, *newFactIn);
+	        parsing_printf("\tWidened fact at %lx\n", node->addr());
+	        newFactIn->Print();
+	        changed = *oldFactIn != *newFactIn;
+	    }
+	    if (changed) {
 	        parsing_printf("\tFacts change!\n");
 		if (oldFactIn != NULL) delete oldFactIn;
 		boundFactsIn[curNode] = newFactIn;
@@ -239,19 +292,36 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 		if (boundFactsOut.find(curNode) != boundFactsOut.end() && boundFactsOut[curNode] != NULL)
 		    delete boundFactsOut[curNode];
 		boundFactsOut[curNode] = newFactOut;
+		vector<Node::Ptr> succs;
 		curNode->outs(nbegin, nend);
 	        for (; nbegin != nend; ++nbegin)
 		    // We only add node inside current SCC into the working list
-		    if (inQueue.find(*nbegin) == inQueue.end() && analysisOrder[*nbegin] == curOrder) {
-		        workingList.push(*nbegin);
-			inQueue.insert(*nbegin);
-		    }
+		    if (inQueue.find(*nbegin) == inQueue.end() && analysisOrder[*nbegin] == curOrder)
+		        succs.push_back(*nbegin);
+		std::sort(succs.begin(), succs.end(), SliceNodeOrder);
+		for (auto sit = succs.begin(); sit != succs.end(); ++sit) {
+		    workingList.push(*sit);
+		    inQueue.insert(*sit);
+		}
 	    } else {
 	        if (newFactIn != NULL) delete newFactIn;
 		parsing_printf("\tFacts do not change!\n");
 	    }
 
         }
+	if (stillChanging && !widen) {
+	    parsing_printf("Analyze SCC %d again with widening\n", curOrder);
+	    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+	        inQueueLimit.erase(*nit);
+	        changes.erase(*nit);
+	    }
+	    ClearFacts(curNodes);
+	    widen = true;
+	    --curOrder;
+	    continue;
+	}
+	widen = false;
+	if (stillChanging) SetSCCToUnknown(curNodes);
     }
 
     return true;
@@ -273,22 +343,33 @@ static bool IsConditionalJump(Instruction insn) {
     return false;
 }
 
-BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode) {
+BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode, bool &allPredsCalculated) {
 
     SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(curNode);
 
     EdgeIterator gbegin, gend;
     curNode->ins(gbegin, gend);
+    vector<TypedSliceEdge::Ptr> inEdges;
+    for (; gbegin != gend; ++gbegin)
+        inEdges.push_back(boost::static_pointer_cast<TypedSliceEdge>(*gbegin));
+    std::sort(inEdges.begin(), inEdges.end(),
+              [](const TypedSliceEdge::Ptr &a, const TypedSliceEdge::Ptr &b) {
+                  if (SliceNodeOrder(a->source(), b->source())) return true;
+                  if (SliceNodeOrder(b->source(), a->source())) return false;
+                  return a->type() < b->type();
+              });
     BoundFact* newFact = NULL;
+    allPredsCalculated = true;
 
     bool first = true;
-    for (; gbegin != gend; ++gbegin) {
-        TypedSliceEdge::Ptr edge = boost::static_pointer_cast<TypedSliceEdge>(*gbegin);
+    for (auto eit = inEdges.begin(); eit != inEdges.end(); ++eit) {
+        TypedSliceEdge::Ptr edge = *eit;
 	SliceNode::Ptr srcNode = boost::static_pointer_cast<SliceNode>(edge->source());
 	BoundFact *prevFact = GetBoundFactOut(srcNode);
 	bool newCopy = false;
 	if (prevFact == NULL) {
 	    parsing_printf("\t\tIncoming node %lx has not been calculated yet, ignore it\n", srcNode->addr());
+	    allPredsCalculated = false;
 	    continue;
 	} else {
 	    // Otherwise, create a new copy.
@@ -555,4 +636,115 @@ BoundFactsCalculator::~BoundFactsCalculator() {
 
 }
 
+void BoundFactsCalculator::CollectComparedConstants() {
+    // A loop that counts towards a constant compares the counter with it.
+    // Record the variable and the constant of every such comparison in the
+    // slice; they are the only values a growing fact is widened to.
+    comparedConstants.clear();
+    NodeIterator nbegin, nend;
+    slice->allNodes(nbegin, nend);
+    for (; nbegin != nend; ++nbegin) {
+        SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(*nbegin);
+        Assignment::Ptr a = node->assign();
+        if (!a || a->out().absloc().type() != Absloc::Register || !a->out().absloc().reg().isZeroFlag())
+            continue;
+        BoundFact bf;
+        bf.SetPredicate(a, se.ExpandAssignment(a));
+        if (!bf.pred.valid) continue;
+        if (bf.pred.e2->getID() == AST::V_ConstantAST && bf.pred.e1->getID() != AST::V_ConstantAST) {
+            ConstantAST::Ptr c = boost::static_pointer_cast<ConstantAST>(bf.pred.e2);
+            comparedConstants.push_back(make_pair(bf.pred.e1, (int64_t)c->val().val));
+        } else if (bf.pred.e1->getID() == AST::V_ConstantAST && bf.pred.e2->getID() != AST::V_ConstantAST) {
+            ConstantAST::Ptr c = boost::static_pointer_cast<ConstantAST>(bf.pred.e1);
+            comparedConstants.push_back(make_pair(bf.pred.e2, (int64_t)c->val().val));
+        }
+    }
+}
 
+bool BoundFactsCalculator::WidenInterval(const AST::Ptr &var, const StridedInterval &oldSI, StridedInterval &newSI) {
+    /* newSI contains oldSI and has grown at one end or both. Move each end
+     * that has grown to the nearest value, at or beyond it, among C - s, C
+     * and C + s, where C is a constant var is compared with and s is the
+     * stride of newSI, and which keeps the end on the stride of newSI.
+     * For a counter that starts below C and steps up by s until it equals C,
+     * C - s is where the back edge of the loop leaves it, and the iteration
+     * that follows confirms it. If the counter starts at or above C, it moves
+     * down, or its stride can step over C, no such value holds and the
+     * iteration grows the fact again, to the next value or to no bound.
+     * Each end can only move to finitely many values, so the iteration ends.
+     */
+    if (newSI.stride <= 0) return true;
+    int64_t s = newSI.stride;
+    bool growHigh = newSI.high > oldSI.high;
+    bool growLow = newSI.low < oldSI.low;
+    int64_t high = newSI.high, low = newSI.low;
+    bool foundHigh = false, foundLow = false;
+    for (auto cit = comparedConstants.begin(); cit != comparedConstants.end(); ++cit) {
+        if (!(*(cit->first) == *var)) continue;
+        for (int64_t d = -1; d <= 1; ++d) {
+            int64_t t;
+            if (__builtin_mul_overflow(d, s, &t) || __builtin_add_overflow(cit->second, t, &t)) continue;
+            if (growHigh && t >= newSI.high && (t - newSI.low) % s == 0 && (!foundHigh || t < high)) {
+                high = t;
+                foundHigh = true;
+            }
+            if (growLow && t <= newSI.low && (newSI.high - t) % s == 0 && (!foundLow || t > low)) {
+                low = t;
+                foundLow = true;
+            }
+        }
+    }
+    if ((growHigh && !foundHigh) || (growLow && !foundLow)) return false;
+    newSI.low = low;
+    newSI.high = high;
+    return true;
+}
+
+void BoundFactsCalculator::Widen(BoundFact &oldFact, BoundFact &newFact) {
+    // newFact already contains oldFact. A variable whose interval grew
+    // is widened; if it cannot be, it loses its bound.
+    for (auto fit = newFact.fact.begin(); fit != newFact.fact.end();) {
+        StridedInterval *oldSI = oldFact.GetBound(fit->first);
+        if (oldSI == NULL || oldSI->stride < 0 || WidenInterval(fit->first, *oldSI, *(fit->second))) {
+            ++fit;
+            continue;
+        }
+        parsing_printf("\t\tNo constant to widen %s to, drop its bound\n", fit->first->format().c_str());
+        delete fit->second;
+        fit = newFact.fact.erase(fit);
+    }
+}
+
+void BoundFactsCalculator::ClearFacts(const vector<Node::Ptr> &curNodes) {
+    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+        auto fit = boundFactsIn.find(*nit);
+        if (fit != boundFactsIn.end()) {
+            delete fit->second;
+            boundFactsIn.erase(fit);
+        }
+        fit = boundFactsOut.find(*nit);
+        if (fit != boundFactsOut.end()) {
+            delete fit->second;
+            boundFactsOut.erase(fit);
+        }
+    }
+}
+
+void BoundFactsCalculator::SetSCCToUnknown(const vector<Node::Ptr> &curNodes) {
+    // The iteration over this SCC stopped before its facts were stable.
+    // Every node of the SCC is reachable from every other one, so no node
+    // can keep a bound from it: each node gets no fact on its input, and
+    // its output is what its own instruction gives from that.
+    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
+        Node::Ptr curNode = *nit;
+        if (boundFactsIn.find(curNode) != boundFactsIn.end() && boundFactsIn[curNode] != NULL)
+            delete boundFactsIn[curNode];
+        boundFactsIn[curNode] = new BoundFact();
+        BoundFact* newFactOut = new BoundFact();
+        if (!slice->isExitNode(curNode))
+            CalcTransferFunction(curNode, newFactOut);
+        if (boundFactsOut.find(curNode) != boundFactsOut.end() && boundFactsOut[curNode] != NULL)
+            delete boundFactsOut[curNode];
+        boundFactsOut[curNode] = newFactOut;
+    }
+}
