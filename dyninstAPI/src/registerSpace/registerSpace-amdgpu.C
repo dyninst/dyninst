@@ -6,7 +6,6 @@
 #include "registers/AMDGPU/amdgpu_gfx908_regs.h"
 #include "registers/AMDGPU/amdgpu_gfx90a_regs.h"
 #include "registers/AMDGPU/amdgpu_gfx940_regs.h"
-#include "registers/AMDGPU/amdgpu_gfx950_regs.h"
 #include <vector>
 
 // SPRs: reserved special registers. Their codegen Register id (the ISA operand code) is derived from
@@ -63,7 +62,6 @@ registerSpace *registerSpace::buildAmdgpuRegisterSpace(Dyninst::Architecture arc
     case Dyninst::Arch_amdgpu_gfx908: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx908); break;
     case Dyninst::Arch_amdgpu_gfx90a: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx90a); break;
     case Dyninst::Arch_amdgpu_gfx940: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx940); break;
-    case Dyninst::Arch_amdgpu_gfx950: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx950); break;
     default: assert(!"registerSpace::buildAmdgpuRegisterSpace: unsupported AMDGPU architecture");
   }
   // clang-format on
