@@ -517,19 +517,25 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
 }
 
 
+// Whether every relation of a is also in b.
+static bool RelationsIn(const vector<BoundFact::Relation*> &a, const vector<BoundFact::Relation*> &b) {
+    for (auto ait = a.begin(); ait != a.end(); ++ait) {
+        bool found = false;
+        for (auto bit = b.begin(); bit != b.end() && !found; ++bit)
+            found = !(**ait != **bit);
+        if (!found) return false;
+    }
+    return true;
+}
+
 // Two facts are compared by value. The maps are keyed by AST pointers, and a
 // copy of a fact has its own intervals, so equal facts seldom share pointers.
 bool BoundFact::operator != (const BoundFact &bf) const {
     if (pred != bf.pred) return true;
     if (stackTop != bf.stackTop) return true;
     if (fact.size() != bf.fact.size()) return true;
-    if (relation.size() != bf.relation.size()) return true;
-    for (auto rit = relation.begin(); rit != relation.end(); ++rit) {
-        bool found = false;
-        for (auto bit = bf.relation.begin(); bit != bf.relation.end() && !found; ++bit)
-            found = !(**rit != **bit);
-        if (!found) return true;
-    }
+    // The relations are a set: a relation can be in a vector more than once.
+    if (!RelationsIn(relation, bf.relation) || !RelationsIn(bf.relation, relation)) return true;
     if (aliasMap.size() != bf.aliasMap.size()) return true;
     for (auto ait = aliasMap.begin(); ait != aliasMap.end(); ++ait) {
         auto bit = bf.aliasMap.begin();
