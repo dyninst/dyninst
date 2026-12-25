@@ -51,7 +51,7 @@ def load(src_dir: str, arch: str) -> list[Mnemonic]:
 
     src_file = f"{src_dir}/include/capstone/{arch.lower()}.h"
     with open(src_file, "r", encoding="utf-8") as fd:
-        mnemonics: list[str] = []
+        mnemonics: list[Mnemonic] = []
 
         prefix = f"{arch}_INS"
         for line in fd:
@@ -114,7 +114,7 @@ def load_aliases(src_dir: str, arch: str) -> list[Mnemonic]:
 
                 raise RuntimeError(f"Failed to find match for '{text}'")
 
-            if not len(match.groups()) != 2:
+            if len(match.groups()) != 1:
                 raise RuntimeError(f"Found too many matches: '{pattern}' -> '{text}'")
 
             return match[1].lower()
@@ -141,3 +141,37 @@ def load_aliases(src_dir: str, arch: str) -> list[Mnemonic]:
             mnemonics.append(Mnemonic(real, alias))
 
     return sorted(mnemonics)
+
+
+def dedupe(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> None:
+    """
+    Remove aliases from `aliases` that are in `capstone`
+
+    Example:
+        On riscv64, "li" is listed both as a real instruction and as an alias of "addi"
+
+          RISCV_INS_LI,
+          RISCV_INS_ALIAS_LI, // Real instr.: RISCV_ADDI
+
+        A single name cannot be both a real instruction and an alias, so we treat this
+        case as a real instruction and delete the alias. It's unclear why these
+        ambiguities exist in Capstone.
+    """
+
+    def _get_known(name: str) -> Mnemonic | None:
+        for m in capstone:
+            if m.name == name:
+                return m
+        return None
+
+    todelete = []
+    for i, m in enumerate(aliases):
+        if _get_known(m.alias) is not None:
+            todelete.append(i)
+
+    # They must be deleted in reverse order so that the indices are still valid
+    # after each deletion
+    todelete.reverse()
+
+    for d in todelete:
+        del aliases[d]
