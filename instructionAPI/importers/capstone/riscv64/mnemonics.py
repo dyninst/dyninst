@@ -74,21 +74,22 @@ def _clean(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> list[Mnemonic]:
     """Fix inconsistencies in the Capstone mnemonics"""
     capm.dedupe(capstone, aliases)
 
-    # C_ADD_HINT is included as an alias, but not as a real instruction
-    def _remove(x: list[Mnemonic]):
-        todelete: list[int] = []
-        for i, m in enumerate(x):
-            if m.name == "c_add_hint" or m.alias == "c_add_hint":
-                todelete.append(i)
+    def _replace(x: list[Mnemonic], val: str, replacement: str):
+        for m in x:
+            if m.name == val:
+                m.name = replacement
+            if m.alias == val:
+                m.alias = replacement
 
-        # They must be deleted in reverse order so the indices are still valid
-        # after each deletion
-        todelete.reverse()
-        for d in todelete:
-            del x[d]
-
-    _remove(capstone)
-    _remove(aliases)
+    _replacements = {
+        # C_ADD_HINT is included as an alias, but not as a real instruction.
+        # Map it to C_ADD. This mirrors the non-compressed form.
+        "c_add_hint": "c_add"
+    }
+    
+    for ms in (capstone, aliases):
+        for r in _replacements:
+            _replace(ms, r, _replacements[r])
 
 
 def load(cap_dir: str, dyn_dir: str) -> MnemonicParserRISCV64:
