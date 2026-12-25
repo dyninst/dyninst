@@ -1551,30 +1551,68 @@ StridedInterval * BoundFact::ApplyRelations2(AST::Ptr outAST) {
     if (leftChild->val().reg != leftChild2->val().reg) return NULL;
     return new StridedInterval(StridedInterval(1,0,(1 << shlBit->val().val)-1));
 }
+// Whether the expression is v or has v as a subexpression
+static bool Mentions(const AST::Ptr &e, const AST::Ptr &v) {
+    if (*e == *v) return true;
+    for (unsigned i = 0; i < e->numChildren(); ++i)
+        if (Mentions(e->child(i), v)) return true;
+    return false;
+}
+
+// The transfer function of xchg: a and b exchange their values, so every
+// fact about a becomes a fact about b and the other way round: intervals,
+// relations (including those with a third location), aliases and the flag
+// predicate. A fact about an expression that contains a or b without being
+// one of them, such as a + 1 or a memory location addressed by a, is
+// dropped, which only loses precision.
 void BoundFact::SwapFact(AST::Ptr a, AST::Ptr b) {
-    auto aIter = fact.end();
-    auto bIter = fact.end();
+    if (*a == *b) return;
+    // The location an expression names after the exchange; a null pointer
+    // when the expression contains a or b and so has to be dropped
+    auto rename = [&](const AST::Ptr &e) -> AST::Ptr {
+        if (*e == *a) return b;
+        if (*e == *b) return a;
+        if (Mentions(e, a) || Mentions(e, b)) return AST::Ptr();
+        return e;
+    };
+
+    FactType newFact;
     for (auto fit = fact.begin(); fit != fact.end(); ++fit) {
-        if (*(fit->first) == *a) aIter = fit;
-	if (*(fit->first) == *b) bIter = fit;
+        AST::Ptr key = rename(fit->first);
+        if (key)
+            newFact.insert(make_pair(key, fit->second));
+        else if (fit->second != NULL)
+            delete fit->second;
+    }
+    fact.swap(newFact);
+
+    for (auto rit = relation.begin(); rit != relation.end(); ) {
+        AST::Ptr left = rename((*rit)->left);
+        AST::Ptr right = rename((*rit)->right);
+        if (left && right) {
+            (*rit)->left = left;
+            (*rit)->right = right;
+            ++rit;
+        } else {
+            delete *rit;
+            rit = relation.erase(rit);
+        }
     }
 
-    if (aIter != fact.end() && bIter != fact.end()) {
-        StridedInterval * tmp = aIter->second;
-        aIter->second = bIter->second;
-	bIter->second = tmp;
-    } else if (aIter != fact.end() && bIter == fact.end()) {
-        fact.insert(make_pair(b, aIter->second));
-	fact.erase(aIter);
-    } else if (aIter == fact.end() && bIter != fact.end()) {
-        fact.insert(make_pair(a, bIter->second));
-	fact.erase(bIter);
+    AliasMap newAlias;
+    for (auto ait = aliasMap.begin(); ait != aliasMap.end(); ++ait) {
+        AST::Ptr key = rename(ait->first);
+        if (key) newAlias.insert(make_pair(key, ait->second));
     }
-    for (auto rit = relation.begin(); rit != relation.end(); ++rit)
-        if ( (*((*rit)->left) == *a && *((*rit)->right) == *b)
-	   ||(*((*rit)->left) == *b && *((*rit)->right) == *a)) {
-	       AST::Ptr tmp = (*rit)->left;
-	       (*rit)->left = (*rit)->right;
-	       (*rit)->right = tmp;
-	   }
+    aliasMap.swap(newAlias);
+
+    if (pred.valid) {
+        AST::Ptr e1 = rename(pred.e1);
+        AST::Ptr e2 = rename(pred.e2);
+        if (e1 && e2) {
+            pred.e1 = e1;
+            pred.e2 = e2;
+        } else
+            pred.valid = false;
+    }
 }

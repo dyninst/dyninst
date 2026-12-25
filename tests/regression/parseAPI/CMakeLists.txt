@@ -1,8 +1,10 @@
 include_guard(GLOBAL)
 
 add_subdirectory(CallFallthrough)
+add_subdirectory(HintOrder)
 add_subdirectory(IndirectControlFlowAnalysis)
 add_subdirectory(JumpTableReread)
+add_subdirectory(JumpTableXchg)
 add_subdirectory(NonRecursiveParse)
 add_subdirectory(parseGaps)
 add_subdirectory(plt_linkage)

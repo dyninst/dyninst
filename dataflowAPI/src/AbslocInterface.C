@@ -29,6 +29,7 @@
  */
 
 
+#include <algorithm>
 #include <deque>
 #include "Absloc.h"
 #include "AbslocInterface.h"
@@ -81,6 +82,18 @@ void AbsRegionConverter::convertAll(InstructionAPI::Expression::Ptr expr,
   }
 }
 
+// Instruction::getReadSet/getWriteSet fill a std::set ordered by RegisterAST
+// pointer. Walking it directly would list an assignment's inputs, and the
+// assignments of an instruction that defines several registers (e.g. the flags
+// of a cmp), in heap-address order, and the slicer visits assignments in that
+// order. Order the registers by identity instead.
+static std::vector<RegisterAST::Ptr> byRegister(std::set<RegisterAST::Ptr> const &regs) {
+  std::vector<RegisterAST::Ptr> sorted(regs.begin(), regs.end());
+  std::sort(sorted.begin(), sorted.end(),
+            [](RegisterAST::Ptr const &a, RegisterAST::Ptr const &b) { return *a < *b; });
+  return sorted;
+}
+
 void AbsRegionConverter::convertAll(const InstructionAPI::Instruction &insn, Address addr, ParseAPI::Function *func,
                                     ParseAPI::Block *block, std::vector<AbsRegion> &used,
                                     std::vector<AbsRegion> &defined) {
@@ -105,7 +118,7 @@ void AbsRegionConverter::convertAll(const InstructionAPI::Instruction &insn, Add
     std::set<RegisterAST::Ptr> regsRead;
     insn.getReadSet(regsRead);
 
-    for(RegisterAST::Ptr reg : regsRead) {
+    for(RegisterAST::Ptr reg : byRegister(regsRead)) {
       if(insn.getArch() == Arch_aarch64) {
         _expand_aarch64(used, reg->getID());
         continue;
@@ -126,7 +139,7 @@ void AbsRegionConverter::convertAll(const InstructionAPI::Instruction &insn, Add
     // Defined time
     std::set<RegisterAST::Ptr> regsWritten;
     insn.getWriteSet(regsWritten);
-    for(RegisterAST::Ptr reg : regsWritten) {
+    for(RegisterAST::Ptr reg : byRegister(regsWritten)) {
       if(insn.getArch() == Arch_aarch64) {
         _expand_aarch64(defined, reg->getID());
         continue;

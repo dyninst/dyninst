@@ -110,6 +110,15 @@ static bool AssignIsZF(Assignment::Ptr a) {
 	   a->out().absloc().reg().isZeroFlag();
 }
 
+// Whether the assignment writes memory. An xchg with a memory operand writes
+// memory, but its assignment to the register operand does not: it reads the
+// memory operand, like a load.
+static bool WritesMemory(Assignment::Ptr a) {
+    if (!a->insn().writesMemory()) return false;
+    return a->insn().getOperation().getID() != e_xchg ||
+           a->out().absloc().type() != Absloc::Register;
+}
+
 static bool IsPushAndChangeSP(Assignment::Ptr a) {
     entryID id = a->insn().getOperation().getID();
     if (id != e_push) return false;
@@ -136,28 +145,36 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
     }
     parsing_printf("\t\t calculate skipped nodes\n");
 
-    // We only need one assignment from xchg instruction at each address
-    set<Address> xchgCount;
-    set<Assignment::Ptr> xchgAssign;
+    // Whether an assignment of the slice becomes a node of the graph
+    auto analyzed = [&](Assignment::Ptr a) {
+        return (AssignIsZF(a) || shouldSkip.find(a->addr()) == shouldSkip.end())
+            && !IsPushAndChangeSP(a)
+            && (!WritesMemory(a) || MatchReadAST(a));
+    };
+
+    // An xchg has one assignment per operand, and the transfer function of
+    // either one (BoundFact::SwapFact) exchanges the facts of both operands,
+    // so the graph takes only one of them. Choose among those that become a
+    // node: an assignment dropped by the filter above cannot stand in for the
+    // xchg. When both qualify, take the one with the smaller output region;
+    // currentAssigns is ordered by pointer.
+    map<Address, Assignment::Ptr> xchgByAddr;
     for (auto ait = currentAssigns.begin(); ait != currentAssigns.end(); ++ait) {
-        if ((*ait)->insn().getOperation().getID() == e_xchg) {
-	    if (xchgCount.find( (*ait)->addr() ) != xchgCount.end() ) continue;
-	    xchgCount.insert((*ait)->addr());
-	    xchgAssign.insert(*ait);
+        if ((*ait)->insn().getOperation().getID() == e_xchg && analyzed(*ait)) {
+	    auto x = xchgByAddr.find((*ait)->addr());
+	    if (x == xchgByAddr.end() || (*ait)->out() < x->second->out())
+	        xchgByAddr[(*ait)->addr()] = *ait;
 	}
     }
     parsing_printf("\t\t calculate xchg assignments\n");
    
     for (auto ait = currentAssigns.begin(); ait != currentAssigns.end(); ++ait) {
         Assignment::Ptr a = *ait;
-	if (   (AssignIsZF(a) || shouldSkip.find(a->addr()) == shouldSkip.end()) 
-	    && !IsPushAndChangeSP(a)
-	    && (!a->insn().writesMemory() || MatchReadAST(a))) {
-	    if (a->insn().getOperation().getID() == e_xchg && xchgAssign.find(a) == xchgAssign.end()) continue;
-	    SliceNode::Ptr newNode = SliceNode::create(a, a->block(), a->func());
-	    targetMap[a->block()][a] = newNode;
-	    newG->addNode(newNode);
-	}
+	if (!analyzed(a)) continue;
+	if (a->insn().getOperation().getID() == e_xchg && xchgByAddr[a->addr()] != a) continue;
+	SliceNode::Ptr newNode = SliceNode::create(a, a->block(), a->func());
+	targetMap[a->block()][a] = newNode;
+	newG->addNode(newNode);
     }
     parsing_printf("\t\t calculate nodes in the new graph\n");
     // Start from each node to do DFS and build edges
@@ -190,14 +207,15 @@ GraphPtr JumpTableIndexPred::BuildAnalysisGraph(set<ParseAPI::Edge*> &visitedEdg
 bool JumpTableIndexPred::addNodeCallback(AssignmentPtr ap, set<ParseAPI::Edge*> &visitedEdges) {
     if (unknownInstruction) return false;
     if (currentAssigns.find(ap) != currentAssigns.end()) return true;
-    if (currentAssigns.size() > 50) return false; 
-    // For flags, we only analyze zf
+    // For flags, we only analyze zf. Filter them before the size limit:
+    // an assignment that would be ignored anyway must not end the slice.
     if (ap->out().absloc().type() == Absloc::Register) {
         MachRegister reg = ap->out().absloc().reg();
 	if (reg.isFlag() && !reg.isZeroFlag()) {
 	    return true;
 	}
     }
+    if (currentAssigns.size() > 50) return false;
     pair<AST::Ptr, bool> expandRet = se.ExpandAssignment(ap);
 
     currentAssigns.insert(ap);
@@ -223,7 +241,7 @@ bool JumpTableIndexPred::addNodeCallback(AssignmentPtr ap, set<ParseAPI::Edge*> 
     // we only want to analyze it when it writes to 
     // an AST we have seen before and potentially
     // can used for aliasing
-    if (ap->insn().writesMemory()) {
+    if (WritesMemory(ap)) {
         if (!MatchReadAST(ap)) return true;
     }
 
