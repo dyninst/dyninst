@@ -16,6 +16,7 @@ set(_fpath "${DYNINST_TEST_BINARIES_DIR}/parseAPI/JumpTableCases/x86_64")
 # count_down: for (i = 20; i != 9; i--): index [10,20].
 # step_two: steps by 2 from 0 with "!= 9": no bound, the whole table is read.
 # jne_not_loop: "!= 5" and "!= 9" tests that are not loop exits.
+# shr_loop: halved from 8 in a loop whose exit tests another register: [0,4].
 dyninst_add_test(
   parseAPI_JumpTableLoopIndex_search_loop
   TYPE regression
@@ -48,6 +49,13 @@ dyninst_add_test(
   parseAPI_JumpTableLoopIndex_jne_not_loop
   TYPE regression
   COMMAND JumpTableLoopIndex "${_fpath}/jne_not_loop.so" jne_mid=10 jne_top=9
+  REQUIRES test_binaries
+  PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1"
+)
+dyninst_add_test(
+  parseAPI_JumpTableLoopIndex_shr_loop
+  TYPE regression
+  COMMAND JumpTableLoopIndex "${_fpath}/shr_loop.so" shr_loop=5
   REQUIRES test_binaries
   PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1"
 )
