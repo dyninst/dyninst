@@ -203,13 +203,17 @@ class DYNINST_EXPORT Symbol : public AnnotatableSparse
    bool  setDebug(bool dbg) { isDebug_ = dbg; return true; }
    bool  setCommonStorage(bool cs) { isCommonStorage_ = cs; return true; }
 
-   bool  setVersionFileName(std::string fileName);
-   bool  setVersions(std::vector<std::string> &vers);
-   bool  setVersionNum(unsigned verNum);
+   // ELF symbol versioning, for SymtabAPI and the rewriter only. The version
+   // file name is the library that must provide this symbol's version (a
+   // version requirement); it is empty for a symbol whose version, if any, is
+   // defined by this file. The version names are the symbol's version first,
+   // then any it inherits; they are empty for an unversioned symbol.
+   void setVersionFileName(std::string fileName);
+   void setVersions(std::vector<std::string> vers);
    void setVersionHidden() { versionHidden_ = true; }
 
-   bool  getVersionFileName(std::string &fileName) const;
-   bool  getVersions(std::vector<std::string> *&vers) const;
+   std::string const &getVersionFileName() const { return versionFileName_; }
+   std::vector<std::string> const &getVersions() const { return verNames_; }
    bool  getVersionHidden() const { return versionHidden_; }
 
    friend
@@ -246,6 +250,7 @@ class DYNINST_EXPORT Symbol : public AnnotatableSparse
 
    bool          isCommonStorage_{false};
 
+   std::string versionFileName_;
    std::vector<std::string> verNames_;
 
    bool versionHidden_{false};

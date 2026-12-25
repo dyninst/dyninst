@@ -1476,9 +1476,8 @@ bool ObjectELF::get_relocation_entries(Elf_X_Shdr *&rel_plt_scnp,
                             for (Symbol *s : ca->second) {
                                 if (!s->isInDynSymtab())
                                     continue;
-                                std::vector<std::string> *vers{nullptr};
                                 if (!version.empty() &&
-                                    (!s->getVersions(vers) || vers->empty() || vers->front() != version))
+                                    (s->getVersions().empty() || s->getVersions().front() != version))
                                     continue;
                                 targ_sym = s;
                                 ++candidates;
