@@ -99,7 +99,6 @@ public:
     return true;
   }
 
-  bool initRegisters(codeGen &gen) override;
 
 private:
   bool generateCode_phase2(codeGen &gen, Dyninst::Address &,

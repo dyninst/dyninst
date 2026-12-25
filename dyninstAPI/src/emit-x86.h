@@ -42,7 +42,6 @@
 #include "common/src/arch-x86.h"
 #include "patching/instPoint.h"
 #include "trampolines/baseTramp.h"
-#include "function_cache.h"
 
 #include "dyninstAPI/src/emitter.h"
 #include "codegen/emitters/x86/Emitterx86.h"
@@ -107,7 +106,6 @@ public:
 
     void emitStoreShared(Register source, const image_variable *var, bool is_local,int size, codeGen &gen);
 
-    bool clobberAllFuncCall(registerSpace *rs, func_instance *callee);
     // See comment on 32-bit emitCall
     virtual Register emitCall(opCode op, codeGen &gen,
                               const std::vector<codeGenASTPtr> &operands,
@@ -141,10 +139,6 @@ public:
 
  protected:
     virtual bool emitCallInstruction(codeGen &gen, func_instance *target, Register ret) = 0;
-
- private:
-    // clobberAllFuncCall can be expensive, so don't re-analyze functions
-    Dyninst::DyninstAPI::function_cache clobbered_functions;
 };
 
 class EmitterAMD64Dyn : public EmitterAMD64 {

@@ -4,6 +4,7 @@
 #include "codegen/emitters/PowerPC/ppc32/EmitterPowerPC32Stat.h"
 #include "debug.h"
 #include "inst-power.h"
+#include "patching/function.h"
 #include "RegisterConversion.h"
 #include "registerSpace/registerSpace.h"
 

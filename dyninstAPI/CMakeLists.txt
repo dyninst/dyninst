@@ -46,7 +46,6 @@ set(
   src/emit-x86.h
   src/find_main.h
   src/freebsd.h
-  src/function_cache.h
   src/hybridAnalysis.h
   src/image.h
   src/inst-aarch64.h
