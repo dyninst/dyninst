@@ -47,7 +47,6 @@
 #include "Function.h"
 #include "Variable.h"
 #include "dyninst_filesystem.h"
-#include "annotations.h"
 
 #include "debug.h"
 
@@ -1227,12 +1226,6 @@ Symtab::~Symtab()
    dataRegions_.clear();
    regionsByEntryAddr.clear();
 
-   std::vector<Region *> *user_regions = NULL;
-   getAnnotation(user_regions, UserRegionsAnno);
-   // Its regions are also in regions_, which owns them and freed them above,
-   // so free only the vector.
-   delete user_regions;
-
    // Symbols are copied from linkedFile, and NOT deleted
    impl->everyDefinedSymbol.clear();
    impl->undefDynSyms.clear();
@@ -1441,57 +1434,8 @@ bool Symtab::addRegion(Offset vaddr, void *data, unsigned int dataSize, std::str
       regions_.push_back(sec);
    }
 
-   addUserRegion(sec);
+   impl->addedRegions.push_back(sec);
    std::sort(regions_.begin(), regions_.end(), sort_reg_by_addr);
-   return true;
-}
-
-bool Symtab::addUserRegion(Region *reg)
-{
-   std::vector<Region *> *user_regions = NULL;
-
-   if (!getAnnotation(user_regions, UserRegionsAnno))
-   {
-      user_regions = new std::vector<Region *>();
-      if (!addAnnotation(user_regions, UserRegionsAnno))
-      {
-         create_printf("%s[%d]:  failed to addAnnotation here\n", FILE__, __LINE__);
-         return false;
-      }
-   }
-
-   if (!user_regions)
-   {
-      create_printf("%s[%d]:  failed to addAnnotation here\n", FILE__, __LINE__);
-      return false;
-   }
-
-   user_regions->push_back(reg);
-
-   return true;
-}
-
-bool Symtab::addUserType(Type *t)
-{
-   std::vector<Type *> *user_types = NULL;
-
-   if (!getAnnotation(user_types, UserTypesAnno))
-   {
-      user_types = new std::vector<Type *>();
-      if (!addAnnotation(user_types, UserTypesAnno))
-      {
-         create_printf("%s[%d]:  failed to addAnnotation here\n", FILE__, __LINE__);
-         return false;
-      }
-   }
-   if (!user_types)
-   {
-      create_printf("%s[%d]:  failed to addAnnotation here\n", FILE__, __LINE__);
-      return false;
-   }
-
-   user_types->push_back(t);
-
    return true;
 }
 
@@ -1595,12 +1539,9 @@ void Symtab::parseTypes()
 
 }
 
-bool Symtab::addType(Type *type)
+// Nothing reads the type back: findType does not see it.
+bool Symtab::addType(Type *)
 {
-  bool result = addUserType(type);
-  if (!result)
-    return false;
-
   return true;
 }
 

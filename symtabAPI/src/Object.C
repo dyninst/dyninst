@@ -36,7 +36,6 @@
 #include "Module.h"
 #include "Region.h"
 #include "Collections.h"
-#include "annotations.h"
 #include "Symbol.h"
 
 #include "Aggregate.h"
