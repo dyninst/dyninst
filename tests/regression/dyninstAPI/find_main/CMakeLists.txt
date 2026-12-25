@@ -11,6 +11,7 @@ set(
   "aarch64/start.literal"
   "aarch64/start.movz"
   "aarch64/start.not_glibc"
+  "aarch64/start.tail_main"
   "aarch64/start.wrap_main"
   "aarch64/start.wrap_main_bti"
   # find_main doesn't work for stripped 32-bit x86 binaries
