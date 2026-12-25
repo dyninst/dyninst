@@ -31,8 +31,8 @@ volatile int calls_wrong = 0;
 void expect_four(long call_number, long a, long b, long c) {
   calls_run++;
   if(a != call_number + 0x100 || b != call_number + 0x200 || c != call_number + 0x300) {
-    fprintf(stderr, "call %ld got (%ld, 0x%lx, 0x%lx, 0x%lx)\n", call_number, call_number, a, b,
-            c);
+    fprintf(stderr, "call %ld got (%ld, 0x%lx, 0x%lx, 0x%lx)\n", call_number, call_number,
+            (unsigned long)a, (unsigned long)b, (unsigned long)c);
     calls_wrong++;
   }
 }
@@ -102,22 +102,22 @@ int main(void) {
   }
   if(got_param != input || got_kept != KEPT) {
     fprintf(stderr, "record_and_double got (%ld, 0x%lx), expected (%ld, 0x%lx)\n", got_param,
-            got_kept, input, KEPT);
+            (unsigned long)got_kept, input, (unsigned long)KEPT);
     return 1;
   }
   if(kept_minus_double != KEPT - 2 * input) {
-    fprintf(stderr, "the snippet at f1 computed 0x%lx, expected 0x%lx\n", kept_minus_double,
-            KEPT - 2 * input);
+    fprintf(stderr, "the snippet at f1 computed 0x%lx, expected 0x%lx\n",
+            (unsigned long)kept_minus_double, (unsigned long)(KEPT - 2 * input));
     return 1;
   }
   if(got_plain != PLAIN || got_reused != REUSED) {
     fprintf(stderr, "record_and_triple got (%ld, 0x%lx), expected (%ld, 0x%lx)\n", got_plain,
-            got_reused, PLAIN, REUSED);
+            (unsigned long)got_reused, PLAIN, (unsigned long)REUSED);
     return 1;
   }
   if(reused_minus_triple != REUSED - 3 * PLAIN) {
-    fprintf(stderr, "the snippet at f2 computed 0x%lx, expected 0x%lx\n", reused_minus_triple,
-            REUSED - 3 * PLAIN);
+    fprintf(stderr, "the snippet at f2 computed 0x%lx, expected 0x%lx\n",
+            (unsigned long)reused_minus_triple, (unsigned long)(REUSED - 3 * PLAIN));
     return 1;
   }
   if(calls_run != NUM_CALLS || calls_wrong != 0) {

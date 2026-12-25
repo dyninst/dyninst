@@ -7,7 +7,7 @@ dyninst_add_test_executable(
 )
 
 foreach(kind IN ITEMS pcrel omit invalid oversized)
-  add_library(lsda_${kind} SHARED lsda_fixture.S)
+  dyninst_add_library(lsda_${kind} SHARED lsda_fixture.S)
   set_target_properties(lsda_${kind} PROPERTIES LINKER_LANGUAGE C)
   target_link_options(lsda_${kind} PRIVATE -nostdlib)
   if(NOT kind STREQUAL "pcrel")

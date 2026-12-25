@@ -45,7 +45,8 @@ int main(void) {
     ok = 0;
   }
   if(seen_marker != MARKER) {
-    fprintf(stderr, "the exit snippet passed marker 0x%lx, expected 0x%lx\n", seen_marker, MARKER);
+    fprintf(stderr, "the exit snippet passed marker 0x%lx, expected 0x%lx\n",
+            (unsigned long)seen_marker, (unsigned long)MARKER);
     ok = 0;
   }
   if(after != fpcr) {

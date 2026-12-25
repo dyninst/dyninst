@@ -167,7 +167,7 @@ function(dyninst_library _target)
     set(_lib_type SHARED)
   endif()
 
-  add_library(
+  dyninst_add_library(
     ${_target}
     ${_lib_type}
     ${_target_PUBLIC_HEADER_FILES}
@@ -256,7 +256,7 @@ function(dyninst_library _target)
 
   if(NOT _target_INTERNAL_LIBRARY AND (_target_FORCE_STATIC OR ENABLE_STATIC_LIBS))
     list(APPEND _all_targets ${_target}_static)
-    add_library(
+    dyninst_add_library(
       ${_target}_static
       STATIC
       ${_target_PUBLIC_HEADER_FILES}
@@ -313,13 +313,6 @@ function(dyninst_library _target)
       PRIVATE
         $<$<COMPILE_LANGUAGE:C>:${DYNINST_LINK_FLAGS}>
         $<$<COMPILE_LANGUAGE:CXX>:${DYNINST_CXX_LINK_FLAGS}>
-    )
-
-    target_compile_options(
-      ${t}
-      PRIVATE
-        $<$<COMPILE_LANGUAGE:C>:${SUPPORTED_C_WARNING_FLAGS}>
-        $<$<COMPILE_LANGUAGE:CXX>:${SUPPORTED_CXX_WARNING_FLAGS}>
     )
 
     target_compile_options(
