@@ -48,7 +48,6 @@
 #include "Collections.h"
 #include "Function.h"
 #include "Variable.h"
-#include "annotations.h"
 #include "symtab_impl.hpp"
 #include "symtabAPI/src/Object.h"
 

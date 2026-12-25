@@ -47,7 +47,6 @@
 #include "Function.h"
 #include "Variable.h"
 #include "dyninst_filesystem.h"
-#include "annotations.h"
 
 #include "debug.h"
 

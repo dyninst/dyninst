@@ -40,7 +40,6 @@
 #include "Variable.h"
 #include "LineInformation.h"
 #include "symutil.h"
-#include "annotations.h"
 
 #include "common/src/dyninst_filesystem.h"
 #include "Object.h"

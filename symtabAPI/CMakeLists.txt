@@ -27,7 +27,6 @@ set(
 
 set(
   _private_headers
-  src/annotations.h
   src/debug.h
   src/dwarfWalker.h
   src/emitElf.h
@@ -50,7 +49,6 @@ set(
   _sources
   src/AddrLookup.C
   src/Aggregate.C
-  src/annotations.C
   src/Collections.C
   src/debug.C
   src/ExceptionBlock.C
