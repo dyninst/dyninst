@@ -620,15 +620,19 @@ void emitMovImmToRM(RealRegister base, int disp, int imm,
     SET_PTR(insn, gen);
 }
 
-// emit MOV mem32, imm32
-void emitMovImmToMem(Address maddr, int imm,
+// emit MOV mem, imm at an absolute address: mem8, imm8 for size 1,
+// mem16, imm16 for size 2, and mem32, imm32 for every other size.
+void emitMovImmToMem(Address maddr, int imm, int size,
                                    codeGen &gen) {
     // In x86_64, the meaning of the ModRM byte for disp32 has changed.
     // Now, it implies an [RIP] + disp32 address.  To get an absolute
     // address operand (in both x86 and x86_64), the full ModRM + SIB
     // syntax must be used.
     GET_PTR(insn, gen);
-    append_memory_as_byte(insn, 0xC7);
+    if(size == 2) {
+        append_memory_as_byte(insn, 0x66); // operand-size prefix
+    }
+    append_memory_as_byte(insn, size == 1 ? 0xC6 : 0xC7);
 
     // FIXME: To adhere strictly to the x86 and x86_64 ISAs, we specify an
     // absolute (32-bit) address by emitting a ModRM and SIB byte of the
@@ -643,7 +647,13 @@ void emitMovImmToMem(Address maddr, int imm,
     assert(maddr <= numeric_limits<uint32_t>::max() && "maddr more than 32 bits");
     append_memory_as(insn, static_cast<uint32_t>(maddr));
 
-    append_memory_as(insn, int32_t{imm});
+    if(size == 1) {
+        append_memory_as(insn, static_cast<int8_t>(imm));
+    } else if(size == 2) {
+        append_memory_as(insn, static_cast<int16_t>(imm));
+    } else {
+        append_memory_as(insn, int32_t{imm});
+    }
     SET_PTR(insn, gen);
 }
 

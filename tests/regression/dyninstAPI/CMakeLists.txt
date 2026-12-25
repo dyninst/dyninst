@@ -2,6 +2,7 @@ include_guard(GLOBAL)
 
 add_subdirectory(aarch64_tramp_spr)
 add_subdirectory(call_args)
+add_subdirectory(const_store_size)
 add_subdirectory(ZydisUnknownInsn)
 add_subdirectory(ASTs/operandAST)
 add_subdirectory(far_plt_call)
