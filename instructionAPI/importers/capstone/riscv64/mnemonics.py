@@ -55,7 +55,7 @@ class MnemonicParserRISCV64(MnemonicParser):
 def _load_dyn(dyn_dir: str, prefix: str) -> list[Mnemonic]:
     """Load the mnemonics from Dyninst and apply fixes"""
     dyninst = dynm.load(dyn_dir, "riscv64", prefix)
-    del dyninst[dyninst.index("INVALID")]
+    del dyninst[dyninst.index(Mnemonic("INVALID"))]
     return dyninst
 
 
@@ -70,7 +70,7 @@ def _load_cap(cap_dir: str) -> list[Mnemonic]:
     return capstone
 
 
-def _clean(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> list[Mnemonic]:
+def _clean(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> None:
     """Fix inconsistencies in the Capstone mnemonics"""
     capm.dedupe(capstone, aliases)
 

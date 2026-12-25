@@ -51,7 +51,7 @@ def load(src_dir: str, arch: str) -> list[Mnemonic]:
 
     src_file = f"{src_dir}/include/capstone/{arch.lower()}.h"
     with open(src_file, "r", encoding="utf-8") as fd:
-        mnemonics: list[str] = []
+        mnemonics: list[Mnemonic] = []
 
         prefix = f"{arch}_INS"
         for line in fd:
@@ -143,7 +143,7 @@ def load_aliases(src_dir: str, arch: str) -> list[Mnemonic]:
     return sorted(mnemonics)
 
 
-def dedupe(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> list[Mnemonic]:
+def dedupe(capstone: list[Mnemonic], aliases: list[Mnemonic]) -> None:
     """
     Remove aliases from `aliases` that are in `capstone`
 
