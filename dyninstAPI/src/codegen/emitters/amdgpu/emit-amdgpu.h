@@ -213,8 +213,6 @@ public:
 
   bool emitAdjustStackPointer(int index, codeGen &gen);
 
-  bool clobberAllFuncCall(registerSpace *rs, func_instance *callee);
-
   // The additional interfaces
 
   // Emit numNops nops (numNops >= 1 & numNops <=16)

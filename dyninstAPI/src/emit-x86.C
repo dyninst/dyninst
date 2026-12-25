@@ -847,41 +847,6 @@ void EmitterAMD64::emitStoreRelative(Register src, Address offset, Register base
                     gen);
 }
 
-/* Recursive function that goes to where our instrumentation is calling
-   to figure out what registers are clobbered there, and in any function
-   that it calls, to a certain depth ... at which point we clobber everything
-
-   Update-12/06, njr, since we're going to a cached system we are just going to 
-   look at the first level and not do recursive, since we would have to also
-   store and reexamine every call out instead of doing it on the fly like before*/
-bool EmitterAMD64::clobberAllFuncCall( registerSpace *rs,
-                                       func_instance *callee)
-		   
-{
-   if (callee == NULL) return false;
-   
-   if(clobbered_functions.contains(callee)) {
-     return true;
-   }
-   clobbered_functions.insert(callee);
-
-   if (writesFPRs(callee->ifunc())) {
-      for (unsigned i = 0; i < rs->FPRs().size(); i++) {
-         // We might want this to be another flag, actually
-         rs->FPRs()[i]->beenUsed = true;
-      }
-   }
-
-   // Since we are making a call, mark all caller-saved registers
-   // as used (therefore we will save them if they are live)
-   for (int i = 0; i < rs->numGPRs(); i++) {
-      rs->GPRs()[i]->beenUsed = true;
-   }
-   return true;
-}
-
-
-
 static Register amd64_arg_regs[] = {REGNUM_RDI, REGNUM_RSI, REGNUM_RDX, REGNUM_RCX, REGNUM_R8, REGNUM_R9};
 #define AMD64_ARG_REGS (sizeof(amd64_arg_regs) / sizeof(Register))
 Register EmitterAMD64::emitCall(opCode op, codeGen &gen, const std::vector<Dyninst::DyninstAPI::codeGenASTPtr> &operands,

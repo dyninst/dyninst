@@ -492,12 +492,6 @@ bool EmitterAmdgpu::emitAdjustStackPointer(int /* index */, codeGen & /* gen */)
   return false;
 }
 
-bool EmitterAmdgpu::clobberAllFuncCall(registerSpace * /* rs */,
-                                             func_instance * /* callee */) {
-  assert(!"clobberAllFuncCall not implemented yet");
-  return false;
-}
-
 // Additional interfaces
 
 void EmitterAmdgpu::emitNops(unsigned numNops, codeGen &gen) {
