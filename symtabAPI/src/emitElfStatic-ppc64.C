@@ -156,13 +156,10 @@ struct GlobalEntry {
 };
 }
 
-static bool decodeGlobalEntry(Symtab *target, Offset func, GlobalEntry &entry) {
-  Region *reg{target->findEnclosingRegion(func)};
-  if (!reg || !reg->getPtrToRawData()) return false;
-  Offset const off{func - reg->getMemOffset()};
-  if (off + 8 > reg->getDiskSize()) return false;
+// 'code' holds the first 8 bytes of the function at 'func'.
+static bool decodeGlobalEntry(char const *code, Offset func, GlobalEntry &entry) {
   uint32_t insn[2];
-  memcpy(insn, static_cast<char const *>(reg->getPtrToRawData()) + off, sizeof insn);
+  memcpy(insn, code, sizeof insn);
   bool const pcRelative{(insn[0] & 0xffff0000) == 0x3c4c0000};  // addis r2,r12,hi
   bool const absolute{(insn[0] & 0xffff0000) == 0x3c400000};    // lis r2,hi
   bool const setsLow{(insn[1] & 0xffff0000) == 0x38420000};     // addi r2,r2,lo
@@ -173,6 +170,44 @@ static bool decodeGlobalEntry(Symtab *target, Offset func, GlobalEntry &entry) {
   entry.toc = base + static_cast<Offset>(hi * 0x10000 + lo);
   entry.localEntry = func + 8;
   return true;
+}
+
+static bool decodeGlobalEntry(Symtab *target, Offset func, GlobalEntry &entry) {
+  Region *reg{target->findEnclosingRegion(func)};
+  if (!reg || !reg->getPtrToRawData()) return false;
+  Offset const off{func - reg->getMemOffset()};
+  if (off + 8 > reg->getDiskSize()) return false;
+  return decodeGlobalEntry(static_cast<char const *>(reg->getPtrToRawData()) + off,
+                           func, entry);
+}
+
+// Where code that already has r2 set to the callee's TOC enters the target's
+// function at 'func': past the global entry's TOC setup if it has one, else at its
+// start.  Used by stubs, which set r2 themselves, and by calls with r2 set.
+static Offset localEntry(Symtab *target, Offset func) {
+  GlobalEntry entry{};
+  return decodeGlobalEntry(target, func, entry) ? entry.localEntry : func;
+}
+
+// Where a call with r2 already set enters 'callee' at 'func', the branch target
+// (the symbol plus the addend): past the global entry's TOC setup if it has one,
+// else at its start.  A function that never uses the TOC, such as one that only
+// touches a local-exec TLS variable, has no TOC setup.  The code of an added object
+// is in the link map's buffer, which starts at 'globalOffset'.
+static Offset callEntry(Symtab *target, LinkMap const &lmap, Symbol const *callee,
+                        Offset func, Offset globalOffset)
+{
+  if (callee->getSymtab() == target)  {
+    return localEntry(target, func);
+  }
+  GlobalEntry entry{};
+  bool const inBuffer{func >= globalOffset &&
+                      func - globalOffset + 8 <= lmap.allocatedSize};
+  if (inBuffer &&
+      decodeGlobalEntry(lmap.allocatedData + (func - globalOffset), func, entry))  {
+    return entry.localEntry;
+  }
+  return func;
 }
 
 // The TOC pointer that code of the target at 'func' runs with. ELFv1 binaries record
@@ -313,14 +348,20 @@ bool emitElfStatic::archSpecificRelocation(Symtab* targetSymtab, Symtab* srcSymt
 	  relocation = symbolOffset + addend;
 	  break;
 	case R_PPC64_REL24:
-	case R_PPC64_GOT_TPREL16_DS:
 	  relocation_length = 24;
-	  // Skip the last bit, which is 1 representing setting link register
-	  // Skip the second-last bit, which represents relative branch
+	  // The LI field of "bl": bits 2..25 counting from the least significant bit
 	  relocation_pos = 2;
-	  //relocation = (symbolOffset + addend - relOffset)>> 2;
-	  //Relocation R_PPC64_REL24 means R2 is already set up by the caller.
-	  //So, we skip the first two instructions to the local entry
+	  // The caller has r2 set up, so enter past the callee's TOC setup, if any
+	  relocation = callEntry(targetSymtab, lmap, dynsym, symbolOffset + addend,
+	                         globalOffset) - relOffset;
+	  break;
+	case R_PPC64_GOT_TPREL16_DS:
+	  // This is R_PPC64_REL24's old code (a 24-bit branch field entered 8 bytes
+	  // past the symbol), which does not fit this relocation, a DS-form 16-bit
+	  // GOT offset.  Suspect; the static runtime library uses local-exec TLS, so
+	  // it does not come up.
+	  relocation_length = 24;
+	  relocation_pos = 2;
 	  relocation = symbolOffset + addend - relOffset + 8;
 	  break;
 	case R_PPC64_GOT_TPREL16_HA:
@@ -1114,13 +1155,6 @@ Offset emitElfStatic::allocStubRegions(LinkMap &lmap, Offset globalOffset) {
   return relStubOffset;
 }
 
-
-// The stub has already set r2 to the callee's TOC, so it must enter the callee after
-// the global entry's TOC setup.
-static Offset localEntry(Symtab *target, Offset func) {
-  GlobalEntry entry{};
-  return decodeGlobalEntry(target, func, entry) ? entry.localEntry : func;
-}
 
 bool emitElfStatic::handleInterModuleSpecialCase(Symtab *target,
 						 Symtab * /*src*/,
