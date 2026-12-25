@@ -182,6 +182,7 @@ bool emitElfStatic::archSpecificRelocation(Symtab *, Symtab *, char *targetData,
                 break;
             case R_386_TLS_GD: // The address is computed when the GOT is built
             case R_386_GOT32: 
+            case R_386_GOT32X: // GOT32 that a linker may relax; the GOT32 value is always valid
             case R_386_TLS_GOTIE:
                 result = lmap.gotSymbols.find(rel.getDynSym());
                 if( result == lmap.gotSymbols.end() ) {
@@ -456,6 +457,7 @@ bool emitElfStatic::isGOTRelocation(unsigned long relType) {
     if( X86_WIDTH == addressWidth_ ) {
         switch(relType) {
             case R_386_GOT32:
+            case R_386_GOT32X:
             case R_386_TLS_IE:
             case R_386_TLS_GOTIE:
             case R_386_TLS_LDM:
