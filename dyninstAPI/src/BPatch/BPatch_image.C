@@ -632,6 +632,24 @@ bool BPatch_image::findFunction(Dyninst::Address addr,
 }
 
 
+// One name can belong to several variables at one address: SymtabAPI keeps a
+// Variable for each address and size, and versions of a symbol
+// (x@VERS_1, x@@VERS_2) or a declaration and a definition can record
+// different sizes under one name. Of the variables at the first one's address,
+// take the one whose symbol records the largest size: the others are older,
+// shorter versions of it or record no size.
+static int_variable *largestAtFirstAddress(std::vector<int_variable *> const &vars)
+{
+   int_variable *largest = vars[0];
+   for (int_variable *v : vars) {
+      if (v->getAddress() == largest->getAddress() &&
+          v->ivar()->svar()->getSize() > largest->ivar()->svar()->getSize()) {
+         largest = v;
+      }
+   }
+   return largest;
+}
+
 /*
  * BPatch_image::findVariable
  *
@@ -658,7 +676,7 @@ BPatch_variableExpr *BPatch_image::findVariable(const char *name,
     for (unsigned i=0; i<as.size(); i++) {
       (void)as[i]->findVarsByAll(name, vars);
        if (vars.size()) {
-          var = vars[0];
+          var = largestAtFirstAddress(vars);
           break;
        }
     }
@@ -668,7 +686,7 @@ BPatch_variableExpr *BPatch_image::findVariable(const char *name,
        for (unsigned i=0; i<as.size(); i++) {
 	 (void)as[i]->findVarsByAll(under_name, vars);
           if (vars.size()) {
-             var = vars[0];
+             var = largestAtFirstAddress(vars);
              break;
           }
        }
@@ -681,7 +699,7 @@ BPatch_variableExpr *BPatch_image::findVariable(const char *name,
           string prefix_name = defaultNamespacePref + string(".") + string(name);
           (void)as[i]->findVarsByAll(prefix_name, vars);
           if (vars.size()) {
-             var = vars[0];
+             var = largestAtFirstAddress(vars);
              break;
           }
        }
