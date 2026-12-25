@@ -1,6 +1,7 @@
 # The compiler warning flags: the flags of the warning levels up to the one chosen, see
 # DyninstWarningLevels.cmake, and any the project adds.  The ones the C and C++
 # compilers accept become SUPPORTED_C_WARNING_FLAGS and SUPPORTED_CXX_WARNING_FLAGS.
+# The functions at the end add them to a target.
 #
 # A project can set, before including this module:
 #
@@ -153,3 +154,49 @@ endif()
 
 message(STATUS "Using C warning flags: ${SUPPORTED_C_WARNING_FLAGS}")
 message(STATUS "Using CXX warning flags: ${SUPPORTED_CXX_WARNING_FLAGS}")
+
+# dyninst_target_warning_flags(<target>)
+#   Add the warning flags to a target: SUPPORTED_C_WARNING_FLAGS to its C
+#   sources and SUPPORTED_CXX_WARNING_FLAGS to its C++ sources, as PRIVATE
+#   options, so they do not pass to the targets that link with it.
+#
+# dyninst_add_executable(<name> <add_executable arguments>...)
+# dyninst_add_library(<name> <add_library arguments>...)
+#   add_executable or add_library, then dyninst_target_warning_flags.  An
+#   IMPORTED, ALIAS or INTERFACE library compiles nothing, so it gets none.
+function(dyninst_target_warning_flags _target)
+  target_compile_options(
+    ${_target}
+    PRIVATE
+      "$<$<COMPILE_LANGUAGE:C>:${SUPPORTED_C_WARNING_FLAGS}>"
+      "$<$<COMPILE_LANGUAGE:CXX>:${SUPPORTED_CXX_WARNING_FLAGS}>"
+  )
+endfunction()
+
+# Whether a target compiles sources of its own
+function(_dyninst_compiles_sources _target _result)
+  get_target_property(_imported ${_target} IMPORTED)
+  get_target_property(_aliased ${_target} ALIASED_TARGET)
+  get_target_property(_type ${_target} TYPE)
+  if(_imported OR _aliased OR _type STREQUAL "INTERFACE_LIBRARY")
+    set(${_result} FALSE PARENT_SCOPE)
+  else()
+    set(${_result} TRUE PARENT_SCOPE)
+  endif()
+endfunction()
+
+function(dyninst_add_executable _target)
+  add_executable(${_target} ${ARGN})
+  _dyninst_compiles_sources(${_target} _compiles)
+  if(_compiles)
+    dyninst_target_warning_flags(${_target})
+  endif()
+endfunction()
+
+function(dyninst_add_library _target)
+  add_library(${_target} ${ARGN})
+  _dyninst_compiles_sources(${_target} _compiles)
+  if(_compiles)
+    dyninst_target_warning_flags(${_target})
+  endif()
+endfunction()

@@ -353,11 +353,23 @@ keeps its place among the other messages.
 accept. It sets `SUPPORTED_C_WARNING_FLAGS` and `SUPPORTED_CXX_WARNING_FLAGS`
 to them, and the configure output shows both lists.
 
-It does not apply them. `dyninst_add_test` compiles every test with the C++
-list; any other target adds them itself:
+`dyninst_add_test` compiles every test with the C++ list. For other
+targets, the module has three functions that add the C list to C sources
+and the C++ list to C++ sources, as PRIVATE options:
+
+| Function | Does |
+| :--- | :--- |
+| `dyninst_add_executable(<name> ...)` | `add_executable`, then adds the flags |
+| `dyninst_add_library(<name> ...)` | `add_library`, then adds the flags |
+| `dyninst_target_warning_flags(<target>)` | adds the flags to a target |
+
+The first two take the same arguments as `add_executable` and
+`add_library`. An IMPORTED, ALIAS or INTERFACE target compiles nothing, so
+they add no flags to it:
 
 ```cmake
-target_compile_options(mytool PRIVATE ${SUPPORTED_CXX_WARNING_FLAGS})
+dyninst_add_executable(mytool main.cpp util.c)
+dyninst_add_library(mylib SHARED lib.cpp)
 ```
 
 ### Warning levels
