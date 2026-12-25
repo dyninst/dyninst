@@ -39,7 +39,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "codegen/emitters/amdgpu/gfx908/amdgpu-gfx908-details.h"
+#include "Architecture.h"
 #include "dyninstAPI/src/emitter.h"
 
 class codeGen;
@@ -48,12 +48,10 @@ class registerSpace;
 
 class baseTramp;
 
-// The scalar opcodes the architecture-common emitter emits, as (format, mnemonic) pairs. This one list
-// drives both the AmdgpuOp enum and every per-gen EmitterAmdgpu<Gen>::opcode() switch, so the opcode set
-// lives in exactly one place. The concrete value for each (format, mnemonic) comes from that gen's
-// GENERATED amdgpu_<gen>::op::<FORMAT>::<MNEMONIC> constant (AMDGEN), never a hand-written table -- a gen
-// whose generated header lacks one of these fails to compile its subclass (the loud failure we want).
-// (format, mnemonic) is the key because a mnemonic alone is not unique across formats.
+// The opcodes the emitter uses, as (format, mnemonic) pairs; a mnemonic alone is not unique across
+// formats. This list makes the AmdgpuOp enum and each generation's opcode table (emit-amdgpu-gens.C),
+// whose values are the generated amdgpu_<gen>::op::<format>::<mnemonic> constants. A generation whose
+// generated header lacks one of these opcodes fails to compile.
 #define DYNINST_AMDGPU_OPS(X)                                                                     \
   X(ENC_SOP1, S_MOV_B32) X(ENC_SOP1, S_GETPC_B64) X(ENC_SOP1, S_SETPC_B64) X(ENC_SOP2, S_ADD_I32) \
   X(ENC_SOP2, S_SUB_I32) X(ENC_SOP2, S_MUL_I32) X(ENC_SOP2, S_AND_B32) X(ENC_SOP2, S_OR_B32)      \
@@ -69,9 +67,8 @@ class baseTramp;
   X(ENC_SMEM, S_ATOMIC_SUB) X(ENC_SOPP, S_WAITCNT) X(ENC_SOPP, S_NOP) X(ENC_SOPP, S_ENDPGM)       \
   X(ENC_SOPP, S_BRANCH) X(ENC_SOPP, S_CBRANCH_SCC0) X(ENC_SOPP, S_CBRANCH_SCC1)
 
-// Gen-neutral opcode identity. The base emitter names opcodes through this enum; each per-gen subclass
-// maps it to that gen's generated value via opcode() (below). Mnemonics in the base set are unique, so
-// the enumerator is the bare mnemonic.
+// An opcode, independent of the generation. The emitter names opcodes through this enum, and
+// toOpCode() gives the instrumented generation's value. Each enumerator is the bare mnemonic.
 enum class AmdgpuOp : uint16_t {
 #define DYNINST_AMDGPU_OP_ENUMERATOR(fmt, name) name,
   DYNINST_AMDGPU_OPS(DYNINST_AMDGPU_OP_ENUMERATOR)
@@ -280,40 +277,29 @@ public:
   void emitAtomicSub(Register baseAddrReg, Register src0, codeGen &gen);
 
 
-public:
-  // ---- per-gen hooks: the ONLY things a concrete gen subclass supplies ----
-  // These are also the public low-level emission surface for OPEN-CODED emitters that live outside the
-  // class hierarchy (the kernel scratch-entry prologue, the inter-module call): such code holds an
-  // EmitterAmdgpu* for the instrumented object and open-codes instructions via these packers + toOpCode,
-  // so each gen gets its own encodings through the one runtime-selected emitter. Named emit* methods
-  // (above) remain the convenience API for fixed sequences.
-  // The gen's ENC-typed instruction packers (pack via that gen's <arch>::detail tables). Thin, sed-able.
+protected:
+  // The instruction packers and opcode values of one generation, which emit-amdgpu-gens.C supplies
+  // from that generation's generated tables. Operands are raw operand codes.
   virtual void rawSop1(unsigned opcode, Dyninst::Register dest, Dyninst::Register src0, bool hasLiteral,
                        uint32_t literal, codeGen &gen) = 0;
-  virtual void rawSop2(unsigned opcode, Dyninst::Register dest, Dyninst::Register src1,
-                       Dyninst::Register src0, codeGen &gen) = 0;
-  virtual void rawSop2WithSrc1Literal(unsigned opcode, Dyninst::Register dest, Dyninst::Register src0,
+  virtual void rawSop2(unsigned opcode, Dyninst::Register dest, Dyninst::Register ssrc0,
+                       Dyninst::Register ssrc1, codeGen &gen) = 0;
+  virtual void rawSop2WithSrc1Literal(unsigned opcode, Dyninst::Register dest, Dyninst::Register ssrc0,
                                       uint32_t literal, codeGen &gen) = 0;
   virtual void rawSopK(unsigned opcode, Dyninst::Register dest, int16_t simm16, codeGen &gen) = 0;
-  virtual void rawSopC(unsigned opcode, Dyninst::Register src0, Dyninst::Register src1, codeGen &gen) = 0;
+  virtual void rawSopC(unsigned opcode, Dyninst::Register ssrc0, Dyninst::Register ssrc1, codeGen &gen) = 0;
   virtual void rawSopP(unsigned opcode, int16_t simm16, codeGen &gen) = 0;
   virtual void rawSmem(unsigned opcode, uint64_t sdata, uint64_t sbase, uint64_t offset, codeGen &gen) = 0;
-  // Resolve a gen-neutral AmdgpuOp to THIS gen's ISA opcode value, from the gen's generated
-  // amdgpu_<gen>::op::<FORMAT>::<MNEMONIC> constants. Per-gen for the same reason as the packers: each
-  // subclass names only its own gen's namespace. The base never names a gen. (Named toOpCode, not opcode,
-  // so it does not collide with the pervasive `unsigned opcode` parameters/locals in the emit* bodies.)
+  // The generation's value of `op`. (Not named opcode, which the emit* bodies use for their parameters.)
   virtual uint16_t toOpCode(AmdgpuOp op) const = 0;
 
 private:
-
-  // Inter-module address resolution (GOT/relocation). public so the open-coded call emitter can
-  // resolve an external callee's address through the runtime-selected emitter.
   Address getInterModuleFuncAddr(func_instance *func, codeGen& gen) /* override */;
   Address getInterModuleVarAddr(const image_variable *var, codeGen& gen) /* override */;
 };
 
-// The concrete per-gen emitters (EmitterAmdgpuGfx908, ...) subclass EmitterAmdgpu and live under
-// amdgpu/<gen>/ (e.g. amdgpu/gfx908/emit-amdgpu-gfx908.h). Include that header where a gen is constructed.
+// The emitter of AMDGPU generation `arch`, or null if none is built for it (emit-amdgpu-gens.C).
+EmitterAmdgpu *amdgpuEmitter(Dyninst::Architecture arch);
 
 // Resolve the AMDGPU emitter for the object a PatchAPI point belongs to: point back the instrumented
 // object's architecture (gfx908/gfx940/...) by installing its emitter on `gen` via setAddrSpace, then

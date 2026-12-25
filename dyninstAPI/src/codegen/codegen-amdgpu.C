@@ -147,8 +147,8 @@ bool insnCodeGen::modifyJcc(Dyninst::Address target, NS_amdgpu::instruction &ins
   assert(insn.size() == 4 && "Conditional branch on AMDGPU must be 4 bytes long");
   uint32_t rawInst = insn.asInt();
 
-  // This is a SOPP instruction, so simply set the the SIMM16 field appropriately.
-  Dyninst::amdgpu_gfx908::setSImm16SopP(1, rawInst); // GPU does (1)*4 + 4 and computes target = X+8 i.e B
+  // This is a SOPP instruction, whose low 16 bits are SIMM16 in every gfx9 generation.
+  rawInst = (rawInst & ~0xFFFFu) | 1u; // GPU does (1)*4 + 4 and computes target = X+8 i.e B
 
   // Now copy this at the end of the codegen buffer
   gen.copy((void *)&rawInst, sizeof rawInst);

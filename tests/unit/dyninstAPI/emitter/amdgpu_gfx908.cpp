@@ -1,6 +1,6 @@
 #include "Architecture.h"
 #include "dyninstAPI/src/binaryEdit.h"
-#include "dyninstAPI/src/codegen/emitters/amdgpu/gfx908/emit-amdgpu-gfx908.h"
+#include "dyninstAPI/src/codegen/emitters/amdgpu/emit-amdgpu.h"
 #include "registerSpace/registerSpace.h"
 #include "registerSpace/RegisterConversion.h"
 #include "registers/MachRegister.h"
@@ -25,15 +25,13 @@ int main() {
   constexpr auto buffer_size = 128;
 
   codeGen gen(buffer_size);
-  // This is a byte-golden unit test of the gfx908 emitter: construct it directly rather than via
-  // AddressSpace::getEmitter(), which now selects the concrete per-gen emitter by getArch(). A synthetic
-  // empty BinaryEdit has no architecture (getArch() asserts); production always has the loaded object by
-  // codegen time, so the runtime factory is exercised by the GPU instrumentation tests instead.
-  static EmitterAmdgpuGfx908 gfx908Emitter;
-  gen.setCodeEmitter(&gfx908Emitter);
+  // Use the gfx908 emitter directly: AddressSpace::getEmitter() picks it by the loaded object's
+  // architecture, and this test loads no object.
+  EmitterAmdgpu *const gfx908Emitter = amdgpuEmitter(arch);
+  gen.setCodeEmitter(gfx908Emitter);
   gen.setRegisterSpace(rs);
 
-  auto *emitter = &gfx908Emitter;
+  auto *emitter = gfx908Emitter;
 
   bool failed = false;
 

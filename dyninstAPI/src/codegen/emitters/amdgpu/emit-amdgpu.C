@@ -59,7 +59,6 @@ unsigned EmitterAmdgpu::emitIf(Register expr_reg, Register target, Dyninst::Dyni
   return setPcInstOffset;
 }
 
-// EmitterAmdgpuGfx908 implementation
 void EmitterAmdgpu::emitOp(unsigned opcode, Register dest, Register src1, Register src2,
                                  codeGen &gen) {
   // TODO: We eventually want to get rid of this assert and generate code based on operand kind.
@@ -536,7 +535,7 @@ void EmitterAmdgpu::emitShortJump(int16_t wordOffset, codeGen &gen) {
   rawSopP(toOpCode(AmdgpuOp::S_BRANCH), /* simm16 = */ wordOffset, gen);
 }
 
-// For this we need reg, reg+1, reg+2, reg+3.
+// Uses two SGPR pairs: pcPair for the PC and diffPair for the distance.
 void EmitterAmdgpu::emitLongJump(Register pcPair, Register diffPair, uint64_t fromAddress,
                                        uint64_t toAddress, codeGen &gen) {
   // s_getpc_b64 will give us beginning of next instruction.
@@ -593,11 +592,9 @@ void EmitterAmdgpu::emitAtomicSub(Register baseAddrReg, Register src0, codeGen &
 }
 
 // ===== end EmitterAmdgpu (arch-common) implementation =====
-// The gfx908 concrete subclass (EmitterAmdgpuGfx908) and its per-gen packers live in
-// amdgpu/gfx908/emit-amdgpu-gfx908.{h,C}.
 
 // Install the instrumented object's arch-correct emitter on `gen` and hand it back. setAddrSpace routes
-// through AddressSpace::getEmitter(), which picks the gen's EmitterAmdgpu subclass at runtime.
+// through AddressSpace::getEmitter(), which picks the emitter of the object's generation.
 EmitterAmdgpu* getAmdgpuEmitter(codeGen& gen, Dyninst::PatchAPI::Point* point) {
   // Use point->obj(), which resolves the object for function, block and edge points alike.
   // A FuncEntry point (where the prologue is inserted) is built function-only, so its block()

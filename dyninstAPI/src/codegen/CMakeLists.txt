@@ -82,14 +82,8 @@ elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
     codegen-amdgpu.h
     emitters/amdgpu/emit-amdgpu.h
     emitters/amdgpu/amdgpu-encode.hpp
-    emitters/amdgpu/gfx908/emit-amdgpu-gfx908.h
-    emitters/amdgpu/gfx908/amdgpu-gfx908-details.h
     emitters/amdgpu/gfx908/amdgpu-gfx908-encoding.h
-    emitters/amdgpu/gfx90a/emit-amdgpu-gfx90a.h
-    emitters/amdgpu/gfx90a/amdgpu-gfx90a-details.h
     emitters/amdgpu/gfx90a/amdgpu-gfx90a-encoding.h
-    emitters/amdgpu/gfx940/emit-amdgpu-gfx940.h
-    emitters/amdgpu/gfx940/amdgpu-gfx940-details.h
     emitters/amdgpu/gfx940/amdgpu-gfx940-encoding.h
     emitters/amdgpu/gfx950/amdgpu-gfx950-encoding.h
   )
@@ -98,13 +92,7 @@ elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
     APPEND _sources
     codegen-amdgpu.C
     emitters/amdgpu/emit-amdgpu.C
-    emitters/amdgpu/gfx908/emit-amdgpu-gfx908.C
-    emitters/amdgpu/gfx908/amdgpu-gfx908-details.C
-    # Additional codegen gens compiled alongside for runtime emitter selection (getEmitter() by object arch).
-    emitters/amdgpu/gfx90a/emit-amdgpu-gfx90a.C
-    emitters/amdgpu/gfx90a/amdgpu-gfx90a-details.C
-    emitters/amdgpu/gfx940/emit-amdgpu-gfx940.C
-    emitters/amdgpu/gfx940/amdgpu-gfx940-details.C
+    emitters/amdgpu/emit-amdgpu-gens.C
   )
 endif()
 
