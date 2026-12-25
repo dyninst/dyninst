@@ -811,13 +811,12 @@ void registerSlot::debugPrint(const char *prefix) {
     if (!dyn_debug_regalloc) return;
 
 	if (prefix) fprintf(stderr, "%s", prefix);
-	fprintf(stderr, "Num: %u, name %s, type %s, refCount %d, liveState %s, beenUsed %d, initialState %s, offLimits %d, keptValue %d\n",
+	fprintf(stderr, "Num: %u, name %s, type %s, refCount %d, liveState %s, initialState %s, offLimits %d, keptValue %d\n",
                 number,
                 name.c_str(),
                 (type == GPR) ? "GPR" : ((type == FPR) ? "FPR" : "SPR"),
                 refCount,
                 (liveState == live ) ? "live" : ((liveState == spilled) ? "spilled" : "dead"),
-                beenUsed,
                 (initialState == deadAlways) ? "always dead" : ((initialState == deadABI) ? "ABI dead" : "always live"),
                 offLimits,
                 keptValue);
