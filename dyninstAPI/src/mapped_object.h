@@ -311,6 +311,10 @@ public:
     // more than once for a function.
     void linkPowerPreamble(parse_func *f);
 
+    // ppc64 only; does nothing elsewhere.  Links the entry pairs the image
+    // found during on-demand parses.
+    void linkPendingPowerPreambles();
+
     int_variable *findVariable(image_variable *img_var);
 
     block_instance *findBlock(ParseAPI::Block *);
@@ -351,6 +355,9 @@ public:
 
     Address   dataBase_; // Where the data starts...
     Address   tocBase;
+
+    // How many of image::powerPairedFuncs this object has linked.
+    size_t powerPairedLinked_;
 
     void set_short_name();
 

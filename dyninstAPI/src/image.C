@@ -1160,8 +1160,77 @@ parse_func *image::parseExcludedFunction(SymtabAPI::Function *symFunc)
    parse_func *ret{findParseFunc(symFunc)};
    if (obj_->cs()->getArch() == Arch_ppc64)  {
       checkPowerPreamble(ret, nullptr);
+      parsePowerGlobalEntries();
    }
    return ret;
+}
+
+
+// Whether the two instructions ELFv2 puts at a global entry point are at
+// addr.  They are read from the image, since this entry isn't parsed yet.
+// The encodings are CheckForPowerPreamble's: addis r2,r12 in a library or
+// lis r2 in an executable, then addi r2,r2.
+bool image::powerPreambleAt(Address addr) const
+{
+   if (!cs_->isValidAddress(addr) || !cs_->isValidAddress(addr + 4))  {
+      return false;
+   }
+   const void *p{cs_->getPtrToInstruction(addr)};
+   if (p == nullptr)  {
+      return false;
+   }
+
+   const uint32_t *w{static_cast<const uint32_t *>(p)};
+   uint32_t p1{w[0] >> 16};
+   uint32_t p2{w[1] >> 16};
+   return (p1 == 0x3c4c || p1 == 0x3c40) && p2 == 0x3842;
+}
+
+
+void image::notePowerGlobalEntry(SymtabAPI::Function *gep)
+{
+   if (gep == nullptr || !powerPreambleAt(gep->getOffset()))  {
+      return;
+   }
+   if (notedPowerGlobalEntries_.insert(gep->getOffset()).second)  {
+      pendingPowerGlobalEntries_.push_back(gep);
+   }
+}
+
+
+// A call inside the object goes to the callee's local entry, which has no
+// symbol in ELFv2.  So an on-demand parse makes a nameless function there, not
+// linked to the global entry 8 bytes earlier.  A full parse starts at the
+// global entry, so the local entry is a block inside it, and
+// checkPowerPreamble links the two.
+//
+// To get the same result, parse each global entry noted during the parse and
+// link it.  Parsing one can note more, so this loops until the list is empty;
+// notePowerGlobalEntry never adds an offset twice.
+void image::parsePowerGlobalEntries()
+{
+   while (!pendingPowerGlobalEntries_.empty())  {
+      SymtabAPI::Function *gep{pendingPowerGlobalEntries_.back()};
+      pendingPowerGlobalEntries_.pop_back();
+
+      if (findParseFunc(gep) == nullptr)  {
+         parsing_printf("[%s:%d] on-demand parse of global entry %s in %s\n",
+                        FILE__, __LINE__, gep->getName().c_str(),
+                        file().c_str());
+         bool const recursive{true};
+         obj_->parse(gep->getOffset(), recursive);
+      }
+      parse_func *gepFunc{findParseFunc(gep)};
+      checkPowerPreamble(gepFunc, nullptr);
+
+      // The mapped_object must also link the two func_instances, which is what
+      // BPatch_point::getCalledFunction reports.  It does that for functions
+      // looked up by name, but nobody looks up the callee of a call inside an
+      // excluded object, so list the pair for it here.
+      if (gepFunc != nullptr && gepFunc->getNoPowerPreambleFunc() != nullptr)  {
+         powerPairedFuncs_.push_back(gepFunc);
+      }
+   }
 }
 
 

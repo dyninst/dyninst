@@ -292,6 +292,20 @@ class image : public codeRange {
    void addParseFunc(Dyninst::SymtabAPI::Function *symFunc, parse_func *func);
    void checkPowerPreamble(parse_func *funct,
                            const std::map<uint64_t, parse_func *> *overlaps);
+
+   // Note a global entry point the parse reached only through its local
+   // entry.  Ignored unless the ELFv2 preamble is there.  See
+   // parsePowerGlobalEntries.
+   void notePowerGlobalEntry(Dyninst::SymtabAPI::Function *gep);
+
+   // The functions parsePowerGlobalEntries linked, in order.  Each
+   // mapped_object links the matching func_instances.  One image can serve
+   // several mapped objects, so the list only grows and each one keeps its
+   // own position in it.
+   const vector<parse_func *> &powerPairedFuncs() const
+   {
+      return powerPairedFuncs_;
+   }
    bool isParsed() { return parseState_ == analyzed; }
    parse_func* addFunction(Address functionEntryAddr, const char *name=NULL);
 
@@ -335,6 +349,9 @@ class image : public codeRange {
    /*********************************************************************/
    // Find a function that begins at a particular address
    parse_func *findFuncByEntry(const Address &entry);
+
+   void parsePowerGlobalEntries();
+   bool powerPreambleAt(Address addr) const;
    // Code sharing allows multiple functions to overlap a given point
    int findFuncs(const Address offset, set<ParseAPI::Function *> & funcs);
    // Find the basic blocks that overlap the given address
@@ -515,6 +532,15 @@ class image : public codeRange {
    // Excluded from analysis: no CFG was built.  A function is parsed when
    // it is looked up by name.
    bool analysisExcluded_;
+
+   // Global entry points an on-demand parse reached through a call to the
+   // local entry, and the offsets already noted.  parsePowerGlobalEntries
+   // empties the list after the parse.
+   vector<Dyninst::SymtabAPI::Function *> pendingPowerGlobalEntries_;
+   std::set<Address> notedPowerGlobalEntries_;
+
+   // Global entries linked to their local entry, for powerPairedFuncs.
+   vector<parse_func *> powerPairedFuncs_;
    bool parseGaps_;
    BPatch_hybridMode mode_;
    Dyninst::Architecture arch;
