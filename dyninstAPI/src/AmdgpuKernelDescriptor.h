@@ -309,6 +309,17 @@ public:
   // Architected flat scratch: the hardware sets FLAT_SCRATCH for each wave, so the kernel is given no
   // flat_scratch_init SGPRs (FeatureArchitectedFlatScratch).
   bool supportsArchitectedFlatScratch() const;
+  // The work-item IDs arrive packed in v0 (x in bits 9:0, y in 19:10, z in 29:20) instead of in v0, v1
+  // and v2 (FeaturePackedTID).
+  bool usesPackedWorkitemId() const;
+  // 64 lanes per wave: the kernel does not enable wave32.
+  bool isWave64() const;
+  // The unit of COMPUTE_PGM_RSRC1.GRANULATED_WORKITEM_VGPR_COUNT: the kernel is given
+  // (GRANULATED_WORKITEM_VGPR_COUNT + 1) * vgprEncodingGranule() VGPRs (getVGPREncodingGranule).
+  uint32_t vgprEncodingGranule() const;
+
+  // The ELF machine (EF_AMDGPU_MACH_*) this descriptor was read for.
+  unsigned getAmdgpuMach() const { return amdgpuMach; }
 
 private:
   void dumpCOMPUTE_PGM_RSRC3(std::ostream &os) const;

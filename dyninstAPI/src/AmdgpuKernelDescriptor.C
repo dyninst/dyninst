@@ -665,10 +665,24 @@ void AmdgpuKernelDescriptor::setKernelCodeProperty_UsesDynamicStack(bool value) 
       INSERT_FIELD_16(kdRepr.kernel_code_properties, value, KERNEL_CODE_PROPERTY_USES_DYNAMIC_STACK);
 }
 
-// The gfx11 and gfx12 parts have architected flat scratch as well; this covers the ones isGfx11()
-// knows.
+// The gfx11 and gfx12 parts have architected flat scratch and packed work-item IDs as well; these
+// predicates cover the ones isGfx11() knows.
 bool AmdgpuKernelDescriptor::supportsArchitectedFlatScratch() const {
   return hasGfx940Insts() || isGfx11();
+}
+
+bool AmdgpuKernelDescriptor::usesPackedWorkitemId() const {
+  return amdgpuMach == EF_AMDGPU_MACH_AMDGCN_GFX90A || hasGfx940Insts() || isGfx11();
+}
+
+bool AmdgpuKernelDescriptor::isWave64() const { return !getKernelCodeProperty_EnableWavefrontSize32(); }
+
+// 8 on the targets with gfx90a instructions (gfx90a and the gfx940 family), else 8 for wave32 and 4 for
+// wave64.
+uint32_t AmdgpuKernelDescriptor::vgprEncodingGranule() const {
+  if (amdgpuMach == EF_AMDGPU_MACH_AMDGCN_GFX90A || hasGfx940Insts())
+    return 8;
+  return isWave64() ? 4 : 8;
 }
 
 //
