@@ -519,10 +519,14 @@ void BoundFact::KillFact(const AST::Ptr ast, bool isConditionalJump) {
 
 // Whether every relation of a is also in b.
 static bool RelationsIn(const vector<BoundFact::Relation*> &a, const vector<BoundFact::Relation*> &b) {
-    for (auto ait = a.begin(); ait != a.end(); ++ait) {
+    for (const auto *ra : a) {
         bool found = false;
-        for (auto bit = b.begin(); bit != b.end() && !found; ++bit)
-            found = !(**ait != **bit);
+        for (const auto *rb : b) {
+            if (!(*ra != *rb)) {
+                found = true;
+                break;
+            }
+        }
         if (!found) return false;
     }
     return true;
@@ -543,11 +547,11 @@ bool BoundFact::operator != (const BoundFact &bf) const {
         if (bit == bf.aliasMap.end()) return true;
         if (!(*(ait->second) == *(bit->second))) return true;
     }
-    for (auto fit = fact.begin(); fit != fact.end(); ++fit) {
+    for (const auto &f : fact) {
         auto bit = bf.fact.begin();
-        while (bit != bf.fact.end() && !(*(fit->first) == *(bit->first))) ++bit;
+        while (bit != bf.fact.end() && !(*(f.first) == *(bit->first))) ++bit;
         if (bit == bf.fact.end()) return true;
-        if (*(fit->second) != *(bit->second)) return true;
+        if (*(f.second) != *(bit->second)) return true;
     }
     return false;
 }

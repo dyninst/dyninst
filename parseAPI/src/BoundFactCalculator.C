@@ -199,9 +199,9 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	// visit them in address order so that the result does not
 	// depend on where the nodes were allocated
 	std::sort(curNodes.begin(), curNodes.end(), SliceNodeOrder);
-	for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
-	    workingList.push(*nit);
-	    inQueue.insert(*nit);
+	for (const auto &n : curNodes) {
+	    workingList.push(n);
+	    inQueue.insert(n);
 	}
 	bool stillChanging = false;
 
@@ -225,7 +225,7 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 	    SliceNode::Ptr node = boost::static_pointer_cast<SliceNode>(curNode);
 	    ++inQueueLimit[curNode];
 	    BoundFact* oldFactIn = GetBoundFactIn(curNode);
-	    bool allPredsCalculated;
+	    bool allPredsCalculated{false};
 	    if (inQueueLimit[curNode] > IN_QUEUE_LIMIT) {
 	        // The node is not calculated again. If its facts do not
 	        // cover what its predecessors give now, the facts of this
@@ -299,9 +299,9 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
 		    if (inQueue.find(*nbegin) == inQueue.end() && analysisOrder[*nbegin] == curOrder)
 		        succs.push_back(*nbegin);
 		std::sort(succs.begin(), succs.end(), SliceNodeOrder);
-		for (auto sit = succs.begin(); sit != succs.end(); ++sit) {
-		    workingList.push(*sit);
-		    inQueue.insert(*sit);
+		for (const auto &succ : succs) {
+		    workingList.push(succ);
+		    inQueue.insert(succ);
 		}
 	    } else {
 	        if (newFactIn != NULL) delete newFactIn;
@@ -311,9 +311,9 @@ bool BoundFactsCalculator::CalculateBoundedFacts() {
         }
 	if (stillChanging && !widen) {
 	    parsing_printf("Analyze SCC %d again with widening\n", curOrder);
-	    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
-	        inQueueLimit.erase(*nit);
-	        changes.erase(*nit);
+	    for (const auto &n : curNodes) {
+	        inQueueLimit.erase(n);
+	        changes.erase(n);
 	    }
 	    ClearFacts(curNodes);
 	    widen = true;
@@ -362,8 +362,7 @@ BoundFact* BoundFactsCalculator::Meet(Node::Ptr curNode, bool &allPredsCalculate
     allPredsCalculated = true;
 
     bool first = true;
-    for (auto eit = inEdges.begin(); eit != inEdges.end(); ++eit) {
-        TypedSliceEdge::Ptr edge = *eit;
+    for (const auto &edge : inEdges) {
 	SliceNode::Ptr srcNode = boost::static_pointer_cast<SliceNode>(edge->source());
 	BoundFact *prevFact = GetBoundFactOut(srcNode);
 	bool newCopy = false;
@@ -679,11 +678,11 @@ bool BoundFactsCalculator::WidenInterval(const AST::Ptr &var, const StridedInter
     bool growLow = newSI.low < oldSI.low;
     int64_t high = newSI.high, low = newSI.low;
     bool foundHigh = false, foundLow = false;
-    for (auto cit = comparedConstants.begin(); cit != comparedConstants.end(); ++cit) {
-        if (!(*(cit->first) == *var)) continue;
+    for (const auto &cc : comparedConstants) {
+        if (!(*(cc.first) == *var)) continue;
         for (int64_t d = -1; d <= 1; ++d) {
             int64_t t;
-            if (__builtin_mul_overflow(d, s, &t) || __builtin_add_overflow(cit->second, t, &t)) continue;
+            if (__builtin_mul_overflow(d, s, &t) || __builtin_add_overflow(cc.second, t, &t)) continue;
             if (growHigh && t >= newSI.high && (t - newSI.low) % s == 0 && (!foundHigh || t < high)) {
                 high = t;
                 foundHigh = true;
@@ -716,13 +715,13 @@ void BoundFactsCalculator::Widen(BoundFact &oldFact, BoundFact &newFact) {
 }
 
 void BoundFactsCalculator::ClearFacts(const vector<Node::Ptr> &curNodes) {
-    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
-        auto fit = boundFactsIn.find(*nit);
+    for (const auto &n : curNodes) {
+        auto fit = boundFactsIn.find(n);
         if (fit != boundFactsIn.end()) {
             delete fit->second;
             boundFactsIn.erase(fit);
         }
-        fit = boundFactsOut.find(*nit);
+        fit = boundFactsOut.find(n);
         if (fit != boundFactsOut.end()) {
             delete fit->second;
             boundFactsOut.erase(fit);
@@ -735,8 +734,7 @@ void BoundFactsCalculator::SetSCCToUnknown(const vector<Node::Ptr> &curNodes) {
     // Every node of the SCC is reachable from every other one, so no node
     // can keep a bound from it: each node gets no fact on its input, and
     // its output is what its own instruction gives from that.
-    for (auto nit = curNodes.begin(); nit != curNodes.end(); ++nit) {
-        Node::Ptr curNode = *nit;
+    for (const auto &curNode : curNodes) {
         if (boundFactsIn.find(curNode) != boundFactsIn.end() && boundFactsIn[curNode] != NULL)
             delete boundFactsIn[curNode];
         boundFactsIn[curNode] = new BoundFact();

@@ -21,7 +21,6 @@ int main(int argc, char **argv) {
   }
   pa::SymtabCodeSource scs{argv[1]};
   pa::CodeObject co{&scs};
-  co.parse();
 
   int bad{0};
   for (int i = 2; i < argc; ++i) {
