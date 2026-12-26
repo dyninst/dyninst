@@ -300,6 +300,15 @@ public:
   bool isGfx10() const;
   bool isGfx10Plus() const;
   bool isGfx11() const;
+  // gfx940, gfx941, gfx942, gfx950 and gfx9-4-generic: the targets with LLVM's FeatureGFX940Insts.
+  bool hasGfx940Insts() const;
+
+  // How the hardware sets up a kernel of this architecture, as LLVM models it
+  // (llvm/lib/Target/AMDGPU/AMDGPU.td, AMDGPUUsage "Initial Kernel Execution State").
+  //
+  // Architected flat scratch: the hardware sets FLAT_SCRATCH for each wave, so the kernel is given no
+  // flat_scratch_init SGPRs (FeatureArchitectedFlatScratch).
+  bool supportsArchitectedFlatScratch() const;
 
 private:
   void dumpCOMPUTE_PGM_RSRC3(std::ostream &os) const;
@@ -311,8 +320,6 @@ private:
   void dumpCOMPUTE_PGM_RSRC2(std::ostream &os) const;
 
   void dumpKernelCodeProperties(std::ostream &os) const;
-
-  bool supportsArchitectedFlatScratch() const;
 
   std::string name;
 
