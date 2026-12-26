@@ -52,8 +52,8 @@ set(
 )
 
 if(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
-  list(APPEND _headers amdgpu-prologue-epilogue.h)
-  list(APPEND _sources amdgpu-prologue-epilogue.C)
+  list(APPEND _headers AmdgpuTraceData.h amdgpu-prologue-epilogue.h)
+  list(APPEND _sources AmdgpuTraceData.C amdgpu-prologue-epilogue.C)
 endif()
 
 dyninst_library(

@@ -591,6 +591,10 @@ void EmitterAmdgpu::emitAtomicSub(Register baseAddrReg, Register src0, codeGen &
            (baseAddrReg >> 1), /* offset = */ 0, gen);
 }
 
+void EmitterAmdgpu::emitTTraceData(codeGen &gen) {
+  rawSopP(toOpCode(AmdgpuOp::S_TTRACEDATA), /* simm16 = */ 0, gen);
+}
+
 // ===== end EmitterAmdgpu (arch-common) implementation =====
 
 // Install the instrumented object's arch-correct emitter on `gen` and hand it back. setAddrSpace routes
