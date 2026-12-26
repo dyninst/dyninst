@@ -55,7 +55,8 @@ class baseTramp;
 #define DYNINST_AMDGPU_OPS(X)                                                                     \
   X(ENC_SOP1, S_MOV_B32) X(ENC_SOP1, S_GETPC_B64) X(ENC_SOP1, S_SETPC_B64) X(ENC_SOP2, S_ADD_I32) \
   X(ENC_SOP2, S_SUB_I32) X(ENC_SOP2, S_MUL_I32) X(ENC_SOP2, S_AND_B32) X(ENC_SOP2, S_OR_B32)      \
-  X(ENC_SOP2, S_XOR_B32) X(ENC_SOP2, S_ADD_U32) X(ENC_SOP2, S_ADDC_U32) X(ENC_SOPK, S_ADDK_I32)   \
+  X(ENC_SOP2, S_XOR_B32) X(ENC_SOP2, S_ADD_U32) X(ENC_SOP2, S_ADDC_U32)                           \
+  X(ENC_SOP2, S_CSELECT_B32) X(ENC_SOPK, S_ADDK_I32)                                              \
   X(ENC_SOPK, S_MULK_I32) X(ENC_SOPK, S_CMPK_LT_I32) X(ENC_SOPK, S_CMPK_LE_I32)                   \
   X(ENC_SOPK, S_CMPK_GT_I32) X(ENC_SOPK, S_CMPK_GE_I32) X(ENC_SOPK, S_CMPK_EQ_I32)                \
   X(ENC_SOPK, S_CMPK_LG_I32) X(ENC_SOPK, S_CMPK_EQ_U32) X(ENC_SOPC, S_CMP_LT_I32)                 \
@@ -274,6 +275,11 @@ public:
   void emitAtomicAdd(Register baseAddrReg, Register src0, codeGen &gen);
 
   void emitAtomicSub(Register baseAddrReg, Register src0, codeGen &gen);
+
+  // Copy SCC into the SGPR `sgpr` (s_cselect_b32 sgpr, 1, 0), and back again (s_and_b32 sgpr, sgpr, 1,
+  // which sets SCC to sgpr != 0).
+  void emitSccSave(Register sgpr, codeGen &gen);
+  void emitSccRestore(Register sgpr, codeGen &gen);
 
 
 protected:
