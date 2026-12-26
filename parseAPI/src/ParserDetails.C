@@ -45,11 +45,6 @@ using namespace Dyninst::ParseAPI;
 typedef std::pair<Address, EdgeTypeEnum> edge_pair_t;
 typedef vector<edge_pair_t> Edges_t;
 
-Address ParseWorkElem::compare::shared_addr(const ParseWorkElem * e)
-{
-    return e->shared_func() ? e->shared_func()->addr() : 0;
-}
-
 #define VERBOSE_EDGE_LOG
 
 namespace {

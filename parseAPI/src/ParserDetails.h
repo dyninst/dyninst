@@ -263,10 +263,11 @@ class ParseWorkElem
                 return e1->target() > e2->target();
             if(e1->source() != e2->source())
                 return e1->source() > e2->source();
+            auto shared_addr = [](const ParseWorkElem * e) {
+                return e->shared_func() ? e->shared_func()->addr() : Address{0};
+            };
             return shared_addr(e1) > shared_addr(e2);
         }
-    private:
-        static Address shared_addr(const ParseWorkElem * e);
     };
 
  private:
