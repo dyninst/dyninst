@@ -35,6 +35,58 @@ namespace {
     }
   };
 
+
+  // ARM and AArch64 put a mapping symbol ($a, $d, $t or $x, optionally
+  // followed by '.' and more) where each run of code or data starts.  It is
+  // untyped and can sit where a function starts, but it is not a name.
+  bool isMappingSymbol(const std::string &name) {
+    if (name.size() < 2 || name[0] != '$') {
+      return false;
+    }
+    if (name[1] != 'a' && name[1] != 'd' && name[1] != 't' && name[1] != 'x') {
+      return false;
+    }
+    return name.size() == 2 || name[2] == '.';
+  }
+
+
+  // Whether a function can take this symbol's name.
+  //
+  // Usually the symbol is untyped (ST_NOTYPE or ST_CODE): hand-written
+  // assembly often labels an entry point without a type.  A typed function
+  // symbol would already have been found by the caller's lookup, except in a
+  // relocatable file, so ST_FUNCTION is accepted too.
+  bool namesAFunction(Dyninst::SymtabAPI::Symbol *sym) {
+    using Dyninst::SymtabAPI::Symbol;
+    Symbol::SymbolType t{sym->getType()};
+    if (t != Symbol::ST_FUNCTION && t != Symbol::ST_NOTYPE && t != Symbol::ST_CODE) {
+      return false;
+    }
+    return !sym->getMangledName().empty() && !isMappingSymbol(sym->getMangledName());
+  }
+
+
+  // Several symbols can share an address, and findSymbolByOffset returns
+  // them in no fixed order.  So the choice is fixed here: a typed symbol
+  // first, then a global one, then the name that sorts first.
+  bool outranks(Dyninst::SymtabAPI::Symbol *lhs, Dyninst::SymtabAPI::Symbol *rhs) {
+    using Dyninst::SymtabAPI::Symbol;
+    auto rank = [](Symbol *s) {
+      int r{0};
+      if (s->getType() == Symbol::ST_FUNCTION) {
+        r += 2;
+      }
+      if (s->getLinkage() == Symbol::SL_GLOBAL) {
+        r += 1;
+      }
+      return r;
+    };
+    if (rank(lhs) != rank(rhs)) {
+      return rank(lhs) > rank(rhs);
+    }
+    return lhs->getMangledName() < rhs->getMangledName();
+  }
+
 }
 
 namespace Dyninst { namespace DyninstAPI {
@@ -85,6 +137,27 @@ namespace Dyninst { namespace DyninstAPI {
       }
     }
     if (!st->findFuncByEntryOffset(stf, addr)) {
+      // A function found by following a call, not from a hint, gets a made-up
+      // name, targ<addr>.  An excluded object is parsed with no hints, so
+      // every function an on-demand parse finds arrives here with such a
+      // name.  If the symbol table has a name for the address, use it.
+      //
+      // Only for an excluded object: a normal parse has already named what it
+      // will name, and renaming here would change what its callers see.
+      SymtabAPI::Symbol *best{};
+      if (_img->analysisExcluded()) {
+        for (auto *sym : st->findSymbolByOffset(addr)) {
+          if (!namesAFunction(sym)) {
+            continue;
+          }
+          if (!best || outranks(sym, best)) {
+            best = sym;
+          }
+        }
+      }
+      if (best) {
+        name = best->getMangledName();
+      }
       stf = st->createFunction(name, addr, 0, pdmod->mod());
     } else {
       pdmod = _img->getOrCreateModule(stf->getModule());
