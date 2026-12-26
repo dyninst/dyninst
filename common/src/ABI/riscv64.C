@@ -74,6 +74,8 @@ namespace Dyninst { namespace abi {
       riscv64::tp   // thread pointer
     };
 
+    d.function.return_address = register_set{riscv64::ra};
+
     /*
      * Linux RISC-V system calls (ecall)
      *
