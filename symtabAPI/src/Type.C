@@ -368,27 +368,23 @@ typePointer::typePointer(boost::shared_ptr<Type> ptr, std::string name)
      setPtr(ptr);
 }
 
-typePointer *typePointer::create(std::string &name, boost::shared_ptr<Type> ptr, Symtab *obj)
+typePointer *typePointer::create(std::string &name, boost::shared_ptr<Type> ptr, Symtab *)
 {
    if(!ptr)
    	return NULL;
    typePointer *typ = new typePointer(ptr, name);
 
-   if(obj)
-   	obj->addType(typ);
 				   
    return typ;	
 }
 
-typePointer *typePointer::create(std::string &name, boost::shared_ptr<Type> ptr, int size, Symtab *obj)
+typePointer *typePointer::create(std::string &name, boost::shared_ptr<Type> ptr, int size, Symtab *)
 {
    if(!ptr)
    	return NULL;
    typePointer *typ = new typePointer(ptr, name);
    typ->setSize(size);
 
-   if(obj)
-   	obj->addType(typ);
 				   
    return typ;	
 }
@@ -446,13 +442,11 @@ typeFunction::typeFunction(boost::shared_ptr<Type> retType, std::string name) :
    size_ = sizeof(void *);
 }
 
-typeFunction *typeFunction::create(std::string &name, boost::shared_ptr<Type> retType, dyn_c_vector<boost::shared_ptr<Type>> &paramTypes, Symtab *obj)
+typeFunction *typeFunction::create(std::string &name, boost::shared_ptr<Type> retType, dyn_c_vector<boost::shared_ptr<Type>> &paramTypes, Symtab *)
 {
     typeFunction *type = new typeFunction(retType, name);
     for(unsigned i=0;i<paramTypes.size();i++)
 	type->addParam(paramTypes[i]);
-    if(obj)
-        obj->addType(type);
     return type;
 }
 
@@ -535,12 +529,10 @@ typeSubrange::typeSubrange(int size, long low, long hi, std::string name)
 {
 }
 
-typeSubrange *typeSubrange::create(std::string &name, int size, long low, long hi, Symtab *obj)
+typeSubrange *typeSubrange::create(std::string &name, int size, long low, long hi, Symtab *)
 {
    typeSubrange *typ = new typeSubrange(size, low, hi, name);
 
-   if(obj)
-       obj->addType(typ);
    return typ;
 }
 
@@ -586,12 +578,10 @@ typeArray::typeArray(boost::shared_ptr<Type> base,
 	assert(base);
 }
 
-typeArray *typeArray::create(std::string &name, boost::shared_ptr<Type> type, long low, long hi, Symtab *obj)
+typeArray *typeArray::create(std::string &name, boost::shared_ptr<Type> type, long low, long hi, Symtab *)
 {
 	typeArray *typ = new typeArray(type, low, hi, name);
 
-	if(obj)
-		obj->addType(typ);
 
 	return typ;	
 }
@@ -717,7 +707,7 @@ typeStruct::typeStruct(std::string name)  :
 }
 
 typeStruct *typeStruct::create(std::string &name, dyn_c_vector< std::pair<std::string, boost::shared_ptr<Type>> *> &flds,
-                                                                Symtab *obj)
+                                                                Symtab *)
 {
    int offset = 0;
    typeStruct *typ = new typeStruct(name);
@@ -727,19 +717,15 @@ typeStruct *typeStruct::create(std::string &name, dyn_c_vector< std::pair<std::s
        // Calculate next offset (in bits) into the struct
        offset += (flds[i]->second->getSize() * 8);
    }
-   if(obj)
-   	obj->addType(typ);
 				   
    return typ;	
 }
 
-typeStruct *typeStruct::create(std::string &name, dyn_c_vector<Field *> &flds, Symtab *obj)
+typeStruct *typeStruct::create(std::string &name, dyn_c_vector<Field *> &flds, Symtab *)
 {
    typeStruct *typ = new typeStruct(name);
    for(unsigned i=0;i<flds.size();i++)
    	typ->addField(flds[i]);
-   if(obj)
-   	obj->addType(typ);
 
    return typ;	
 }
@@ -843,24 +829,20 @@ typeUnion::typeUnion(std::string name)  :
 }
 
 typeUnion *typeUnion::create(std::string &name, dyn_c_vector< std::pair<std::string, boost::shared_ptr<Type>> *> &flds,
-                                                                Symtab *obj)
+                                                                Symtab *)
 {
    typeUnion *typ = new typeUnion(name);
    for(unsigned i=0;i<flds.size();i++)
    	typ->addField(flds[i]->first, flds[i]->second, 0);
-   if(obj)
-   	obj->addType(typ);
 
    return typ;	
 }
 
-typeUnion *typeUnion::create(std::string &name, dyn_c_vector<Field *> &flds, Symtab *obj)
+typeUnion *typeUnion::create(std::string &name, dyn_c_vector<Field *> &flds, Symtab *)
 {
    typeUnion *typ = new typeUnion(name);
    for(unsigned i=0;i<flds.size();i++)
    	typ->addField(flds[i]);
-   if(obj)
-   	obj->addType(typ);
 				   
    return typ;	
 }
@@ -952,12 +934,10 @@ void typeUnion::fixupUnknowns(Module *module) {
 /*
  * SCALAR
  */
-typeScalar *typeScalar::create(std::string &name, int size, Symtab *obj)
+typeScalar *typeScalar::create(std::string &name, int size, Symtab *)
 {
    typeScalar *typ = new typeScalar(size, name);
    
-   if(obj)
-   	obj->addType(typ);
 				   
    return typ;	
 }
@@ -1094,14 +1074,12 @@ typeTypedef::typeTypedef(boost::shared_ptr<Type> base, std::string name, unsigne
    sizeHint_ = sizeHint / 8;
 }
 
-typeTypedef *typeTypedef::create(std::string &name, boost::shared_ptr<Type> baseType, Symtab *obj)
+typeTypedef *typeTypedef::create(std::string &name, boost::shared_ptr<Type> baseType, Symtab *)
 {
    if(!baseType)
    	return NULL;
    typeTypedef *typ = new typeTypedef(baseType, name);
 
-   if(obj)
-   	obj->addType(typ);
 				   
    return typ;	
 }
@@ -1165,12 +1143,10 @@ typeRef::typeRef(boost::shared_ptr<Type> refType, std::string name) :
    baseType_ = refType;
 }
 
-typeRef *typeRef::create(std::string &name, boost::shared_ptr<Type> ref, Symtab *obj)
+typeRef *typeRef::create(std::string &name, boost::shared_ptr<Type> ref, Symtab *)
 {
    typeRef *typ = new typeRef(ref, name);
 
-   if(obj)
-   	obj->addType(typ);
 				   
    return typ;	
 }

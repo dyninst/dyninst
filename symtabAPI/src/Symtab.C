@@ -1539,12 +1539,6 @@ void Symtab::parseTypes()
 
 }
 
-// Nothing reads the type back: findType does not see it.
-bool Symtab::addType(Type *)
-{
-  return true;
-}
-
 DYNINST_EXPORT void Symtab::getAllstdTypes(vector<boost::shared_ptr<Type>>& v)
 {
    return stdTypes()->getAllTypes(v); 	

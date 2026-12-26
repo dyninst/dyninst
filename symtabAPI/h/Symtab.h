@@ -268,8 +268,6 @@ class DYNINST_EXPORT Symtab : public LookupInterface,
      return r;
    }
 
-   bool addType(Type *typ);
-
    static boost::shared_ptr<builtInTypeCollection>& builtInTypes();
    static boost::shared_ptr<typeCollection>& stdTypes();
 
