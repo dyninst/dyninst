@@ -631,7 +631,8 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
           REGISTER_CHECK(tmp);
 
           // tmp now contains address to store into
-          if(!emitCheckedV(storeIndirOp, src1, 0, tmp, gen, size)) {
+          if(!emitCheckedV(storeIndirOp, src1, 0, tmp, gen,
+                           sizeThroughPointer(size, gen.addrSpace()->getAddressWidth()))) {
             return false;
           }
           gen.rs()->freeRegister(tmp);
@@ -667,7 +668,8 @@ bool operatorAST::generateCode_phase2(codeGen &gen, Dyninst::Address &retAddr,
           }
           REGISTER_CHECK(tmp);
 
-          if(!emitCheckedV(storeIndirOp, src1, 0, tmp, gen, size)) {
+          if(!emitCheckedV(storeIndirOp, src1, 0, tmp, gen,
+                           sizeThroughPointer(size, gen.addrSpace()->getAddressWidth()))) {
             return false;
           }
           gen.rs()->freeRegister(tmp);
