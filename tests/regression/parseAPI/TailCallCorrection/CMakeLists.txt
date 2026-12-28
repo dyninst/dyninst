@@ -6,7 +6,7 @@ include_guard(GLOBAL)
 # makes the correction, so the result does not depend on the order in which
 # functions are finalized. The library is x86-64 assembly, parsed, never run.
 if(DYNINST_HOST_ARCH_X86_64)
-  add_library(tail_call_correction SHARED tail_call_correction.S)
+  dyninst_add_library(tail_call_correction SHARED tail_call_correction.S)
   set_target_properties(tail_call_correction PROPERTIES LINKER_LANGUAGE C)
   target_link_options(tail_call_correction PRIVATE -nostdlib)
 endif()
