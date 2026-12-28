@@ -9,7 +9,11 @@ endif()
 
 include(DyninstWarnings)
 
-# If -Wframe-larger-than is available, allow larger frames in the riscv decoder tests
-if(HAS_CPP_FLAG_Wframe_larger_than AND NOT DYNINST_DISABLE_DIAGNOSTIC_SUPPRESSIONS)
+# If -Wframe-larger-than is in use, allow larger frames in the riscv decoder tests
+if(
+  HAS_CPP_FLAG_Wframe_larger_than
+  AND MAX_FRAME_SIZE LESS 49152
+  AND NOT DYNINST_DISABLE_DIAGNOSTIC_SUPPRESSIONS
+)
   set(maxFrameSizeOverrideRiscvInstructionApiTests 49152)
 endif()

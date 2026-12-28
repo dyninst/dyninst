@@ -1,6 +1,6 @@
 include_guard(GLOBAL)
 
-add_executable(
+dyninst_add_executable(
   parseThat
   src/parseThat.C
   src/config.C

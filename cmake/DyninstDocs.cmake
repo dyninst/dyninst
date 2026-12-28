@@ -344,12 +344,11 @@ function(dyninst_validate_listings _module)
   # someone with no reason to build a manual, so the check has to reach them,
   # and nine small object libraries needing no LaTeX is a cheap way to do it.
   if(DYNINST_DOCS_VALIDATE_LISTINGS)
-    add_library(${_check} OBJECT ${V_SOURCES})
+    dyninst_add_library(${_check} OBJECT ${V_SOURCES})
   else()
-    add_library(${_check} OBJECT EXCLUDE_FROM_ALL ${V_SOURCES})
+    dyninst_add_library(${_check} OBJECT EXCLUDE_FROM_ALL ${V_SOURCES})
   endif()
   set_target_properties(${_check} PROPERTIES POSITION_INDEPENDENT_CODE ON)
-  target_compile_options(${_check} PRIVATE ${SUPPORTED_CXX_WARNING_FLAGS})
 
   foreach(_t ${_local})
     target_include_directories(

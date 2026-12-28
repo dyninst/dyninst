@@ -38,8 +38,15 @@ void clobber(void) {
 }
 
 // noclone: a clone (.constprop, .isra) would change how the functions are
-// called.
-#define NOT_INLINED __attribute__((noinline, noclone))
+// called.  Clang has no noclone attribute.
+#ifdef __has_attribute
+#  if __has_attribute(noclone)
+#    define NOT_INLINED __attribute__((noinline, noclone))
+#  endif
+#endif
+#ifndef NOT_INLINED
+#  define NOT_INLINED __attribute__((noinline))
+#endif
 
 static NOT_INLINED void bump_static(void) { counter++; }
 __attribute__((visibility("hidden"))) NOT_INLINED void bump_hidden(void) { counter++; }

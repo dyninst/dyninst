@@ -30,8 +30,7 @@ directory above this one, describes them in full, with examples.
 
   For example,
 
-    add_executable(parser_test parser.cpp)
-    target_compile_options(parser_test PRIVATE ${SUPPORTED_CXX_WARNING_FLAGS})
+    dyninst_add_executable(parser_test parser.cpp)
     target_link_libraries(parser_test PRIVATE Dyninst::symtabAPI)
     add_test(NAME parser_test COMMAND parser_test)
 
@@ -39,7 +38,8 @@ directory above this one, describes them in full, with examples.
 
     dyninst_add_test(parser_test SOURCE_FILES parser.cpp DEPS Dyninst::symtabAPI)
 
-  dyninst_add_test always adds SUPPORTED_CXX_WARNING_FLAGS.
+  dyninst_add_test always adds the warning flags, as dyninst_add_executable
+  does.
 
   TYPE
     One of DYNINST_TEST_TYPES, which becomes the test's LABELS. Required
@@ -86,10 +86,11 @@ directory above this one, describes them in full, with examples.
 
   Builds an executable that one or more tests run, or that a test uses
   as its input. DEPS are linked PRIVATE, and DEFINES are PRIVATE compile
-  definitions. C++ sources are compiled with SUPPORTED_CXX_WARNING_FLAGS,
-  then COMPILE_OPTIONS. If a requirement is not met, the executable is
-  not created. It links dyninst_test_support, which puts this directory on
-  the include path for dyninst_test_skip.h.
+  definitions. Sources are compiled with the warning flags, as
+  dyninst_add_executable adds them, then COMPILE_OPTIONS. If a
+  requirement is not met, the executable is not created. It links
+  dyninst_test_support, which puts this directory on the include path
+  for dyninst_test_skip.h.
 
   dyninst_test_requirement
 
@@ -246,13 +247,11 @@ function(dyninst_add_test_executable _target)
     return()
   endif()
 
-  add_executable(${_target} ${_exe_SOURCE_FILES})
-  target_compile_options(
-    ${_target}
-    PRIVATE
-      "$<$<COMPILE_LANGUAGE:CXX>:${SUPPORTED_CXX_WARNING_FLAGS}>"
-      ${_exe_COMPILE_OPTIONS}
-  )
+  if(NOT COMMAND dyninst_add_executable)
+    message(FATAL_ERROR "dyninst_add_test_executable: include DyninstWarnings first")
+  endif()
+  dyninst_add_executable(${_target} ${_exe_SOURCE_FILES})
+  target_compile_options(${_target} PRIVATE ${_exe_COMPILE_OPTIONS})
   target_compile_definitions(${_target} PRIVATE ${_exe_DEFINES})
   target_link_libraries(${_target} PRIVATE dyninst_test_support ${_exe_DEPS})
 endfunction()

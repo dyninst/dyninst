@@ -139,10 +139,9 @@ that several tests run with different arguments is made once with
   `${DYNINST_PLATFORM_CAPABILITIES}` to get the library's platform
   macros, such as `os_linux`.
 
-- `COMPILE_OPTIONS`: PRIVATE compile options for every source. C++
-  sources are already compiled with `SUPPORTED_CXX_WARNING_FLAGS`, which
-  come first, so an option here, such as `-Wframe-larger-than=50000`,
-  can relax one.
+- `COMPILE_OPTIONS`: PRIVATE compile options for every source. The
+  warning flags (see `warnings/`) come first, so an option here, such as
+  `-Wframe-larger-than=50000`, can relax one.
 
 - `REQUIRES`: Requirements the test needs (see Requirements below). If
   any is not met, nothing is built for the test, and it runs a
@@ -351,13 +350,28 @@ keeps its place among the other messages.
 
 `DyninstWarnings.cmake` checks which warning flags the C and C++ compilers
 accept. It sets `SUPPORTED_C_WARNING_FLAGS` and `SUPPORTED_CXX_WARNING_FLAGS`
-to them, and the configure output shows both lists.
+to them, and `SUPPORTED_LINKER_WARNING_FLAGS` to the linker's, and the
+configure output shows all three lists.
 
-It does not apply them. `dyninst_add_test` compiles every test with the C++
-list; any other target adds them itself:
+The module has three functions that add the C list to C and assembly
+(`.S`) sources and the C++ list to C++ sources, as PRIVATE options. An
+assembly source gets the C list because the C compiler preprocesses it.
+An executable or shared library also gets the linker list when it is
+linked. `dyninst_add_test` and `dyninst_add_test_executable` use them too.
+
+| Function | Does |
+| :--- | :--- |
+| `dyninst_add_executable(<name> ...)` | `add_executable`, then adds the flags |
+| `dyninst_add_library(<name> ...)` | `add_library`, then adds the flags |
+| `dyninst_target_warning_flags(<target>)` | adds the flags to a target |
+
+The first two take the same arguments as `add_executable` and
+`add_library`. An IMPORTED, ALIAS or INTERFACE target compiles nothing, so
+they add no flags to it:
 
 ```cmake
-target_compile_options(mytool PRIVATE ${SUPPORTED_CXX_WARNING_FLAGS})
+dyninst_add_executable(mytool main.cpp util.c)
+dyninst_add_library(mylib SHARED lib.cpp)
 ```
 
 ### Warning levels
@@ -394,14 +408,35 @@ To add warnings, add a level. The steps are at the top of
 
 ### Options and other flags
 
-The module declares four options:
+The module declares five options:
 
 | Option | Default | Meaning |
 | :--- | :--- | :--- |
 | `DYNINST_WARNING_LEVEL` | empty | the level, or the repository's |
-| `DYNINST_WARNINGS_AS_ERRORS` | `OFF` | add `-Werror` |
+| `DYNINST_WARNINGS_AS_ERRORS` | `OFF` | make warnings errors |
 | `DYNINST_EXTRA_WARNINGS` | empty | more flags to try |
 | `DYNINST_DISABLE_DIAGNOSTIC_SUPPRESSIONS` | `OFF` | drop every suppression |
+| `DYNINST_MAX_FRAME_SIZE` | empty | the stack frame limit, or the repository's |
+
+The stack frame limit is the size, in bytes, of the largest stack frame
+that `-Wframe-larger-than` (level 4) allows; with 0, the flag is left out.
+A repository sets its own with `REQUESTED_MAX_FRAME_SIZE` before the
+include, as with the level, and otherwise gets Dyninst's, 20480.
+`DYNINST_MAX_FRAME_SIZE`, when set, overrides both. `MAX_FRAME_SIZE` is
+the limit in use.
+
+`-Werror` reaches only the compiler, not the assembler or the linker, so
+`DYNINST_WARNINGS_AS_ERRORS` adds three flags, each only if the toolchain
+accepts it:
+
+| Flag | Makes errors of | In |
+| :--- | :--- | :--- |
+| `-Werror` | the compiler's warnings | the C and C++ lists |
+| `-Wa,--fatal-warnings` | the assembler's | the C and C++ lists |
+| `-Wl,--fatal-warnings` | the linker's | the linker list |
+
+The assembler runs for `.S` files and for every C or C++ file, so its
+flag also covers inline `asm`.
 
 `DYNINST_EXTRA_WARNINGS` is a `;`-separated list without the leading `-`, as
 in `Wnull-dereference;Wuseless-cast`.

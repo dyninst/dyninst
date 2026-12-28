@@ -4,16 +4,16 @@ include_guard(GLOBAL)
 dyninst_add_test_executable(getSOName SOURCE_FILES getSOName.cpp DEPS symtabAPI)
 
 # 1. The ordinary case: CMake gives a shared library a SONAME equal to its file name.
-add_library(soname_default SHARED test.cpp)
+dyninst_add_library(soname_default SHARED test.cpp)
 
 # 2. No SONAME at all.
-add_library(soname_absent SHARED test.cpp)
+dyninst_add_library(soname_absent SHARED test.cpp)
 set_target_properties(soname_absent PROPERTIES NO_SONAME TRUE)
 
 # 3. The case ProcControl cares about: the SONAME and the file name disagree. This is the
 #    shape glibc-hwcaps produces, where libpthread.so.0 resolves to a file called
 #    libpthread-<version>.so under a microarchitecture directory.
-add_library(soname_mismatch SHARED test.cpp)
+dyninst_add_library(soname_mismatch SHARED test.cpp)
 set_target_properties(
   soname_mismatch
   PROPERTIES NO_SONAME TRUE OUTPUT_NAME "soname_on_disk_name"

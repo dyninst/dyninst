@@ -24,7 +24,7 @@ dyninst_test_skip_reason(
   REQUIRES static_exe static_link_objects host:ppc64le native
 )
 if("${_no_static}" STREQUAL "")
-  add_library(static_added_call_lib STATIC added.c)
+  dyninst_add_library(static_added_call_lib STATIC added.c)
 endif()
 
 # The driver builds on every host; the tests carry the requirements. They run the
