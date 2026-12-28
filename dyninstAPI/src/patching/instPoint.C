@@ -480,12 +480,12 @@ LivenessSet instPoint::liveRegisters(){
 	// its own registers. Analyze with the object's own ABI: under another
 	// generation's ABI none of its registers would be tracked, and nothing
 	// would ever be live.
-	switch (func()->function()->region()->getArch()) {
-		case Arch_amdgpu_gfx908: { static LivenessAnalyzer gfx908(Arch_amdgpu_gfx908, 8); live = &gfx908; break; }
-		case Arch_amdgpu_gfx90a: { static LivenessAnalyzer gfx90a(Arch_amdgpu_gfx90a, 8); live = &gfx90a; break; }
-		case Arch_amdgpu_gfx940: { static LivenessAnalyzer gfx940(Arch_amdgpu_gfx940, 8); live = &gfx940; break; }
-		case Arch_amdgpu_gfx950: { static LivenessAnalyzer gfx950(Arch_amdgpu_gfx950, 8); live = &gfx950; break; }
-		default: assert(!"instPoint::liveRegisters: not an AMDGPU object"); return LivenessSet();
+	switch (toAmdgpuArch(func()->function()->region()->getArch())) {
+		case AmdgpuArch::gfx908: { static LivenessAnalyzer gfx908(Arch_amdgpu_gfx908, 8); live = &gfx908; break; }
+		case AmdgpuArch::gfx90a: { static LivenessAnalyzer gfx90a(Arch_amdgpu_gfx90a, 8); live = &gfx90a; break; }
+		case AmdgpuArch::gfx940: { static LivenessAnalyzer gfx940(Arch_amdgpu_gfx940, 8); live = &gfx940; break; }
+		case AmdgpuArch::gfx950: { static LivenessAnalyzer gfx950(Arch_amdgpu_gfx950, 8); live = &gfx950; break; }
+		case AmdgpuArch::unsupported: assert(!"instPoint::liveRegisters: not an AMDGPU object"); return LivenessSet();
 	}
 #else
 	if (func()->function()->region()->getAddressWidth() == 4) {

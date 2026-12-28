@@ -59,12 +59,12 @@ registerSpace *registerSpace::buildAmdgpuRegisterSpace(Dyninst::Architecture arc
 
   // SPRs: pick the generation's MachRegister namespace so the operand codes match the target gen.
   // clang-format off
-  switch (arch) {
-    case Dyninst::Arch_amdgpu_gfx908: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx908); break;
-    case Dyninst::Arch_amdgpu_gfx90a: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx90a); break;
-    case Dyninst::Arch_amdgpu_gfx940: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx940); break;
-    case Dyninst::Arch_amdgpu_gfx950: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx950); break;
-    default: assert(!"registerSpace::buildAmdgpuRegisterSpace: unsupported AMDGPU architecture");
+  switch (Dyninst::toAmdgpuArch(arch)) {
+    case Dyninst::AmdgpuArch::gfx908: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx908); break;
+    case Dyninst::AmdgpuArch::gfx90a: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx90a); break;
+    case Dyninst::AmdgpuArch::gfx940: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx940); break;
+    case Dyninst::AmdgpuArch::gfx950: DYNINST_AMDGPU_PUSH_SPRS(Dyninst::amdgpu_gfx950); break;
+    case Dyninst::AmdgpuArch::unsupported: assert(!"registerSpace::buildAmdgpuRegisterSpace: unsupported AMDGPU architecture"); break;
   }
   // clang-format on
 

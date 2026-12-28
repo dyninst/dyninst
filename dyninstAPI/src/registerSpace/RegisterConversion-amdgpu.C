@@ -73,38 +73,39 @@ namespace {
 // table. Returns false if `nm` is not a listed special (a plain SGPR/VGPR) or if `arch`'s table is not
 // vendored yet. Each arm scans its own gen's table so the codes stay per-gen (see the file header).
 bool amdgpuSpecialCode(Architecture arch, const std::string &nm, uint32_t &codeOut) {
-  switch (arch) {
-    case Arch_amdgpu_gfx908:
+  switch (toAmdgpuArch(arch)) {
+    case AmdgpuArch::gfx908:
       for (const auto &sr : Dyninst::amdgpu_gfx908::detail::specialRegs)
         if (nm == sr.name) {
           codeOut = sr.code;
           return true;
         }
       return false;
-    case Arch_amdgpu_gfx90a:
+    case AmdgpuArch::gfx90a:
       for (const auto &sr : Dyninst::amdgpu_gfx90a::detail::specialRegs)
         if (nm == sr.name) {
           codeOut = sr.code;
           return true;
         }
       return false;
-    case Arch_amdgpu_gfx940:
+    case AmdgpuArch::gfx940:
       for (const auto &sr : Dyninst::amdgpu_gfx940::detail::specialRegs)
         if (nm == sr.name) {
           codeOut = sr.code;
           return true;
         }
       return false;
-    case Arch_amdgpu_gfx950:
+    case AmdgpuArch::gfx950:
       for (const auto &sr : Dyninst::amdgpu_gfx950::detail::specialRegs)
         if (nm == sr.name) {
           codeOut = sr.code;
           return true;
         }
       return false;
-    default:
+    case AmdgpuArch::unsupported:
       return false;
   }
+  return false;
 }
 
 // Per-arch reverse data, built once per architecture from that arch's OWN registered MachRegisters:

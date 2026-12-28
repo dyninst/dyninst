@@ -174,11 +174,12 @@ EmitterAmdgpu *amdgpuEmitter(Dyninst::Architecture arch) {
   static EmitterAmdgpuGen<Dyninst::amdgpu_gfx90a::Tables> gfx90a;
   static EmitterAmdgpuGen<Dyninst::amdgpu_gfx940::Tables> gfx940;
   static EmitterAmdgpuGen<Dyninst::amdgpu_gfx950::Tables> gfx950;
-  switch (arch) {
-    case Dyninst::Arch_amdgpu_gfx908: return &gfx908;
-    case Dyninst::Arch_amdgpu_gfx90a: return &gfx90a;
-    case Dyninst::Arch_amdgpu_gfx940: return &gfx940;
-    case Dyninst::Arch_amdgpu_gfx950: return &gfx950;
-    default: return nullptr;
+  switch (Dyninst::toAmdgpuArch(arch)) {
+    case Dyninst::AmdgpuArch::gfx908: return &gfx908;
+    case Dyninst::AmdgpuArch::gfx90a: return &gfx90a;
+    case Dyninst::AmdgpuArch::gfx940: return &gfx940;
+    case Dyninst::AmdgpuArch::gfx950: return &gfx950;
+    case Dyninst::AmdgpuArch::unsupported: return nullptr;
   }
+  return nullptr;
 }

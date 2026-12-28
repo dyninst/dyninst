@@ -735,10 +735,7 @@ void IA_IAPI::getNewEdges(std::vector<std::pair< Address, EdgeTypeEnum> >& outEd
             // a PC-relative computed target and would sink the edge to ADDRESS_INVALID. Try the slice
             // first; on a resolved constant, emit a DIRECT edge so the CFG follows the branch.
             {
-                Architecture a = _isrc->getArch();
-                bool isAmdgpu = (a == Arch_amdgpu_gfx908 || a == Arch_amdgpu_gfx90a ||
-                                 a == Arch_amdgpu_gfx940 || a == Arch_amdgpu_gfx950);
-                if (isAmdgpu) {
+                if (isArchitectureAMDGPU(_isrc->getArch())) {
                     bool sliceOk = false; Address sliceTgt = 0;
                     boost::tie(sliceOk, sliceTgt) = resolveDynamicCallTarget(context, currBlk);
                     if (sliceOk && _isrc->isValidAddress(sliceTgt)) {
