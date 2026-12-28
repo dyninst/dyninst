@@ -1035,12 +1035,16 @@ Parser::finalize(Function *f)
         }
     }
 
-    // No rule above changed an edge, so the walk's blocks are the function's.
-    // Only now link its return blocks to the fall-through blocks of the calls
-    // to it: a walk that a rule redoes may pass through blocks the function
-    // does not contain, such as a callee behind a jump that becomes a tail call.
-    for (auto rit = f->ret_begin(); rit != f->ret_end(); ++rit)
-        f->delayed_link_return(f->obj(), *rit);
+    // Only now link the function's return blocks to the fall-through blocks
+    // of the calls to it: a walk that a rule redoes may pass through blocks
+    // the function does not contain, such as a callee behind a jump that
+    // becomes a tail call. In the first pass of Parser::finalize() the blocks
+    // are not final even here, so that pass does not link.
+    if (_link_returns) {
+        for (auto const& ret_block : f->_retBL) {
+            f->delayed_link_return(f->obj(), ret_block.second);
+        }
+    }
 
     // is this the first time we've parsed this function?
     if (unlikely( !f->_extents.empty() )) {
@@ -1120,8 +1124,15 @@ Parser::finalize()
         for (auto rit = rd.begin(); rit != rd.end(); ++rit)
             totalBlock += (*rit)->getTotalNumOfBlocks();
         funcsByBlockMap.rehash(2 * totalBlock);
+        // In this first pass another thread can turn a jump into a tail
+        // call after a function's walk has gone through it. No rule then
+        // changes an edge for that function, and it keeps the callee's
+        // blocks until the second pass below. A return edge linked now
+        // would stay, so the first pass links none.
+        _link_returns = false;
         finalize_funcs(hint_funcs);
         finalize_funcs(discover_funcs);
+        _link_returns = true;
         clean_bogus_funcs(discover_funcs);
 
         // We need to redo finalization one more time to get correct
