@@ -104,8 +104,8 @@ namespace Dyninst {
     LivenessSet const& getCalleeSavedRegisters() const { return calleeSaved_; }
 
     // Registers that hold the return address on entry to a function. Empty
-    // where it is passed on the stack (x86, x86_64), and on ppc64, whose
-    // link register is not listed.
+    // where it is passed on the stack (x86, x86_64), and for architectures
+    // whose ABI is not modelled (ppc32, aarch32, cuda, intelGen9).
     LivenessSet const& getReturnAddressRegisters() const { return returnAddress_; }
 
     // Registers a call may read: the arguments and the ABI globals.
