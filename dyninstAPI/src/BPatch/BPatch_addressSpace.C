@@ -177,17 +177,9 @@ BPatch_type *untypedTypeOfSymbolSize(int_variable *v)
 {
    BPatch_type *untyped = BPatch::bpatch->type_Untyped;
 
-   // Every symbol of the variable that records a size must agree; a size of
-   // 0 means the symbol does not record one.
-   std::vector<Dyninst::SymtabAPI::Symbol *> syms;
-   v->ivar()->svar()->getSymbols(syms);
-   unsigned size = 0;
-   for (auto *sym : syms) {
-      unsigned const symSize = sym->getSize();
-      if (symSize == 0) continue;
-      if (size != 0 && symSize != size) return untyped;
-      size = symSize;
-   }
+   // SymtabAPI keeps one Variable for each address and size, so all of the
+   // variable's symbols record this size; 0 means they record none.
+   unsigned const size = v->ivar()->svar()->getSize();
    if (size == 0) return untyped;
 
    // One shared type per size, created on first use and never freed.
