@@ -28,6 +28,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+#include <algorithm>
 #include <stdio.h>
 #include <ctype.h>
 #include <string>
@@ -624,16 +625,27 @@ void BPatch_module::parseTypes()
 BPatch_variableExpr* BPatch_module::findVariable(const char* name)
 {
    parseTypesIfNecessary();
-   const std::vector<int_variable *> &allVars = mod->getAllVariables();
 
-   for (unsigned i = 0; i < allVars.size(); i++) {
-     if(strcmp(allVars[i]->symTabName().c_str(), name) == 0)
-     {
-        return addSpace->findOrCreateVariable(allVars[i]);
-     }
+   // A variable can have several names, so compare all of them. Several
+   // variables at one address can also share a name (see
+   // BPatch_image::findVariable): as there, take the largest of those at the
+   // address of the first one found.
+   auto const hasName = [name](int_variable const *v) {
+      return std::find(v->symtab_names_begin(), v->symtab_names_end(), name) !=
+             v->symtab_names_end();
+   };
+
+   int_variable *found = nullptr;
+   for (int_variable *v : mod->getAllVariables()) {
+      if (!hasName(v)) continue;
+      if (!found ||
+          (v->getAddress() == found->getAddress() &&
+           v->ivar()->svar()->getSize() > found->ivar()->svar()->getSize())) {
+         found = v;
+      }
    }
 
-   return NULL;
+   return found ? addSpace->findOrCreateVariable(found) : nullptr;
 }
 
 bool BPatch_module::getVariables(BPatch_Vector<BPatch_variableExpr *> &vars)

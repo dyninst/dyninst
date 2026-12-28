@@ -10,6 +10,9 @@
 // A variable must have the size its symbol records, whatever that is: 8
 // bytes in a 32-bit program, or an array's whole size. A variable whose
 // symbol records no size keeps the size of type_Untyped, an int.
+//
+// Each variable is looked up through the image and through its module; both
+// must find it, by any of its names, with the same size.
 
 #include <cstdlib>
 #include <iostream>
@@ -17,6 +20,7 @@
 #include "BPatch.h"
 #include "BPatch_binaryEdit.h"
 #include "BPatch_image.h"
+#include "BPatch_module.h"
 #include "BPatch_snippet.h"
 
 namespace {
@@ -50,6 +54,31 @@ namespace {
     return symbol_size != 0 ? symbol_size : sizeof(int);
   }
 
+  // The variable BPatch_module::findVariable gives for the name, from the
+  // first module that has it.
+  BPatch_variableExpr *find_in_modules(BPatch_image *image, char const *name) {
+    for (BPatch_module *module : *image->getModules()) {
+      if (BPatch_variableExpr *var = module->findVariable(name)) {
+        return var;
+      }
+    }
+    return nullptr;
+  }
+
+  bool check_size(char const *lookup, expected_size const &v, BPatch_variableExpr *var) {
+    if (!var) {
+      std::cerr << lookup << " cannot find " << v.name << "\n";
+      return false;
+    }
+    unsigned const want = expected(v.symbol_size);
+    if (var->getSize() != want) {
+      std::cerr << lookup << ": " << v.name << " has size " << var->getSize() << ", expected "
+                << want << "\n";
+      return false;
+    }
+    return true;
+  }
+
 }
 
 int main(int argc, char **argv) {
@@ -68,15 +97,10 @@ int main(int argc, char **argv) {
 
   bool failed = false;
   for (auto const &v : kVariables) {
-    BPatch_variableExpr *var = image->findVariable(v.name);
-    if (!var) {
-      std::cerr << "cannot find " << v.name << "\n";
+    if (!check_size("BPatch_image::findVariable", v, image->findVariable(v.name))) {
       failed = true;
-      continue;
     }
-    unsigned const want = expected(v.symbol_size);
-    if (var->getSize() != want) {
-      std::cerr << v.name << " has size " << var->getSize() << ", expected " << want << "\n";
+    if (!check_size("BPatch_module::findVariable", v, find_in_modules(image, v.name))) {
       failed = true;
     }
   }
