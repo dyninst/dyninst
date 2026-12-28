@@ -26,24 +26,6 @@ static int extra_space_check{};
 
 namespace Dyninst { namespace DyninstAPI {
 
-  bool EmitterIA32::clobberAllFuncCall(registerSpace *rs, func_instance *callee) {
-    if(callee == NULL) {
-      return false;
-    }
-
-    if(clobbered_functions.contains(callee)) {
-      return true;
-    }
-    clobbered_functions.insert(callee);
-
-    if(writesFPRs(callee->ifunc())) {
-      for(unsigned i = 0; i < rs->FPRs().size(); i++) {
-        rs->FPRs()[i]->beenUsed = true;
-      }
-    }
-    return true;
-  }
-
   void EmitterIA32::emitAddSignedImm(Address addr, int imm, codeGen &gen) {
     x86::emitAddMem(addr, imm, gen);
   }

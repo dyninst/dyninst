@@ -308,7 +308,6 @@ These need to expand over many 'opcode' values
   void emitRelOpImm(unsigned op, Register dest, Register src1, RegValue src2imm, codeGen &gen, bool s);
 
 These are not implemented
-  bool clobberAllFuncCall(registerSpace *rs, func_instance *callee);
   Register emitCall(opCode op, codeGen &gen, const std::vector<codeGenASTPtr> &operands, bool noCost, func_instance *callee);
   bool emitCallInstruction(codeGen &gen, func_instance *target, Register ret);
   void emitGetParam(Register dest, Register param_num, instPoint::Type pt_type, opCode op, bool addr_of, codeGen &gen);
@@ -345,5 +344,4 @@ These are not implemented
   bool emitPush(codeGen &, Register);
   bool emitPop(codeGen &, Register);
   bool emitAdjustStackPointer(int index, codeGen &gen);
-  bool clobberAllFuncCall(registerSpace *rs, func_instance *callee);
 */

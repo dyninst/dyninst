@@ -36,15 +36,12 @@
  */
 
 #include "emitter.h"
-#include "function_cache.h"
 
 namespace Dyninst { namespace DyninstAPI {
 
   class EmitterAarch64 : public Emitter {
   public:
     virtual ~EmitterAarch64() = default;
-
-    bool clobberAllFuncCall(registerSpace *rs, func_instance *callee) override;
 
     codeBufIndex_t emitA(opCode op, Dyninst::Register src1, long dst, codeGen &gen,
                          Dyninst::DyninstAPI::RegControl rc) override;
@@ -180,10 +177,6 @@ namespace Dyninst { namespace DyninstAPI {
     bool emitCallInstruction(codeGen &, func_instance *, bool, Address);
 
     Dyninst::Register emitCallReplacement(opCode, codeGen &, func_instance *);
-
-  private:
-    // clobberAllFuncCall can be expensive, so don't re-analyze functions
-    Dyninst::DyninstAPI::function_cache clobbered_functions;
   };
 
 }}

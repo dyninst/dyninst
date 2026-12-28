@@ -291,7 +291,6 @@ These require a valid baseTramp (codeGen::bt())
 
 These require additional mocking to test.
 
-  bool clobberAllFuncCall(registerSpace *rs, func_instance *callee);
   Register emitCall(opCode op, codeGen &gen, const std::vector<codeGenASTPtr> &operands, bool noCost, func_instance *callee);
   bool emitCallInstruction(codeGen &gen, func_instance *target, Register ret);
   void emitGetParam(Register dest, Register param_num, instPoint::Type pt_type, opCode op, bool addr_of, codeGen &gen);

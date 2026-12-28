@@ -96,9 +96,6 @@ public:
   // Note: refCount can be 0 and this still set.
   bool keptValue{false};
 
-  // Has this register been used by generated code?
-  bool beenUsed{false};
-
   // New version of "if we were saved, then where?" It's a pair - true/false,
   // then offset from the "zeroed" stack pointer.
   typedef enum { unspilled, framePointer } spillReference_t;
@@ -128,7 +125,6 @@ public:
 
     if (incRefCount)
       refCount = 1;
-    beenUsed = true;
   }
 
   void debugPrint(const char *str = NULL);

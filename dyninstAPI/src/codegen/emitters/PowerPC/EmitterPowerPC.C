@@ -10,48 +10,9 @@
 #include "RegisterConversion.h"
 #include "registerSpace/registerSpace.h"
 
-struct parsed_regs {
-  std::set<Dyninst::Register> gprs, fprs;
-};
-
-static parsed_regs calcUsedRegs(parse_func *func);
 static bool can_optimize_as_shift(RegValue val, uint8_t max_num_bits);
 
 namespace Dyninst { namespace DyninstAPI {
-
-    bool EmitterPowerPC::clobberAllFuncCall(registerSpace *rs, func_instance *callee) {
-      if(!callee) {
-        return true;
-      }
-
-      if(clobbered_functions.contains(callee)) {
-        return true;
-      }
-      clobbered_functions.insert(callee);
-
-      /* usedRegs does calculations if not done before and returns
-         whether or not the callee is a leaf function.
-         if it is, we use the register info we gathered,
-         otherwise, we punt and save everything */
-      if(callee->ifunc()->isLeafFunc()) {
-        auto used_regs = calcUsedRegs(callee->ifunc());
-        for(Dyninst::Register r : used_regs.gprs) {
-          rs->GPRs()[r]->beenUsed = true;
-        }
-
-        for(Dyninst::Register r : used_regs.fprs) {
-          rs->FPRs()[registerSpace::FPR(r)]->beenUsed = true;
-        }
-      } else {
-        for(int i = 0; i < rs->numGPRs(); i++) {
-          rs->GPRs()[i]->beenUsed = true;
-        }
-        for(int i = 0; i < rs->numFPRs(); i++) {
-          rs->FPRs()[i]->beenUsed = true;
-        }
-      }
-      return false;
-    }
 
     codeBufIndex_t EmitterPowerPC::emitA(opCode op, Dyninst::Register src1, long dest, codeGen &gen,
                                          Dyninst::DyninstAPI::RegControl) {
@@ -1562,52 +1523,6 @@ namespace Dyninst { namespace DyninstAPI {
 
 }}
 
-static parsed_regs calcUsedRegs(parse_func *func) {
-  parsed_regs usedRegisters;
-  using namespace Dyninst::InstructionAPI;
-  std::set<RegisterAST::Ptr> writtenRegs;
-
-  auto bl = func->blocks();
-  auto curBlock = bl.begin();
-  for(; curBlock != bl.end(); ++curBlock) {
-    InstructionDecoder d(func->getPtrToInstruction((*curBlock)->start()), (*curBlock)->size(),
-                         func->isrc()->getArch());
-    Instruction i;
-    unsigned size = 0;
-    while(size < (*curBlock)->size()) {
-      i = d.decode();
-      size += i.size();
-      i.getWriteSet(writtenRegs);
-    }
-  }
-
-  for(auto const &reg : writtenRegs) {
-    MachRegister r = reg->getID();
-    auto regID = convertRegID(r);
-    if(regID == registerSpace::ignored) {
-      logLine("parse_func::calcUsedRegs: unknown written register\n");
-      continue;
-    }
-    auto const category = r.regClass();
-
-    // ppc{32,64}::{G,F}PR can be the same value, so avoid a -Wlogical-op
-    // warning
-    auto const is_gpr32 = (category == ppc32::GPR);
-    auto const is_gpr64 = (category == ppc64::GPR);
-    auto const is_gpr = (is_gpr32 || is_gpr64);
-
-    auto const is_fpr32 = (category == ppc32::FPR);
-    auto const is_fpr64 = (category == ppc64::FPR);
-    auto const is_fpr = (is_fpr32 || is_fpr64);
-
-    if(is_gpr) {
-      usedRegisters.gprs.insert(regID);
-    } else if(is_fpr) {
-      usedRegisters.fprs.insert(regID);
-    }
-  }
-  return usedRegisters;
-}
 
 static bool can_optimize_as_shift(RegValue val, uint8_t max_num_bits) {
   if(!Dyninst::isPowerOf2(val)) {
