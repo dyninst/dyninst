@@ -181,24 +181,57 @@ static bool decodeGlobalEntry(Symtab *target, Offset func, GlobalEntry &entry) {
                            func, entry);
 }
 
+// The local entry field of a symbol's st_other (bits 5-7; ELF V2 ABI 3.4.1), or
+// -1 if the symbol was not read from ELF.  0: one entry point; the function does
+// not need r2 and keeps it.  1: one entry point; the function may change r2.
+// 2-6: the local entry is 1 << field bytes past the global entry.  7: reserved.
+static int localEntryField(Symbol const *sym)
+{
+  if (!sym || sym->getElfOther() < 0)  {
+    return -1;
+  }
+  return (sym->getElfOther() >> 5) & 7;
+}
+
+// Where code that already has r2 set enters 'sym' at 'func', from the symbol's
+// local entry field.  False if the field is missing or reserved.
+static bool symbolLocalEntry(Symbol const *sym, Offset func, Offset &entry)
+{
+  int const field{localEntryField(sym)};
+  if (field < 0 || field > 6)  {
+    return false;
+  }
+  entry = field >= 2 ? func + (Offset{1} << field) : func;
+  return true;
+}
+
 // Where code that already has r2 set to the callee's TOC enters the target's
-// function at 'func': past the global entry's TOC setup if it has one, else at its
-// start.  Used by stubs, which set r2 themselves, and by calls with r2 set.
-static Offset localEntry(Symtab *target, Offset func) {
+// function 'sym' at 'func': its local entry.  The symbol says where that is; without
+// it, past the global entry's TOC setup if it has one, else at its start.  Used by
+// stubs, which set r2 themselves, and by calls with r2 set.
+static Offset localEntry(Symtab *target, Symbol const *sym, Offset func) {
+  Offset local{};
+  if (symbolLocalEntry(sym, func, local))  {
+    return local;
+  }
   GlobalEntry entry{};
   return decodeGlobalEntry(target, func, entry) ? entry.localEntry : func;
 }
 
 // Where a call with r2 already set enters 'callee' at 'func', the branch target
-// (the symbol plus the addend): past the global entry's TOC setup if it has one,
-// else at its start.  A function that never uses the TOC, such as one that only
-// touches a local-exec TLS variable, has no TOC setup.  The code of an added object
-// is in the link map's buffer, which starts at 'globalOffset'.
+// (the symbol plus the addend): its local entry, as localEntry finds it.  A
+// function that never uses the TOC, such as one that only touches a local-exec TLS
+// variable, has no TOC setup.  The code of an added object is in the link map's
+// buffer, which starts at 'globalOffset'.
 static Offset callEntry(Symtab *target, LinkMap const &lmap, Symbol const *callee,
                         Offset func, Offset globalOffset)
 {
   if (callee->getSymtab() == target)  {
-    return localEntry(target, func);
+    return localEntry(target, callee, func);
+  }
+  Offset local{};
+  if (symbolLocalEntry(callee, func, local))  {
+    return local;
   }
   GlobalEntry entry{};
   bool const inBuffer{func >= globalOffset &&
@@ -348,6 +381,12 @@ bool emitElfStatic::archSpecificRelocation(Symtab* targetSymtab, Symtab* srcSymt
 	  relocation = symbolOffset + addend;
 	  break;
 	case R_PPC64_REL24:
+	  // A callee that may change r2 needs a stub that saves r2 and a restore of
+	  // r2 after the call (ELF V2 ABI 2.2.1.4); neither is done here.
+	  if (localEntryField(dynsym) == 1)  {
+	    errMsg = "call to '" + rel.name() + "', which may change r2, is not supported";
+	    return false;
+	  }
 	  relocation_length = 24;
 	  // The LI field of "bl": bits 2..25 counting from the least significant bit
 	  relocation_pos = 2;
@@ -1206,8 +1245,9 @@ bool emitElfStatic::handleInterModuleSpecialCase(Symtab *target,
     return false;
   }
 
-  Offset stubOffset = findOrCreateStub(rel.getDynSym(), lmap, newTOC, oldTOC, data, globalOffset,
-                                       localEntry(target, rel.getDynSym()->getOffset()));
+  Symbol *callee{rel.getDynSym()};
+  Offset stubOffset = findOrCreateStub(callee, lmap, newTOC, oldTOC, data, globalOffset,
+                                       localEntry(target, callee, callee->getOffset()));
   Offset branchOffset = stubOffset - relOffset;
   rewrite_printf("Handling TOC set stub, using stub offset 0x%lx, curr addr 0x%lx so branch is 0x%lx \n", 
 		 stubOffset, relOffset, branchOffset);
