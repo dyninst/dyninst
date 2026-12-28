@@ -76,8 +76,9 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
 #else
     case operandType::Constant:
       assert(oVar == NULL);
-      gen.emitter()->emitVload(loadConstOp, (Address)oValue, retReg, retReg, gen, size,
-                gen.addrSpace());
+      if(!emitCheckedVload(loadConstOp, (Address)oValue, retReg, retReg, gen, size)) {
+        return false;
+      }
       break;
 #endif
     case operandType::DataIndir:
@@ -92,8 +93,10 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       } else {
         tSize = sizeof(long);
       }
-      gen.emitter()->emitV(loadIndirOp, src, 0, retReg, gen, tSize,
-            gen.addrSpace());
+      tSize = sizeThroughPointer(tSize, gen.addrSpace()->getAddressWidth());
+      if(!emitCheckedV(loadIndirOp, src, 0, retReg, gen, tSize)) {
+        return false;
+      }
       gen.rs()->freeRegister(src);
       break;
     case operandType::origRegister:
@@ -101,13 +104,15 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       break;
     case operandType::variableAddr:
       assert(oVar);
-      emitVariableLoad(loadConstOp, retReg, retReg, gen, size,
-                       gen.addrSpace());
+      if(!emitVariableLoad(loadConstOp, retReg, retReg, gen, size, gen.addrSpace())) {
+        return false;
+      }
       break;
     case operandType::variableValue:
       assert(oVar);
-      emitVariableLoad(loadOp, retReg, retReg, gen, size,
-                       gen.addrSpace());
+      if(!emitVariableLoad(loadOp, retReg, retReg, gen, size, gen.addrSpace())) {
+        return false;
+      }
       break;
     case operandType::ReturnVal:
       src = gen.emitter()->emitR(getRetValOp, 0, Dyninst::Null_Register, retReg, gen, gen.point());
@@ -157,14 +162,16 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
     case operandType::DataAddr:
       assert(oVar == NULL);
       addr = reinterpret_cast<Address>(oValue);
-      gen.emitter()->emitVload(loadOp, addr, retReg, retReg, gen, size,
-                gen.addrSpace());
+      if(!emitCheckedVload(loadOp, addr, retReg, retReg, gen, size)) {
+        return false;
+      }
       break;
     case operandType::FrameAddr:
       addr = (Address)oValue;
       temp = gen.rs()->allocateRegister(gen);
-      gen.emitter()->emitVload(loadFrameRelativeOp, addr, temp, retReg, gen, size,
-                gen.addrSpace());
+      if(!emitCheckedVload(loadFrameRelativeOp, addr, temp, retReg, gen, size)) {
+        return false;
+      }
       gen.rs()->freeRegister(temp);
       break;
     case operandType::RegOffset:
@@ -172,8 +179,9 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       // This codeGenAST holds the register number, and loperand holds offset.
       assert(operand_);
       addr = (Address)operand_->getOValue();
-      gen.emitter()->emitVload(loadRegRelativeOp, addr, (long)oValue, retReg, gen, size,
-                gen.addrSpace());
+      if(!emitCheckedVload(loadRegRelativeOp, addr, (long)oValue, retReg, gen, size)) {
+        return false;
+      }
       break;
     case operandType::ConstantString:
       // XXX This is for the std::string type.  If/when we fix the std::string type
@@ -185,8 +193,9 @@ bool operandAST::generateCode_phase2(codeGen &gen, Address &,
       }
 
       if(!gen.addrSpace()->needsPIC()) {
-        gen.emitter()->emitVload(loadConstOp, addr, retReg, retReg, gen, size,
-                  gen.addrSpace());
+        if(!emitCheckedVload(loadConstOp, addr, retReg, retReg, gen, size)) {
+          return false;
+        }
       } else {
         gen.codeEmitter()->emitLoadShared(loadConstOp, retReg, NULL, true, size, gen, addr);
       }
@@ -225,26 +234,32 @@ int_variable *operandAST::lookUpVar(AddressSpace *as) {
   return NULL;
 }
 
-void operandAST::emitVariableLoad(opCode op, Dyninst::Register src2, Dyninst::Register dest,
+bool operandAST::emitVariableLoad(opCode op, Dyninst::Register src2, Dyninst::Register dest,
                                       codeGen &gen, int size_,
                                       AddressSpace *as) {
   int_variable *var = lookUpVar(as);
   if(var && !as->needsPIC(var)) {
-    gen.emitter()->emitVload(op, var->getAddress(), src2, dest, gen, size_, as);
-  } else {
-    gen.codeEmitter()->emitLoadShared(op, dest, oVar, (var != NULL), size_, gen, 0);
+    return emitCheckedVload(op, var->getAddress(), src2, dest, gen, size_);
   }
+  if(!accessSizeSupported(op, size_, gen)) {
+    return false;
+  }
+  gen.codeEmitter()->emitLoadShared(op, dest, oVar, (var != NULL), size_, gen, 0);
+  return true;
 }
 
-void operandAST::emitVariableStore(opCode op, Dyninst::Register src1, Dyninst::Register src2,
+bool operandAST::emitVariableStore(opCode op, Dyninst::Register src1, Dyninst::Register src2,
                                        codeGen &gen, int size_,
                                        AddressSpace *as) {
   int_variable *var = lookUpVar(as);
   if(var && !as->needsPIC(var)) {
-    gen.emitter()->emitVstore(op, src1, src2, var->getAddress(), gen, size_, as);
-  } else {
-    gen.codeEmitter()->emitStoreShared(src1, oVar, (var != NULL), size_, gen);
+    return emitCheckedVstore(op, src1, src2, var->getAddress(), gen, size_);
   }
+  if(!accessSizeSupported(op, size_, gen)) {
+    return false;
+  }
+  gen.codeEmitter()->emitStoreShared(src1, oVar, (var != NULL), size_, gen);
+  return true;
 }
 
 bool operandAST::initRegisters(codeGen &g) {

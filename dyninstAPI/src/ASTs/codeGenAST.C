@@ -9,6 +9,9 @@
 #include "Point.h"
 #include "registerSpace/registerSpace.h"
 
+#include <iostream>
+#include <sstream>
+
 namespace Dyninst { namespace DyninstAPI {
 
 void codeGenAST::setType(BPatch_type *t) {
@@ -244,3 +247,75 @@ std::string codeGenAST::format(std::string indent) {
 }
 
 }}
+
+bool reportUnsupportedAccessSize(int size, unsigned addressWidth, char const *access) {
+  // Size 0 is a type without a size. For an access through a pointer the
+  // caller has made it the address width (sizeThroughPointer); elsewhere the
+  // emitters treat it as they did.
+  if(size == 0) return false;
+  if(size == 8 && addressWidth < 8) {
+    // Once is enough: the message does not depend on the access.
+    static bool warned = false;
+    if(!warned) {
+      warned = true;
+      std::cerr << "Dyninst warning: a " << access << " of 8 bytes moves only the low "
+                << addressWidth << " bytes in this mutatee\n";
+    }
+    return false;
+  }
+  if(size == 1 || size == 2 || size == 4 || size == 8) {
+    return false;
+  }
+  std::ostringstream msg;
+  msg << "cannot " << access << " " << size << " bytes in one access: a snippet loads and stores "
+      << "1, 2, 4 or 8 bytes. Use the variable's address, or give it a type of the size to access "
+      << "with BPatch_variableExpr::setType.";
+  showErrorCallback(109, msg.str());
+  return true;
+}
+
+namespace {
+// What 'op' does to memory, or nullptr if it moves no data to or from it (it
+// computes an address, say, or works on registers).
+char const *memoryAccess(opCode op) {
+  switch(op) {
+    case loadOp:
+    case loadFrameRelativeOp:
+    case loadRegRelativeOp:
+    case loadIndirOp:
+      return "load";
+    case storeOp:
+    case storeFrameRelativeOp:
+    case storeIndirOp:
+      return "store";
+    default:
+      return nullptr;
+  }
+}
+}
+
+bool accessSizeSupported(opCode op, int size, codeGen &gen) {
+  char const *access = memoryAccess(op);
+  return !access || !reportUnsupportedAccessSize(size, gen.addrSpace()->getAddressWidth(), access);
+}
+
+bool emitCheckedV(opCode op, Dyninst::Register src1, Dyninst::Register src2, Dyninst::Register dst,
+                  codeGen &gen, int size, bool s) {
+  if(!accessSizeSupported(op, size, gen)) return false;
+  gen.emitter()->emitV(op, src1, src2, dst, gen, size, gen.addrSpace(), s);
+  return true;
+}
+
+bool emitCheckedVload(opCode op, Dyninst::Address src1, Dyninst::Register src2,
+                      Dyninst::Register dst, codeGen &gen, int size) {
+  if(!accessSizeSupported(op, size, gen)) return false;
+  gen.emitter()->emitVload(op, src1, src2, dst, gen, size, gen.addrSpace());
+  return true;
+}
+
+bool emitCheckedVstore(opCode op, Dyninst::Register src1, Dyninst::Register src2,
+                       Dyninst::Address dst, codeGen &gen, int size) {
+  if(!accessSizeSupported(op, size, gen)) return false;
+  gen.emitter()->emitVstore(op, src1, src2, dst, gen, size, gen.addrSpace());
+  return true;
+}
