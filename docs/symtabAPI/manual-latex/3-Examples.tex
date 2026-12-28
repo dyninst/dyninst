@@ -19,7 +19,7 @@ New symbols, functions, and variables can be created and added to the library at
 
 \lstinputlisting{examples/AddVariable.C}
 
-SymtabAPI gives the ability to query type information present in the object file. Also, new user defined types can be added to SymtabAPI. The following example shows both how to query type information after an object file is successfully parsed and also add a new structure type.
+SymtabAPI gives the ability to query type information present in the object file. Also, new user defined types can be created and added to a module's type collection, after which \code{findType} finds them. The following example shows how to query type information after an object file is successfully parsed, create a new structure type and add it to a module.
 
 \lstinputlisting{examples/CreateType.C}
 

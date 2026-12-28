@@ -577,15 +577,8 @@ bool findType(Type*& type,
               const std::string& name);
 \end{apient}
 \apidesc{
-Performs a look up among all the built-in types, standard types and user-defined types and returns a handle to the found type with name \code{name}.
+Searches the type collection of each module, in the order \code{getAllModules} returns them, and returns a handle to the first type with name \code{name}. The search of each module also looks among the built-in types, so a built-in type with that name is returned before the modules after it are searched. A type added to a module's type collection (\code{Module::getModuleTypes}) is found this way.
 Returns \code{true} if a type is found with type containing the handle to the type, else return \code{false}.
-}
-
-\begin{apient}
-bool addType(Type* type);
-\end{apient}
-\apidesc{
-Adds a new type \code{type} to symtabAPI. Return \code{true} on success.
 }
 
 \begin{apient}

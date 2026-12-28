@@ -10,6 +10,7 @@
 #include "Type.h"
 #include "Symbol.h"
 #include "LineInformation.h"
+#include "Collections.h"
 
 #include <string>
 #include <vector>

@@ -268,8 +268,6 @@ class DYNINST_EXPORT Symtab : public LookupInterface,
      return r;
    }
 
-   bool addType(Type *typ);
-
    static boost::shared_ptr<builtInTypeCollection>& builtInTypes();
    static boost::shared_ptr<typeCollection>& stdTypes();
 
@@ -450,9 +448,6 @@ class DYNINST_EXPORT Symtab : public LookupInterface,
    
    void parseTypes();
    bool setDefaultNamespacePrefix(std::string str);
-
-   bool addUserRegion(Region *newreg);
-   bool addUserType(Type *newtypeg);
 
    void setTOCOffset(Offset offset);
    /***** Private Data Members *****/

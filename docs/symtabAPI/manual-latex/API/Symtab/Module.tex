@@ -135,12 +135,19 @@ Returns all line information  (Section~\ref{Statement}) available for the module
 \label{subsubsec:typeInfo}
 
 \begin{apient}
+typeCollection *getModuleTypes();
+\end{apient}
+\apidesc{
+Returns the module's type collection. \code{typeCollection::addType(Type *t)} adds \code{t} to it, and the collection then owns \code{t}. If the collection already has a type named like \code{t}, that name keeps referring to the existing type: \code{findType} with that name still returns it, and \code{t} is found only by its ID. This does not hold if the existing type is only a declaration (a structure, union or class that is declared but not defined, or a typedef, pointer or reference that leads to one) and \code{t} is not: \code{t} then replaces it.
+}
+
+\begin{apient}
 bool findType(Type * &type,
               const std::string& name);
 \end{apient}
 \apidesc{
 This method performs a look up and returns a handle to the named \code{type}.
-This method searches all the built-in types, standard types and user-defined types within the module. Returns \code{true} if a type is found with type containing the handle to the type, else return \code{false}.
+This method searches the module's type collection (\code{getModuleTypes}), then the built-in types. Returns \code{true} if a type is found with type containing the handle to the type, else return \code{false}.
 }
 
 \begin{apient}

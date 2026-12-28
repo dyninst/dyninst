@@ -31,7 +31,9 @@
 /* Functions of the relocationEntry class specific to PPC64 ELF */
 #include <elf.h>
 #include "Symtab.h"
-#include "annotations.h"
+
+using namespace Dyninst;
+using namespace SymtabAPI;
 
 const char* relocationEntry::relType2Str(unsigned long r, unsigned /*addressWidth*/) {
     switch(r) {

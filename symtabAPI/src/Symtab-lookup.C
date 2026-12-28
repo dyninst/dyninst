@@ -48,7 +48,6 @@
 #include "Collections.h"
 #include "Function.h"
 #include "Variable.h"
-#include "annotations.h"
 #include "symtab_impl.hpp"
 #include "symtabAPI/src/Object.h"
 
@@ -406,21 +405,12 @@ bool Symtab::getDataRegions(std::vector<Region *>&ret)
 
 bool Symtab::getAllNewRegions(std::vector<Region *>&ret)
 {
-   std::vector<Region *> *retp = NULL;
-
-   if (!getAnnotation(retp, UserRegionsAnno))
+   if (impl->addedRegions.size() > 0)
    {
-      return false;
+      ret = impl->addedRegions;
+      return true;
    }
-
-   if (!retp)
-   {
-      return false;
-   }
-
-   ret = *retp;
-
-   return true;
+   return false;
 }
 
 bool Symtab::getAllExceptions(std::vector<ExceptionBlock *> &exceptions)
