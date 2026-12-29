@@ -165,6 +165,26 @@ BPatch_point *BPatch_addressSpace::findOrCreateBPPoint(BPatch_function *bpfunc,
    return pt;
 }
 
+namespace {
+
+// The size the variable's symbols record, or 0 if none records one or two of
+// them disagree.
+unsigned sizeOfSymbols(int_variable *v)
+{
+   std::vector<Dyninst::SymtabAPI::Symbol *> syms;
+   v->ivar()->svar()->getSymbols(syms);
+   unsigned size = 0;
+   for (auto *sym : syms) {
+      unsigned const symSize = sym->getSize();
+      if (symSize == 0) continue;
+      if (size != 0 && symSize != size) return 0;
+      size = symSize;
+   }
+   return size;
+}
+
+}
+
 BPatch_variableExpr *BPatch_addressSpace::findOrCreateVariable(int_variable *v,
                                                                BPatch_type *type)
 {
@@ -184,6 +204,17 @@ BPatch_variableExpr *BPatch_addressSpace::findOrCreateVariable(int_variable *v,
    }
 
    BPatch_variableExpr *var = BPatch_variableExpr::makeVariableExpr(this, v, type);
+
+   // A type can have no size of its own: an array declared without a bound,
+   // for one. The variable still has a size, which its symbol records. The
+   // type is kept, because one such type can belong to variables of
+   // different sizes.
+   if (var->getSize() == 0) {
+      if (unsigned const symSize = sizeOfSymbols(v)) {
+         var->setSize(static_cast<int>(symSize));
+      }
+   }
+
    mod->var_map[v] = var;
    return var;
 }
