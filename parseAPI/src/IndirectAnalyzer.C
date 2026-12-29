@@ -370,7 +370,18 @@ void IndirectControlFlowAnalyzer::ReadTable(AST::Ptr jumpTargetExpr,
     CodeSource *cs = block->obj()->cs();
     set<Address> jumpTargets;
     Address prevReadAddress = 0;
-    auto start = std::max(indexBound.low,0L);
+    // A bound whose low end is below 0 holds values that wrapped: they stand
+    // for those at the top of the width of the index. They are taken as not
+    // used: a compiler that subtracts the smallest case after a range check
+    // that bounds the index only from above knows that the index is not
+    // below that case, and the values below it are what wraps. The read
+    // starts at the first value of the bound that is not below 0, which with
+    // a stride is not 0 itself.
+    int64_t start{indexBound.low};
+    if (start < 0) {
+        int64_t const stride{indexBound.stride};
+        start = stride > 0 ? start + (stride - 1 - start) / stride * stride : 0;
+    }
     for (auto v = start; v <= indexBound.high; v += indexBound.stride) {
         JumpTableReadVisitor jtrv(index, v, cs, block->region(), isZeroExtend, memoryReadSize);
         jumpTargetExpr->accept(&jtrv);
