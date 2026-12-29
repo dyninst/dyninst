@@ -204,6 +204,12 @@ class DYNINST_EXPORT Symtab : public LookupInterface,
    // Exceptions
    bool findException(ExceptionBlock &excp,Offset addr);
    bool getAllExceptions(std::vector<ExceptionBlock *> &exceptions);
+   // The [start, end) address range of each FDE in .eh_frame that starts a
+   // function, in section order; a stripped file keeps them. Leaves out the
+   // FDEs of discarded code, of signal trampolines, and of the parts that a
+   // compiler split off from a function (foo.cold), which are entered inside
+   // the function's frame. Empty for a file with no .eh_frame.
+   std::vector<AddressRange> getEHFrameRanges() const;
    bool findCatchBlock(ExceptionBlock &excp, Offset addr, 
          unsigned size = 0);
 

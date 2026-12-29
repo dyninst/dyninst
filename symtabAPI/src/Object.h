@@ -100,6 +100,9 @@ public:
     DYNINST_EXPORT unsigned	      no_of_symbols  ()	const;
 
     DYNINST_EXPORT bool getAllExceptions(std::vector<ExceptionBlock *>&excpBlocks) const;
+    // Implemented only for ELF (ObjectELF); other formats, even a PE image
+    // with an .eh_frame, return no ranges.
+    virtual std::vector<AddressRange> getEHFrameRanges() const { return {}; }
     DYNINST_EXPORT std::vector<Region *> getAllRegions() const;
 
     DYNINST_EXPORT Offset loader_off() const;

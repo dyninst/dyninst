@@ -223,6 +223,7 @@ public:
   bool needs_function_binding() const override { return (plt_addr_ > 0); }
   bool get_func_binding_table(std::vector<relocationEntry> &fbt) const override;
   bool get_func_binding_table_ptr(const std::vector<relocationEntry> *&fbt) const override;
+  std::vector<AddressRange> getEHFrameRanges() const override;
   void getDependencies(std::vector<std::string> &deps) override;
   std::vector<std::string> &libsRMd();
 
@@ -564,6 +565,9 @@ private:
   bool fix_global_symbol_modules_static_dwarf();
 
   void get_valid_memory_areas(Elf_X &elf);
+
+  // getEHFrameRanges reads the section when it is asked, not during the load.
+  Elf_X_Shdr *eh_frame_scn_{nullptr};
 
   bool find_catch_blocks(Elf_X_Shdr *eh_frame, Elf_X_Shdr *except_scn,
                          Address textaddr, Address dataaddr,

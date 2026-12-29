@@ -51,6 +51,7 @@
 #include "dwarfFrameParser.h"
 
 #include "Object-elf.h"
+#include "eh_frame.h"
 #include "plt_stubs.h"
 #include "riscv_extensions.h"
 
@@ -71,7 +72,13 @@ using namespace std;
 #include <sys/time.h>
 #endif
 
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <iomanip>
+#include <iterator>
+#include <map>
+#include <string>
 
 #include <fstream>
 #include <boost/filesystem.hpp>
@@ -1753,6 +1760,7 @@ void ObjectELF::load_object(bool alloc_syms) {
         get_valid_memory_areas(*elfHdr);
 
 #if (defined(os_linux) || defined(os_freebsd))
+        eh_frame_scn_ = eh_frame_scnp;
         if (eh_frame_scnp != 0 && gcc_except != 0) {
             find_catch_blocks(eh_frame_scnp, gcc_except,
                               txtaddr, dataddr, catch_addrs_);
@@ -2844,15 +2852,6 @@ static signed long read_sleb128(const unsigned char *data, unsigned *bytes_read)
     return result;
 }
 
-typedef struct {
-    int word_size;
-    unsigned long pc;
-    unsigned long text;
-    unsigned long data;
-    unsigned long func;
-    bool big_input;
-} mach_relative_info;
-
 static uint16_t endian_16bit(const uint16_t value, bool big) {
     if (big) return be16toh(value);
     else return le16toh(value);
@@ -3304,6 +3303,271 @@ struct exception_compare  {
     }
 };
 
+
+// The size of a value in a fixed-size DW_EH_PE_* format. 0 for the LEB128
+// formats, whose size is known only once the value is read, and for the
+// formats that read_val_of_type does not read.
+static std::ptrdiff_t fixed_size(unsigned char encoding, int word_size) {
+    switch (encoding & DW_EH_PE_format_mask) {
+        case DW_EH_PE_absptr:
+            return word_size;
+        case DW_EH_PE_udata2:
+        case DW_EH_PE_sdata2:
+            return sizeof(uint16_t);
+        case DW_EH_PE_udata4:
+        case DW_EH_PE_sdata4:
+            return sizeof(uint32_t);
+        case DW_EH_PE_udata8:
+        case DW_EH_PE_sdata8:
+            return sizeof(uint64_t);
+        default:
+            return 0;
+    }
+}
+
+// Whether read_val_of_type, reading a value of this encoding at p, reads only
+// bytes before end. A LEB128 value ends at its first byte whose continuation
+// bit is clear.
+static bool read_stays_before(unsigned char encoding, int word_size, const unsigned char *p,
+                              const unsigned char *end) {
+    switch (encoding & DW_EH_PE_format_mask) {
+        case DW_EH_PE_uleb128:
+        case DW_EH_PE_sleb128:
+            return std::find_if(p, end, [](unsigned char c) {
+                       return (c & leb128_continuation_bit) == 0;
+                   }) != end;
+        default:
+            return fixed_size(encoding, word_size) <= end - p;
+    }
+}
+
+// Reads the augmentation of a CIE. An empty string, or exactly "eh", leaves
+// every encoding at its default; a string that starts with 'z' is read letter
+// by letter. Any other string, or a letter after 'z' that is not known, makes
+// the CIE unreadable, as the position of the fields that follow is unknown.
+// GCC's unwinder (extract_cie_info in libgcc/unwind-dw2.c) is more lenient: it
+// takes "eh" as a prefix, and at an unknown letter after 'z' it keeps what it
+// has read.
+static eh_frame_cie read_eh_frame_cie(Dwarf_CIE const &cie, mach_relative_info mi,
+                                      const unsigned char *section, Address section_addr) {
+    eh_frame_cie info{};
+    info.initial_instructions = cie.initial_instructions;
+    info.initial_instructions_end = cie.initial_instructions_end;
+    char const *augmentation{cie.augmentation};
+    if (*augmentation == '\0' || std::strcmp(augmentation, "eh") == 0) {
+        info.readable = true;
+        return info;
+    }
+    if (*augmentation != 'z') {
+        return info;
+    }
+    info.sized_augmentation = true;
+    const unsigned char *data{cie.augmentation_data};
+    const unsigned char *const data_end{data + cie.augmentation_data_size};
+    auto read_byte = [&data, data_end](unsigned char &byte) {
+        if (data >= data_end) {
+            return false;
+        }
+        byte = *data++;
+        return true;
+    };
+    for (char const letter : std::string(augmentation + 1)) {
+        switch (letter) {
+            case 'L':
+                if (!read_byte(info.lsda_encoding)) {
+                    return info;
+                }
+                break;
+            case 'R':
+                if (!read_byte(info.address_encoding)) {
+                    return info;
+                }
+                break;
+            case 'P': {
+                unsigned char encoding{DW_EH_PE_omit};
+                // read_val_of_type does not count the padding of an aligned value.
+                if (!read_byte(encoding) ||
+                    (encoding & DW_EH_PE_application_mask) == DW_EH_PE_aligned) {
+                    return info;
+                }
+                if (!read_stays_before(encoding, mi.word_size, data, data_end)) {
+                    return info;
+                }
+                unsigned long personality{0};
+                mi.pc = section_addr + static_cast<Address>(data - section);
+                int const size{read_val_of_type(encoding, &personality, data, mi)};
+                if (size < 0) {
+                    return info;
+                }
+                data += size;
+                break;
+            }
+            case 'S':
+                info.signal_frame = true;
+                break;
+            case 'B':  // AArch64 pointer authentication with the B key
+            case 'G':  // AArch64 memory tagging
+                break;
+            default:
+                return info;
+        }
+    }
+    info.readable = true;
+    return info;
+}
+
+bool Dyninst::SymtabAPI::walk_eh_frame(const unsigned char e_ident[], mach_relative_info mi,
+                                       Elf_X_Shdr *eh_frame,
+                                       std::function<void(eh_frame_fde const &)> const &on_fde) {
+    Elf_Data *data{eh_frame->get_data().elf_data()};
+    auto const *section{static_cast<const unsigned char *>(eh_frame->get_data().d_buf())};
+    Address const section_addr{eh_frame->sh_addr()};
+    auto address_of = [&](const unsigned char *p) {
+        return section_addr + static_cast<Address>(p - section);
+    };
+
+    Dwarf_Off offset{0};
+    while (true) {
+        Dwarf_CFI_Entry entry{};
+        Dwarf_Off next_offset{offset};
+        int const res{dwarf_next_cfi(e_ident, data, true, offset, &next_offset, &entry)};
+        if (res == 1) {
+            return true;
+        }
+        if (res == -1 && next_offset == offset) {
+            return false;
+        }
+        offset = next_offset;
+        // dwarf_next_cfi moves past an entry that is malformed but has a valid length.
+        if (res == -1 || dwarf_cfi_cie_p(&entry)) {
+            continue;
+        }
+
+        Dwarf_CFI_Entry cie_entry{};
+        Dwarf_Off cie_next{0};
+        if (dwarf_next_cfi(e_ident, data, true, entry.fde.CIE_pointer, &cie_next, &cie_entry) != 0 ||
+            !dwarf_cfi_cie_p(&cie_entry)) {
+            continue;
+        }
+        eh_frame_fde fde{};
+        fde.cie = read_eh_frame_cie(cie_entry.cie, mi, section, section_addr);
+        unsigned char const encoding{fde.cie.address_encoding};
+        unsigned char const application{static_cast<unsigned char>(encoding & DW_EH_PE_application_mask)};
+        if (!fde.cie.readable || (encoding & DW_EH_PE_indirect) != 0 ||
+            (application != DW_EH_PE_absptr && application != DW_EH_PE_pcrel)) {
+            continue;
+        }
+        // No producer uses a LEB128 format for an initial location.
+        std::ptrdiff_t const size{fixed_size(encoding, mi.word_size)};
+        if (size == 0 || entry.fde.end - entry.fde.start < 2 * size) {
+            continue;
+        }
+
+        // The initial location uses the whole encoding; the address range only
+        // its format, as it is a length.
+        unsigned long value{0};
+        mi.pc = address_of(entry.fde.start);
+        read_val_of_type(encoding, &value, entry.fde.start, mi);
+        fde.low_pc = value;
+        read_val_of_type(encoding & DW_EH_PE_format_mask, &value, entry.fde.start + size, mi);
+        fde.length = value;
+
+        fde.instructions_end = entry.fde.end;
+        if (fde.cie.sized_augmentation) {
+            const unsigned char *length_field{entry.fde.start + 2 * size};
+            if (read_stays_before(DW_EH_PE_uleb128, mi.word_size, length_field, entry.fde.end)) {
+                unsigned long length{0};
+                int const length_size{read_val_of_type(DW_EH_PE_uleb128, &length, length_field, mi)};
+                const unsigned char *augmentation{length_field + length_size};
+                if (length <= static_cast<unsigned long>(entry.fde.end - augmentation)) {
+                    fde.augmentation_data = augmentation;
+                    fde.augmentation_data_addr = address_of(augmentation);
+                    fde.instructions = augmentation + length;
+                }
+            }
+        } else {
+            fde.instructions = entry.fde.start + 2 * size;
+        }
+        on_fde(fde);
+    }
+}
+
+std::vector<AddressRange> ObjectELF::getEHFrameRanges() const {
+    std::vector<AddressRange> ranges;
+    if (eh_frame_scn_ == nullptr) {
+        return ranges;
+    }
+    mach_relative_info mi{};
+    mi.word_size = eh_frame_scn_->wordSize();
+    mi.big_input = elfHdr->e_endian();
+    auto const e_ident{eh_frame_scn_->isFromDebugFile() ? dwarf->debugLinkFile()->e_ident()
+                                                        : elfHdr->e_ident()};
+
+    // A part of a function that the compiler split off (foo.cold) is entered
+    // by a jump from the function, inside the function's frame, and its FDE
+    // describes that frame from its first byte: with rules before the first
+    // advance of the location, or with the initial instructions of a CIE of
+    // its own. At a function's entry nothing has run yet, so its FDE has no
+    // such rules and its CIE has the initial instructions that every function
+    // shares. A split-off part comes with the FDE of the function it belongs
+    // to, so the initial instructions that most FDEs use are those of an entry.
+    auto rules_at_start = [&](eh_frame_fde const &fde) {
+        auto const *op{std::find_if(fde.instructions, fde.instructions_end,
+                                    [](unsigned char c) { return c != DW_CFA_nop; })};
+        if (op == fde.instructions_end) {
+            return false;
+        }
+        return (*op & DW_CFA_primary_mask) != DW_CFA_advance_loc &&
+               *op != DW_CFA_advance_loc1 && *op != DW_CFA_advance_loc2 &&
+               *op != DW_CFA_advance_loc4;
+    };
+    // Nops pad the initial instructions to the CIE's alignment.
+    auto initial_state = [](eh_frame_cie const &cie) {
+        using reverse = std::reverse_iterator<const unsigned char *>;
+        auto const last{std::find_if(reverse(cie.initial_instructions_end),
+                                     reverse(cie.initial_instructions),
+                                     [](unsigned char c) { return c != DW_CFA_nop; })};
+        return std::string(cie.initial_instructions, last.base());
+    };
+
+    struct candidate {
+        AddressRange range;
+        std::string initial_state;
+    };
+    std::vector<candidate> candidates;
+    using state_uses = std::map<std::string, std::size_t>;
+    state_uses uses;
+    auto add_candidate = [&](eh_frame_fde const &fde) {
+        // An FDE whose code the linker discarded keeps a zero initial location
+        // or a zero length. A signal frame's FDE starts one byte before its
+        // trampoline (the unwinder looks up the return address minus one), so
+        // its start is not the start of code.
+        if (fde.low_pc == 0 || fde.length == 0 || fde.cie.signal_frame ||
+            fde.low_pc + fde.length < fde.low_pc || fde.instructions == nullptr ||
+            rules_at_start(fde)) {
+            return;
+        }
+        candidates.push_back({AddressRange(fde.low_pc, fde.low_pc + fde.length),
+                              initial_state(fde.cie)});
+        ++uses[candidates.back().initial_state];
+    };
+    if (!walk_eh_frame(e_ident, mi, eh_frame_scn_, add_candidate)) {
+        dwarf_printf("%s: malformed .eh_frame entry after %zu candidate FDEs\n",
+                     mf->filename().c_str(), candidates.size());
+    }
+
+    auto const entry_state{std::max_element(
+        uses.begin(), uses.end(),
+        [](state_uses::value_type const &a, state_uses::value_type const &b) {
+            return a.second < b.second;
+        })};
+    for (auto const &c : candidates) {
+        if (c.initial_state == entry_state->first) {
+            ranges.push_back(c.range);
+        }
+    }
+    return ranges;
+}
 
 /**
  * Finds the addresses of catch blocks in a g++ generated elf file.
