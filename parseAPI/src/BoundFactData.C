@@ -9,6 +9,7 @@
 #include "CFG.h"
 #include "SymbolicExpression.h"
 #include <iostream>
+#include <limits>
 
 #define MAX_TABLE_ENTRY 1000000
 
@@ -247,6 +248,67 @@ void StridedInterval::ShiftRight(const StridedInterval &rhs) {
 	*this = top;
     }
 }
+
+void StridedInterval::Truncate(unsigned bits) {
+    // 64-bit values need no truncation, and the modulus must fit in int64_t
+    if (bits >= std::numeric_limits<int64_t>::digits || stride < 0) {
+        return;
+    }
+    int64_t const modulus{int64_t{1} << bits};
+    // The distance between the ends, which can be more than INT64_MAX
+    uint64_t const span{static_cast<uint64_t>(high) - static_cast<uint64_t>(low)};
+    // The values are distinct modulo 2^bits, and the next one after the high
+    // end would not reach the low end again: they do not cover the width.
+    bool const partial{span < static_cast<uint64_t>(modulus) &&
+                       span + static_cast<uint64_t>(stride) < static_cast<uint64_t>(modulus)};
+    if (partial) {
+        // The values keep their order and stride. The high end goes to
+        // [0, modulus). When the values cross a multiple of the modulus, the
+        // low end is then below 0: the values below 0 stand for those at the
+        // top of the width. They are what a
+        // subtraction after a range check wraps to, when the compiler knows
+        // that the minuend is not smaller than what it subtracts; the table
+        // read starts at 0 and does not take them (see ReadTable).
+        int64_t const highResidue{(high % modulus + modulus) % modulus};
+        low = highResidue - static_cast<int64_t>(span);
+        high = highResidue;
+        return;
+    }
+    // The values cover the whole width. Every value still has its residue
+    // modulo a stride that divides the modulus; otherwise nothing but the
+    // width is known.
+    if (modulus % stride == 0) {
+        low = (low % stride + stride) % stride;
+        high = modulus - stride + low;
+    } else {
+        stride = 1;
+        low = 0;
+        high = modulus - 1;
+    }
+}
+
+void StridedInterval::SignExtend(unsigned bits) {
+    if (bits >= std::numeric_limits<int64_t>::digits || stride < 0) {
+        return;
+    }
+    Truncate(bits);
+    int64_t const modulus{int64_t{1} << bits};
+    int64_t const half{modulus / 2};
+    if (low >= half) {
+        // All values have the sign bit set
+        low -= modulus;
+        high -= modulus;
+    } else if (high >= half || low < -half) {
+        // The values cross the boundary between the largest positive and the
+        // smallest negative value: they are not one interval of signed values.
+        stride = 1;
+        low = -half;
+        high = half - 1;
+    }
+    // Otherwise the values are already the signed values: in [0, half), or
+    // below 0 for the wrapped ones, which are the negative values.
+}
+
 StridedInterval & StridedInterval::operator = (const StridedInterval &rhs) {
     stride = rhs.stride;
     low = rhs.low;

@@ -3,15 +3,83 @@
 #include "debug_parse.h"
 #include "CodeObject.h"
 #include <algorithm>
+#include <climits>
+#include <limits>
 using namespace Dyninst::ParseAPI;
 
 AST::Ptr SimplifyVisitor::visit(DataflowAPI::RoseAST *ast) {
+    // Facts about memory are keyed by the address simplified without widths,
+    // so an address keeps that shape also when the value keeps its widths.
+    if (widths == SymbolicExpression::Widths::keep && ast->val().op == ROSEOperation::derefOp) {
+        SimplifyVisitor addressVisitor{addr, keepMultiOne, SymbolicExpression::Widths::drop, se};
+        return addressVisitor.visit(ast);
+    }
         unsigned totalChildren = ast->numChildren();
 	for (unsigned i = 0 ; i < totalChildren; ++i) {
 	    ast->child(i)->accept(this);
-	    ast->setChild(i, se.SimplifyRoot(ast->child(i), addr, keepMultiOne));
+	    ast->setChild(i, se.SimplifyRoot(ast->child(i), addr, keepMultiOne, widths));
 	}
 	return AST::Ptr();
+}
+
+// The number of bits of the value of an expression, or 0 if it is not known
+static uint64_t BitWidth(AST::Ptr const &ast) {
+    auto const isConstant{[](AST::Ptr const &a) {
+        return a->getID() == AST::V_ConstantAST;
+    }};
+    auto const value{[](AST::Ptr const &a) {
+        return ConstantAST::convert(a)->val().val;
+    }};
+    switch (ast->getID()) {
+        case AST::V_ConstantAST:
+            return ConstantAST::convert(ast)->val().size;
+        case AST::V_VariableAST: {
+            Absloc const &loc{VariableAST::convert(ast)->val().reg.absloc()};
+            if (loc.type() == Absloc::Register) {
+                return loc.reg().size() * CHAR_BIT;
+            }
+            return 0;
+        }
+        case AST::V_RoseAST: {
+            RoseAST::Ptr const r{RoseAST::convert(ast)};
+            // Not every architecture's semantics sets the size of these
+            // operations; their operands give it.
+            switch (r->val().op) {
+                case ROSEOperation::extractOp:
+                    if (isConstant(r->child(1)) && isConstant(r->child(2))) {
+                        return value(r->child(2)) - value(r->child(1));
+                    }
+                    break;
+                case ROSEOperation::extendMSBOp:
+                case ROSEOperation::signExtendOp:
+                    if (isConstant(r->child(1))) {
+                        return value(r->child(1));
+                    }
+                    break;
+                case ROSEOperation::concatOp:
+                    if (r->val().size == 0) {
+                        uint64_t const low{BitWidth(r->child(0))};
+                        uint64_t const high{BitWidth(r->child(1))};
+                        return low != 0 && high != 0 ? low + high : 0;
+                    }
+                    break;
+                default:
+                    break;
+            }
+            return r->val().size;
+        }
+        default:
+            return 0;
+    }
+}
+
+// Whether a bound of a value of the given width holds every value of that width
+static bool CoversWidth(StridedInterval const &val, uint64_t bits) {
+    if (val.stride <= 0 || bits >= std::numeric_limits<int64_t>::digits) {
+        return false;
+    }
+    uint64_t const span{static_cast<uint64_t>(val.high) - static_cast<uint64_t>(val.low)};
+    return span + static_cast<uint64_t>(val.stride) >= (uint64_t{1} << bits);
 }
 
 AST::Ptr BoundCalcVisitor::visit(DataflowAPI::RoseAST *ast) {
@@ -117,6 +185,98 @@ AST::Ptr BoundCalcVisitor::visit(DataflowAPI::RoseAST *ast) {
 		if (*val != StridedInterval::top)
 		    bound.insert(make_pair(ast, val));
 	    }
+	    break;
+	// The operations below are only in an expansion simplified with Widths::keep.
+	// A bound of a value of some width holds numbers equal to the values
+	// modulo 2^width (StridedInterval::Truncate).
+	case ROSEOperation::extractOp: {
+	    // Bits [from, to) of child 0
+	    bool const constantBits{ast->child(1)->getID() == AST::V_ConstantAST &&
+	                            ast->child(2)->getID() == AST::V_ConstantAST};
+	    if (!IsResultBounded(ast->child(0)) || !constantBits) {
+	        break;
+	    }
+	    uint64_t const from{ConstantAST::convert(ast->child(1))->val().val};
+	    uint64_t const to{ConstantAST::convert(ast->child(2))->val().val};
+	    StridedInterval val{*GetResultBound(ast->child(0))};
+	    if (from > 0) {
+	        // The high bits of a bound with values below 0 are those of a
+	        // wrapped value: they are not known.
+	        if (val.low < 0) {
+	            break;
+	        }
+	        val.ShiftRight(StridedInterval(static_cast<int64_t>(from)));
+	    }
+	    if (to > from) {
+	        val.Truncate(static_cast<unsigned>(to - from));
+	    }
+	    // A bound that is only the width says nothing a check gave. Like the
+	    // bound of a byte read, it is used only in the last attempt: earlier,
+	    // it would end the slice before a check further back that bounds the
+	    // value more tightly.
+	    if (!handleOneByteRead && to > from && CoversWidth(val, to - from)) {
+	        break;
+	    }
+	    if (val != StridedInterval::top) {
+	        bound.insert(make_pair(ast, new StridedInterval(val)));
+	    }
+	    break;
+	}
+	case ROSEOperation::extendMSBOp:
+	case ROSEOperation::signExtendOp: {
+	    // Child 0 extended with zeros or with its sign bit
+	    if (!IsResultBounded(ast->child(0))) {
+	        break;
+	    }
+	    StridedInterval val{*GetResultBound(ast->child(0))};
+	    uint64_t const bits{BitWidth(ast->child(0))};
+	    if (bits > 0) {
+	        if (ast->val().op == ROSEOperation::signExtendOp) {
+	            val.SignExtend(static_cast<unsigned>(bits));
+	        } else {
+	            // A bound with values below 0 keeps them: they still stand
+	            // for the values at the top of the narrow width, which the
+	            // table read does not take.
+	            val.Truncate(static_cast<unsigned>(bits));
+	        }
+	        // As for an extract
+	        if (!handleOneByteRead && CoversWidth(val, bits)) {
+	            break;
+	        }
+	    }
+	    if (val != StridedInterval::top) {
+	        bound.insert(make_pair(ast, new StridedInterval(val)));
+	    }
+	    break;
+	}
+	case ROSEOperation::concatOp: {
+	    // Child 0 in the low bits, child 1 above them. An 8- or 16-bit write
+	    // on x86 is the new value concatenated with the old upper bits of the
+	    // register.
+	    if (!IsResultBounded(ast->child(0))) {
+	        break;
+	    }
+	    StridedInterval val{*GetResultBound(ast->child(0))};
+	    uint64_t const bits{BitWidth(ast->child(0))};
+	    bool const narrow{bits > 0 && bits < std::numeric_limits<int64_t>::digits};
+	    if (narrow && IsResultBounded(ast->child(1))) {
+	        StridedInterval high{*GetResultBound(ast->child(1))};
+	        if (val.low >= 0 && high.low >= 0) {
+	            high.ShiftLeft(StridedInterval(static_cast<int64_t>(bits)));
+	            high.Add(val);
+	            val = high;
+	        }
+	    }
+	    // Otherwise the bound is that of the low bits. When the upper bits are
+	    // not known, this takes them as not changing the index, the same
+	    // bound as the expansion without widths gives; an index read through
+	    // a zero extension of the low bits then gets them exactly. This is a
+	    // heuristic: a reader of all 64 bits has no bound.
+	    if (val != StridedInterval::top) {
+	        bound.insert(make_pair(ast, new StridedInterval(val)));
+	    }
+	    break;
+	}
 	default:
 	    break;
     }

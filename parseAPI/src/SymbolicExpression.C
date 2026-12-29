@@ -6,6 +6,7 @@
 #include "CFG.h"
 #include "CodeSource.h"
 #include "CodeObject.h"
+#include <limits>
 using namespace std;
 using namespace Dyninst;
 using namespace Dyninst::ParseAPI;
@@ -48,7 +49,12 @@ bool SymbolicExpression::ReadMemory(Address addr, uint64_t &v, int ) {
 /*AST::Ptr SymbolicExpression::SimplifyRecursive(AST::Ptr ast, Address addr, bool keepMultiOne) {
 
   }*/
-AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepMultiOne) {
+AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepMultiOne, Widths widths) {
+    bool const keepWidth{widths == Widths::keep};
+    // Values of 64 bits or more are calculated in 64 bits: the extensions to
+    // 65 bits that carry the flags of an add, and the extract of its low 64
+    // bits, are dropped also with keepWidth.
+    uint64_t const wideBits{std::numeric_limits<uint64_t>::digits};
     if (ast->getID() == AST::V_RoseAST) {
         RoseAST::Ptr roseAST = boost::static_pointer_cast<RoseAST>(ast); 
 
@@ -70,6 +76,20 @@ AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepM
                 }
                 break;
             case ROSEOperation::extendMSBOp: {
+                                                 // A zero extension: child 1 is the new width
+                                                 if (keepWidth && roseAST->child(1)->getID() == AST::V_ConstantAST) {
+                                                     ConstantAST::Ptr to{ConstantAST::convert(roseAST->child(1))};
+                                                     if (to->val().val <= wideBits) {
+                                                         if (roseAST->child(0)->getID() == AST::V_ConstantAST) {
+                                                             Constant c{ConstantAST::convert(roseAST->child(0))->val()};
+                                                             if (c.size < wideBits) {
+                                                                 c.val &= (uint64_t{1} << c.size) - 1;
+                                                             }
+                                                             return ConstantAST::create(Constant(c.val, to->val().val));
+                                                         }
+                                                         return ast;
+                                                     }
+                                                 }
                                                  return roseAST->child(0);
                                              }
             case ROSEOperation::extractOp: {
@@ -90,6 +110,14 @@ AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepM
                                                     newValue >>= lowBitPos;                  // shift to bit 0, eliminating unwanted low bits
 
                                                     return ConstantAST::create(Constant(newValue, highBitPos - lowBitPos));
+                                               }
+                                               if (keepWidth && roseAST->child(1)->getID() == AST::V_ConstantAST &&
+                                                   roseAST->child(2)->getID() == AST::V_ConstantAST) {
+                                                   uint64_t const from{ConstantAST::convert(roseAST->child(1))->val().val};
+                                                   uint64_t const to{ConstantAST::convert(roseAST->child(2))->val().val};
+                                                   if (from != 0 || to < wideBits) {
+                                                       return ast;
+                                                   }
                                                }
 
                                                return roseAST->child(0);
@@ -114,6 +142,10 @@ AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepM
                                                       size_t size = child1->val().val;
                                                       return ConstantAST::create(Constant(val,size));
                                                   }		    
+                                                  if (keepWidth && roseAST->child(1)->getID() == AST::V_ConstantAST &&
+                                                      ConstantAST::convert(roseAST->child(1))->val().val <= wideBits) {
+                                                      return ast;
+                                                  }
                                                   return roseAST->child(0);
                                               }
             case ROSEOperation::concatOp: {	    
@@ -133,6 +165,10 @@ AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepM
                                               if (roseAST->child(1)->getID() == AST::V_RoseAST) {
                                                   RoseAST::Ptr child1 = boost::static_pointer_cast<RoseAST>(roseAST->child(1));
                                                   if (child1->val().op == ROSEOperation::ifOp) break;
+                                              }
+                                              // The upper part of the value is not dropped when it is not 0
+                                              if (keepWidth) {
+                                                  break;
                                               }
                                               return roseAST->child(0);
                                           }
@@ -247,6 +283,10 @@ AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepM
                                               if (child0->val() == child1->val()) {
                                                   return ConstantAST::create(Constant(0 , 32));
                                               }
+                                          }
+                                          // With keepWidth, xor %eax,%eax has an extract of rax on both sides
+                                          else if (keepWidth && *roseAST->child(0) == *roseAST->child(1)) {
+                                              return ConstantAST::create(Constant(0 , 32));
                                           }
                                           else if (roseAST->child(0)->getID() == AST::V_ConstantAST && roseAST->child(1)->getID() == AST::V_ConstantAST) {
                                               ConstantAST::Ptr child0 = boost::static_pointer_cast<ConstantAST>(roseAST->child(0));
@@ -383,10 +423,10 @@ AST::Ptr SymbolicExpression::SimplifyRoot(AST::Ptr ast, Address addr, bool keepM
 }
 
 
-AST::Ptr SymbolicExpression::SimplifyAnAST(AST::Ptr ast, Address addr, bool keepMultiOne) {
-    SimplifyVisitor sv(addr, keepMultiOne, *this);
+AST::Ptr SymbolicExpression::SimplifyAnAST(AST::Ptr ast, Address addr, bool keepMultiOne, Widths widths) {
+    SimplifyVisitor sv(addr, keepMultiOne, widths, *this);
     ast->accept(&sv);
-    return SimplifyRoot(ast, addr, keepMultiOne);
+    return SimplifyRoot(ast, addr, keepMultiOne, widths);
 }
 
 bool SymbolicExpression::ContainAnAST(AST::Ptr root, AST::Ptr check) {
@@ -440,6 +480,8 @@ pair<AST::Ptr, bool> SymbolicExpression::ExpandAssignment(Assignment::Ptr assign
         pair<AST::Ptr, bool> expandRet = SymEval::expand(assign, false);
         if (expandRet.second && expandRet.first) {
             parsing_printf("Original expand: %s\n", expandRet.first->format().c_str());
+            // The simplification changes the expansion in place
+            rawCache[assign] = DeepCopyAnAST(expandRet.first);
             AST::Ptr calculation = SimplifyAnAST(expandRet.first, 
                     PCValue(assign->addr(),
                         assign->insn().size(),
@@ -459,6 +501,25 @@ pair<AST::Ptr, bool> SymbolicExpression::ExpandAssignment(Assignment::Ptr assign
         if (ast && !keepMultiOne) ast = SimplifyAnAST(ast, 0, keepMultiOne);
         return make_pair( ast, expandRet.second );
     }
+}
+
+AST::Ptr SymbolicExpression::ExpandAssignmentKeepWidth(Assignment::Ptr assign) {
+    auto const cached{widthCache.find(assign)};
+    if (cached != widthCache.end()) {
+        return cached->second;
+    }
+    ExpandAssignment(assign);
+    AST::Ptr ast{};
+    auto const raw{rawCache.find(assign)};
+    if (raw != rawCache.end()) {
+        // The same two passes as ExpandAssignment: the first one replaces the PC
+        Address const pc{PCValue(assign->addr(), assign->insn().size(), assign->block()->obj()->cs()->getArch())};
+        ast = SimplifyAnAST(DeepCopyAnAST(raw->second), pc, true, Widths::keep);
+        ast = SimplifyAnAST(ast, 0, false, Widths::keep);
+        parsing_printf("\t\tExpansion with widths: %s\n", ast->format().c_str());
+    }
+    widthCache[assign] = ast;
+    return ast;
 }
 
 AST::Ptr SymbolicExpression::SubstituteAnAST(AST::Ptr ast, const map<AST::Ptr, AST::Ptr> &aliasMap) {
