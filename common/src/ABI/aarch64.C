@@ -91,6 +91,8 @@ namespace Dyninst { namespace abi {
       aarch64::x30
     };
 
+    d.function.return_address = register_set{aarch64::x30};
+
     /*
      * Linux arm64 system calls (svc #0)
      *

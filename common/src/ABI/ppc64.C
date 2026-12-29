@@ -104,6 +104,9 @@ namespace Dyninst { namespace abi {
       ppc64::vrsave   // reserved for system use
     };
 
+    // bl leaves the return address in the link register.
+    d.function.return_address = register_set{ppc64::lr};
+
     /*
      * Linux 64-bit PowerPC system calls (the sc instruction)
      *

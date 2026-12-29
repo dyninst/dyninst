@@ -53,6 +53,11 @@ namespace Dyninst { namespace abi {
     // still meaningful after it returns (e.g. the aarch64 link register, a
     // thread pointer).
     register_set globals;
+
+    // Registers that hold the address to return to, on entry to a function
+    // (e.g. the aarch64 link register). Empty where the return address is
+    // passed on the stack. This does not add them to `globals`.
+    register_set return_address;
   };
 
   struct definition {

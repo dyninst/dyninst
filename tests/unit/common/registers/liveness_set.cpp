@@ -28,6 +28,10 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+#include "registers/AMDGPU/amdgpu_gfx908_regs.h"
+#include "registers/AMDGPU/amdgpu_gfx90a_regs.h"
+#include "registers/AMDGPU/amdgpu_gfx940_regs.h"
+#include "registers/AMDGPU/amdgpu_gfx950_regs.h"
 #include "registers/LivenessSet.h"
 #include "registers/abi.h"
 #include "registers/abstract_regs.h"
@@ -177,6 +181,17 @@ namespace {
     expect(abi.getCallWrittenRegisters().contains(scratch), name + ": caller-saved " + scratch.name());
   }
 
+  // The registers holding the return address on entry to a function. Every
+  // expected register must be tracked, so the count is checked as well.
+  void check_return_address(Dyninst::Architecture arch, Dyninst::register_set const& expected) {
+    auto const& abi = Dyninst::ABI::get(arch);
+    std::string const name = Dyninst::getArchitectureName(arch);
+    auto const& ra = abi.getReturnAddressRegisters();
+
+    expect(ra.count() == expected.size(), name + ": return-address register count");
+    expect(ra == Dyninst::LivenessSet(abi, expected), name + ": return-address registers");
+  }
+
 }
 
 int main() {
@@ -215,6 +230,8 @@ int main() {
                name + ", unmodelled: a call reads every register");
         expect(abi.getReturnReadRegisters() == abi.getAllRegs(),
                name + ", unmodelled: a return reads every register");
+        expect(abi.getReturnAddressRegisters().none(),
+               name + ", unmodelled: no return-address registers");
         break;
       }
 
@@ -235,6 +252,20 @@ int main() {
                    Dyninst::aarch64::x9);
   check_convention(Dyninst::Arch_riscv64, Dyninst::riscv64::a0, Dyninst::riscv64::s1,
                    Dyninst::riscv64::t0);
+
+  check_return_address(Dyninst::Arch_x86, Dyninst::register_set{});
+  check_return_address(Dyninst::Arch_x86_64, Dyninst::register_set{});
+  check_return_address(Dyninst::Arch_ppc64, Dyninst::register_set{Dyninst::ppc64::lr});
+  check_return_address(Dyninst::Arch_aarch64, Dyninst::register_set{Dyninst::aarch64::x30});
+  check_return_address(Dyninst::Arch_riscv64, Dyninst::register_set{Dyninst::riscv64::ra});
+  check_return_address(Dyninst::Arch_amdgpu_gfx908,
+                       Dyninst::register_set{Dyninst::amdgpu_gfx908::s30, Dyninst::amdgpu_gfx908::s31});
+  check_return_address(Dyninst::Arch_amdgpu_gfx90a,
+                       Dyninst::register_set{Dyninst::amdgpu_gfx90a::s30, Dyninst::amdgpu_gfx90a::s31});
+  check_return_address(Dyninst::Arch_amdgpu_gfx940,
+                       Dyninst::register_set{Dyninst::amdgpu_gfx940::s30, Dyninst::amdgpu_gfx940::s31});
+  check_return_address(Dyninst::Arch_amdgpu_gfx950,
+                       Dyninst::register_set{Dyninst::amdgpu_gfx950::s30, Dyninst::amdgpu_gfx950::s31});
 
   // The decoder reports PowerPC registers in either namespace.
   auto const& ppc = Dyninst::ABI::get(Dyninst::Arch_ppc64);

@@ -29,6 +29,10 @@
  */
 
 #include "ABI/definitions.h"
+#include "registers/AMDGPU/amdgpu_gfx908_regs.h"
+#include "registers/AMDGPU/amdgpu_gfx90a_regs.h"
+#include "registers/AMDGPU/amdgpu_gfx940_regs.h"
+#include "registers/AMDGPU/amdgpu_gfx950_regs.h"
 
 namespace Dyninst { namespace abi {
 
@@ -37,7 +41,35 @@ namespace Dyninst { namespace abi {
    *
    * No calling convention is modelled. Calls are assumed to preserve every
    * register, and traps to read every register.
+   *
+   * A device function's caller leaves the return address in s[30:31]
+   * (llvm/docs/AMDGPUUsage.rst, "Non-Kernel Functions").
    */
+  namespace {
+    register_set returnAddress(Architecture arch) {
+      switch(arch) {
+        case Arch_amdgpu_gfx908: return register_set{amdgpu_gfx908::s30, amdgpu_gfx908::s31};
+        case Arch_amdgpu_gfx90a: return register_set{amdgpu_gfx90a::s30, amdgpu_gfx90a::s31};
+        case Arch_amdgpu_gfx940: return register_set{amdgpu_gfx940::s30, amdgpu_gfx940::s31};
+        case Arch_amdgpu_gfx950: return register_set{amdgpu_gfx950::s30, amdgpu_gfx950::s31};
+
+        // Not AMDGPU: make_amdgpu is not called for these.
+        case Arch_none:
+        case Arch_x86:
+        case Arch_x86_64:
+        case Arch_ppc32:
+        case Arch_ppc64:
+        case Arch_aarch32:
+        case Arch_aarch64:
+        case Arch_riscv64:
+        case Arch_cuda:
+        case Arch_intelGen9:
+          break;
+      }
+      return register_set{};
+    }
+  }
+
   definition make_amdgpu(Architecture arch) {
     definition d;
 
@@ -45,6 +77,7 @@ namespace Dyninst { namespace abi {
       d.function.preserved.insert(r);
       d.syscall.params.insert(r);
     }
+    d.function.return_address = returnAddress(arch);
 
     return d;
   }

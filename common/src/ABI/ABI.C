@@ -142,6 +142,7 @@ namespace Dyninst {
     params_ = LivenessSet(*this, def.function.params);
     returns_ = LivenessSet(*this, def.function.returns);
     calleeSaved_ = LivenessSet(*this, def.function.preserved);
+    returnAddress_ = LivenessSet(*this, def.function.return_address);
     LivenessSet const globals(*this, def.function.globals);
 
     callRead_ = params_ | globals;
