@@ -95,15 +95,18 @@ namespace Dyninst {
     return "UNKNOWN";
   }
 
-  // True if `arch` is any AMDGPU GPU generation. A family predicate so callers can ask "is this AMDGPU?"
-  // without naming each gen -- useful for checks that want an architecture family (e.g. converting
-  // compile-time guards to runtime gates). Every enumerator is listed so -Wswitch flags a future arch.
-  inline bool isArchitectureAMDGPU(Architecture arch) {
+  // The AMDGPU generations, as a subset of Architecture. Code that does something
+  // different per generation switches on toAmdgpuArch(arch), and so names only the
+  // AMDGPU generations; -Wswitch still flags it when a generation is added here.
+  enum class AmdgpuArch { gfx908, gfx90a, gfx940, gfx950, unsupported };
+
+  // Every Architecture is listed, so -Wswitch flags a new one here.
+  inline AmdgpuArch toAmdgpuArch(Architecture arch) {
     switch(arch) {
-      case Arch_amdgpu_gfx908:
-      case Arch_amdgpu_gfx90a:
-      case Arch_amdgpu_gfx940:
-      case Arch_amdgpu_gfx950: return true;
+      case Arch_amdgpu_gfx908: return AmdgpuArch::gfx908;
+      case Arch_amdgpu_gfx90a: return AmdgpuArch::gfx90a;
+      case Arch_amdgpu_gfx940: return AmdgpuArch::gfx940;
+      case Arch_amdgpu_gfx950: return AmdgpuArch::gfx950;
       case Arch_none:
       case Arch_x86:
       case Arch_x86_64:
@@ -113,9 +116,14 @@ namespace Dyninst {
       case Arch_aarch64:
       case Arch_riscv64:
       case Arch_cuda:
-      case Arch_intelGen9: return false;
+      case Arch_intelGen9: return AmdgpuArch::unsupported;
     }
-    return false;
+    return AmdgpuArch::unsupported;
+  }
+
+  // True if `arch` is any AMDGPU generation.
+  inline bool isArchitectureAMDGPU(Architecture arch) {
+    return toAmdgpuArch(arch) != AmdgpuArch::unsupported;
   }
 
   inline bool isAligned(Architecture arch, Dyninst::Address addr) {
