@@ -418,7 +418,6 @@ class DYNINST_EXPORT typeFunction : public Type {
    typeFunction(boost::shared_ptr<Type> retType, std::string name = "");
    typeFunction(Type* retType, std::string name = "")
       : typeFunction(retType->reshare(), name) {}
-   // The Symtab parameter is not used. It is deprecated and will be removed.
    static typeFunction *create(std::string &name, boost::shared_ptr<Type> retType, 
                                dyn_c_vector<boost::shared_ptr<Type>> &paramTypes, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    static typeFunction *create(std::string &n, Type* rt, dyn_c_vector<Type*> &p, DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
@@ -543,7 +542,6 @@ class DYNINST_EXPORT typeStruct : public fieldListType {
    typeStruct();
    typeStruct(typeId_t ID, std::string name = "");
    typeStruct(std::string name);
-   // The Symtab parameter is not used. It is deprecated and will be removed.
    static typeStruct *create(std::string &name, dyn_c_vector< std::pair<std::string, boost::shared_ptr<Type> > *> &flds,
                              DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    static typeStruct *create(std::string &n, dyn_c_vector<std::pair<std::string, Type*>*> &f,
@@ -574,7 +572,6 @@ class DYNINST_EXPORT typeUnion : public fieldListType {
    typeUnion();
    typeUnion(typeId_t ID, std::string name = "");
    typeUnion(std::string name);
-   // The Symtab parameter is not used. It is deprecated and will be removed.
    static typeUnion *create(std::string &name, dyn_c_vector<std::pair<std::string, boost::shared_ptr<Type>> *> &fieldNames,
    							DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    static typeUnion *create(std::string &n, dyn_c_vector<std::pair<std::string, Type*>*> &f,
