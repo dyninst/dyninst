@@ -105,6 +105,19 @@ static int elfSymVisibility(Symbol::SymbolVisibility sVisibility)
   }
 }
 
+// The st_other byte to write for 'symbol': its visibility, and the bits above it
+// as they were read, which depend on the architecture.  On ppc64 ELFv2 they hold
+// the function's local entry point.
+static unsigned char elfSymOther(Symbol const *symbol)
+{
+  int const visibility{ELF64_ST_VISIBILITY(elfSymVisibility(symbol->getVisibility()))};
+  int const other{symbol->getElfOther()};
+  if (other < 0)  {
+    return static_cast<unsigned char>(visibility);
+  }
+  return static_cast<unsigned char>((other & ~ELF64_ST_VISIBILITY(-1)) | visibility);
+}
+
 std::string phdrTypeStr(Elf64_Word phdr_type) {
     switch (phdr_type) {
         case PT_NULL:
@@ -159,7 +172,7 @@ bool emitElf<ElfTypes>::createElfSymbol(Symbol *symbol, unsigned strIndex, vecto
     }
 
     sym->st_size = symbol->getSize();
-    sym->st_other = ELF64_ST_VISIBILITY(elfSymVisibility(symbol->getVisibility()));
+    sym->st_other = elfSymOther(symbol);
     sym->st_info = (unsigned char) ELF64_ST_INFO(elfSymBind(symbol->getLinkage()), elfSymType(symbol));
 
     if (symbol->getRegion()) {
