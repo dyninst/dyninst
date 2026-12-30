@@ -64,36 +64,36 @@
 
 static int extra_space_check;
 
-static void emitXMMRegsSaveRestore(codeGen& gen, bool isRestore)
+// movdqa between %xmmN and N*16(%rax). With 'all', every one of %xmm0-%xmm15;
+// otherwise only the live ones among %xmm0-%xmm7.
+static void emitXMMRegsSaveRestore(codeGen& gen, bool isRestore, bool all)
 {
    GET_PTR(insn, gen);
-   for(int reg = 0; reg <= 7; ++reg)
+   int const last = all ? 15 : 7;
+   for (int reg = 0; reg <= last; ++reg)
    {
      registerSlot* r = (*gen.rs())[(REGNUM_XMM0 + reg)];
-     if( r && r->liveState == registerSlot::dead) 
+     if (!all && r && r->liveState == registerSlot::dead)
      {
        continue;
      }
-     unsigned char offset = reg * 16;
      append_memory_as_byte(insn, 0x66);
+     if (reg >= 8) {
+       append_memory_as_byte(insn, 0x44);   // REX.R: %xmm8-%xmm15
+     }
      append_memory_as_byte(insn, 0x0f);
-     // 6f to save, 7f to restore
-     if(isRestore) 
-     {
-       append_memory_as_byte(insn, 0x6f);
-     }
-     else
-     {
-       append_memory_as_byte(insn, 0x7f);
-     }
-     
+     // 6f to restore (load), 7f to save (store)
+     append_memory_as_byte(insn, isRestore ? 0x6f : 0x7f);
+
+     unsigned char const regField = static_cast<unsigned char>(0x8 * (reg & 7));
      if (reg == 0) {
-       append_memory_as_byte(insn, 0x00);
-     }
-     else {
-       unsigned char modrm = 0x40 + (0x8 * reg);
-       append_memory_as_byte(insn, modrm);
-       append_memory_as_byte(insn, offset);
+       append_memory_as_byte(insn, 0x00);                  // (%rax)
+     } else if (reg < 8) {
+       append_memory_as_byte(insn, 0x40 + regField);       // disp8(%rax)
+       append_memory_as_byte(insn, static_cast<unsigned char>(reg * 16));
+     } else {
+       append_memory_as_byte(insn, 0x80 + regField);       // disp32(%rax): 128 and up
+       append_memory_as(insn, int32_t{reg * 16});
      }
    }
    SET_PTR(insn, gen);
@@ -1571,11 +1571,13 @@ bool EmitterAMD64::emitBTSaves(baseTramp* bt,  codeGen &gen)
    // The third case is equivalent to the second case, so search the
    // ASTs for function call generation.
    //
+   // A call can write every %xmm register: all sixteen are caller-saved.
+   // Liveness reports an %xmm register dead when the ABI says no caller keeps it
+   // across a call, but under GCC's -fipa-ra a caller can (see shouldSaveReg),
+   // so a tramp that makes a call saves all of them whatever liveness reports.
+   bool callWritesFPRs = bt && bt->makesCall();
    bool useFPRs =  BPatch::bpatch->isForceSaveFPROn() ||
-      ( BPatch::bpatch->isSaveFPROn()      &&
-        gen.rs()->anyLiveFPRsAtEntry()     &&
-        //bt->saveFPRs()               &&
-        bt->makesCall() );
+      ( BPatch::bpatch->isSaveFPROn() && callWritesFPRs );
    bool alignStack = useFPRs || !bt || bt->checkForFuncCalls();
    // Live flags only need to be preserved if the instrumentation can
    // actually change them. On the first generation pass there is no
@@ -1743,58 +1745,44 @@ bool EmitterAMD64::emitBTSaves(baseTramp* bt,  codeGen &gen)
    extra_space_check = extra_space;
 
 
+   // A live x87/MMX register needs fxsave, which also saves every %xmm
+   // register. Otherwise movdqa saves %xmm registers one at a time: all sixteen
+   // when the tramp makes a call, since the call can write any of them, and
+   // without a call the live ones among %xmm0-%xmm7, or fxsave if one of
+   // %xmm8-%xmm15 is live. fxsave/fxrstor cost far more than sixteen movdqa
+   // pairs.
    bool needFXsave = false;
+   bool saveAllXMM = false;
    if (useFPRs) {
-      // need to save the floating point state (x87, MMX, SSE)
-      // Since we're guarenteed to be at least 16-byte aligned
-      // now, the following sequence does the job:
-      //
-      //   fxsave (%rsp)           ; 0x0f 0xae 0x04 0x24
+      for (registerSlot *fpr : gen.rs()->FPRs()) {
+         if (fpr->liveState == registerSlot::dead) continue;
+         bool const isXMM = fpr->number >= REGNUM_XMM0 && fpr->number <= REGNUM_XMM15;
+         bool const isLowXMM = fpr->number <= REGNUM_XMM7 && isXMM;
+         if (!isXMM || (!callWritesFPRs && !isLowXMM)) {
+            needFXsave = true;
+            break;
+         }
+      }
+      saveAllXMM = callWritesFPRs && !needFXsave;
 
-      // Change to REGET if we go back to magic LEA emission
-     
-     for(auto curReg = gen.rs()->FPRs().begin();
-	 curReg != gen.rs()->FPRs().end();
-	 ++curReg)
-     {
-       if((*curReg)->liveState != registerSlot::dead)
-       {
-	 switch ((*curReg)->number) 
-	 {
-	 case REGNUM_XMM0:
-	 case REGNUM_XMM1:
-	 case REGNUM_XMM2:
-	 case REGNUM_XMM3:
-	 case REGNUM_XMM4:
-	 case REGNUM_XMM5:
-	 case REGNUM_XMM6:
-	 case REGNUM_XMM7:
-	   continue;
-	 default:
-	   needFXsave = true;
-	   break;
-	 }
-       }
-     }
-     
-     if(needFXsave)
-     {
-       GET_PTR(buffer, gen);
-       *buffer++ = 0x0f;
-       *buffer++ = 0xae;
-       *buffer++ = 0x04;
-       *buffer++ = 0x24;
-       SET_PTR(buffer, gen);
-     } else 
-     {
-       emitMovRegToReg64(REGNUM_RAX, REGNUM_RSP, true, gen);
-       emitXMMRegsSaveRestore(gen, false);
-     }
+      if (needFXsave) {
+         // fxsave (%rsp): %rsp is at least 16-byte aligned here
+         GET_PTR(buffer, gen);
+         *buffer++ = 0x0f;
+         *buffer++ = 0xae;
+         *buffer++ = 0x04;
+         *buffer++ = 0x24;
+         SET_PTR(buffer, gen);
+      } else {
+         emitMovRegToReg64(REGNUM_RAX, REGNUM_RSP, true, gen);
+         emitXMMRegsSaveRestore(gen, false, saveAllXMM);
+      }
    }
 
    if (bt) {
       bt->savedFPRs = useFPRs;
       bt->wasFullFPRSave = needFXsave;
+      bt->savedAllXMMRegs = saveAllXMM;
       
       bt->createdFrame = createFrame;
       bt->savedOrigAddr = saveOrigAddr;
@@ -1851,7 +1839,7 @@ bool EmitterAMD64::emitBTRestores(baseTramp* bt, codeGen &gen)
      else
      {
        emitMovRegToReg64(REGNUM_RAX, REGNUM_RSP, true, gen);
-       emitXMMRegsSaveRestore(gen, true);
+       emitXMMRegsSaveRestore(gen, true, bt && bt->savedAllXMMRegs);
      }
      
    }
