@@ -196,7 +196,8 @@ static int localEntryField(Symbol const *sym)
 // Where code that already has r2 set enters the function at 'func', 'addend' bytes
 // past 'sym', from the symbol's local entry field.  False if the field is missing,
 // reserved or not about that function: the field of a section symbol, or of a
-// function the addend moves away from, is not the callee's.
+// function the addend moves away from, is not the callee's.  Also false if it is 0
+// (one entry point): Symtab used to write 0 for every function, so the code decides.
 static bool symbolLocalEntry(Symbol const *sym, Offset func, Offset addend,
                              Offset &entry)
 {
@@ -204,7 +205,7 @@ static bool symbolLocalEntry(Symbol const *sym, Offset func, Offset addend,
     return false;
   }
   int const field{localEntryField(sym)};
-  if (field < 0 || field > 6)  {
+  if (field < 1 || field > 6)  {
     return false;
   }
   entry = field >= 2 ? func + (Offset{1} << field) : func;
