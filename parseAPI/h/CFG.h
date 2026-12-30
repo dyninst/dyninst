@@ -47,7 +47,6 @@
 
 #include "InstructionSource.h"
 #include "ParseContainers.h"
-#include "Annotatable.h"
 #include "DynAST.h"
 #include "CodeSource.h"
 
@@ -423,7 +422,7 @@ class FuncExtent;
 class Loop;
 class LoopTreeNode;
 
-class DYNINST_EXPORT Function : public AnnotatableSparse, public boost::lockable_adapter<boost::recursive_mutex> {
+class DYNINST_EXPORT Function : public boost::lockable_adapter<boost::recursive_mutex> {
    friend class CFGModifier;
    friend class LoopAnalyzer;
    friend class Dyninst::StackAnalysis;
