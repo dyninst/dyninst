@@ -128,7 +128,7 @@ jobs:
           cd libabigail
           autoreconf -i
           mkdir build; cd build
-          ../configure --prefix=/libabigail/install
+          ../configure --prefix=/libabigail/install --disable-static
           make -j${{ env.NUM_BUILD_JOBS }}
           make install
 
