@@ -179,6 +179,13 @@ class DYNINST_EXPORT Symbol : public AnnotatableSparse
 
    SymbolVisibility getVisibility() const { return visibility_; }
 
+   // The st_other byte of the ELF symbol this was read from, or -1 for a
+   // symbol that was not read from an ELF symbol table.  Besides the
+   // visibility (getVisibility), it holds bits whose meaning depends on the
+   // architecture, such as the local entry point of a ppc64 ELFv2 function.
+   int getElfOther() const { return elfOther_; }
+   void setElfOther(int other) { elfOther_ = other; }
+
    int getIndex() const { return index_; }
    bool setIndex(int index) { index_ = index; return true; }
    int getStrIndex() const { return strindex_; }
@@ -233,6 +240,7 @@ class DYNINST_EXPORT Symbol : public AnnotatableSparse
    Offset        offset_{0};
    Offset        ptr_offset_{0};  // Function descriptor offset.  Not available on all platforms.
    Offset        localTOC_{0};
+   int           elfOther_{-1};
    Region*       region_{nullptr};
    Symbol* 	 referring_{nullptr};
    unsigned      size_{0};  // size of this symbol. This is NOT available on all platforms.

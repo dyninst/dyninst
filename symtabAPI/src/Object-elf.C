@@ -2244,6 +2244,7 @@ bool ObjectELF::parse_symbols(Elf_X_Data &symdata, Elf_X_Data &strdata,
 
             if (stype == Symbol::ST_UNKNOWN)
                 newsym->setInternalType(etype);
+            newsym->setElfOther(syms.st_other(i));
 
             if (sec && sec->getRegionName() == OPD_NAME && stype == Symbol::ST_FUNCTION) {
                 newsym = handle_opd_symbol(sec, newsym);
@@ -2402,6 +2403,7 @@ dyn_scnp, Elf_X_Data &symdata,
 
             if (stype == Symbol::ST_UNKNOWN)
                 newsym->setInternalType(etype);
+            newsym->setElfOther(syms.st_other(i));
 
             if (versymSec) {
                 unsigned short raw = symVersions.get(i);
