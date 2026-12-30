@@ -35,7 +35,6 @@
 #include <stddef.h>
 #include <string>
 #include <utility>
-#include "Annotatable.h"
 #include "symutil.h"
 #include "concurrent.h"
 
@@ -110,7 +109,7 @@ typedef enum {
  
 DYNINST_EXPORT const char *visibility2Str(visibility_t v);
 				  
-class DYNINST_EXPORT Type : public  AnnotatableDense
+class DYNINST_EXPORT Type
 {
    friend class typeCollection;
    static Type* upgradePlaceholder(Type *placeholder, Type *new_type);
@@ -241,7 +240,7 @@ public:
    void updateUniqueTypeId(typeId_t);
 };
 
-class DYNINST_EXPORT Field : public AnnotatableDense
+class DYNINST_EXPORT Field
 {
    friend class typeStruct;
    friend class typeUnion;

@@ -44,7 +44,6 @@
 #include "Module.h"
 #include "Region.h"
 #include "Function.h"
-#include "Annotatable.h"
 #include "ProcReader.h"
 #include "Type.h"
 #include "compiler_annotations.h"
@@ -74,8 +73,7 @@ struct symtab_impl;
 
 typedef Dyninst::ProcessReader MemRegReader;
 
-class DYNINST_EXPORT Symtab : public LookupInterface,
-               public AnnotatableSparse
+class DYNINST_EXPORT Symtab : public LookupInterface
 {
    friend class Archive;
    friend class Symbol;

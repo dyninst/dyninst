@@ -34,7 +34,6 @@
 #include <ostream>
 #include <string>
 #include <vector>
-#include "Annotatable.h"
 #include "Symtab.h"
 #include "Aggregate.h"
 #include "VariableLocation.h"
@@ -50,7 +49,7 @@ class Aggregate;
 class Function;
 class FunctionBase;
 
-class DYNINST_EXPORT Variable : public Aggregate, public AnnotatableSparse {
+class DYNINST_EXPORT Variable : public Aggregate {
 	friend class Symtab;
 	friend std::ostream &operator<<(std::ostream &os, const Variable &);
 	private:
