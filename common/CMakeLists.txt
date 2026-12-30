@@ -10,7 +10,6 @@ configure_file(
 
 set(
   _public_headers
-  h/Annotatable.h
   h/Architecture.h
   h/Buffer.h
   h/compiler_annotations.h
@@ -129,7 +128,6 @@ set(
   src/ia32_prefixes.C
   src/instruction-x86.C
   src/stats.C
-  src/Annotatable.C
   src/MappedFile.C
   src/sha1.C
   src/util.C
