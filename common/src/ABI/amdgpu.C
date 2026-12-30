@@ -63,7 +63,7 @@ namespace Dyninst { namespace abi {
     // acc0-acc255 and ttmp0-ttmp15 have consecutive values, so a range of
     // registers is a range of values.
     struct Registers {
-      signed int s0, s3, s4, s29, s30, s31, s32, s39, s48, s55, s64, s71, s80, s87, s96, s101;
+      signed int s0, s3, s29, s30, s31, s32, s39, s48, s55, s64, s71, s80, s87, s96, s101;
       signed int v0, v31, v40, v255;
       signed int acc32, acc255;
       signed int ttmp0, ttmp15;
@@ -71,7 +71,7 @@ namespace Dyninst { namespace abi {
     };
 
 #define DYNINST_AMDGPU_CONVENTION_REGISTERS(NS)                                              \
-  Registers{NS::is0,  NS::is3,  NS::is4,  NS::is29, NS::is30, NS::is31, NS::is32,            \
+  Registers{NS::is0,  NS::is3,  NS::is29, NS::is30, NS::is31, NS::is32,                      \
             NS::is39, NS::is48, NS::is55, NS::is64, NS::is71, NS::is80, NS::is87,            \
             NS::is96, NS::is101, NS::iv0, NS::iv31, NS::iv40, NS::iv255,                     \
             NS::iacc32, NS::iacc255, NS::ittmp0, NS::ittmp15,                                \
@@ -152,15 +152,14 @@ namespace Dyninst { namespace abi {
     d.function.return_address =
         register_set{MachRegister(amdgpu_arch_regs.s30), MachRegister(amdgpu_arch_regs.s31)};
     for(auto reg : MachRegister::getAllRegistersForArch(arch)) {
-      // Arguments: v0-v31 and s0-s29. s0-s3 hold the scratch resource where it
-      // is passed, s4-s15 the implicit arguments (dispatch, queue and implicit
+      // Arguments: v0-v31 and s0-s29 on every generation. s0-s3 hold the
+      // scratch resource where it is passed, and 'inreg' arguments where it is
+      // not; s4-s15 hold the implicit arguments (dispatch, queue and implicit
       // argument pointers, dispatch id, workgroup ids, LDS kernel id), and the
-      // rest of s4-s29 the 'inreg' arguments. v31 also carries the packed
-      // work-item ids.
-      bool const isParam =
-          between(reg, amdgpu_arch_regs.v0, amdgpu_arch_regs.v31) ||
-          between(reg, amdgpu_arch_regs.s4, amdgpu_arch_regs.s29) ||
-          (passesScratchResource(arch) && between(reg, amdgpu_arch_regs.s0, amdgpu_arch_regs.s3));
+      // rest of s4-s29 'inreg' arguments. v31 also carries the packed work-item
+      // ids.
+      bool const isParam = between(reg, amdgpu_arch_regs.v0, amdgpu_arch_regs.v31) ||
+                           between(reg, amdgpu_arch_regs.s0, amdgpu_arch_regs.s29);
       if(isParam) d.function.params.insert(reg);
 
       // Results come back in v0-v31.

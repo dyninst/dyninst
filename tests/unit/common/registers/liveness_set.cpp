@@ -252,6 +252,16 @@ int main() {
                    Dyninst::aarch64::x9);
   check_convention(Dyninst::Arch_riscv64, Dyninst::riscv64::a0, Dyninst::riscv64::s1,
                    Dyninst::riscv64::t0);
+  // s0 is an argument on every generation: the scratch resource on gfx908 and
+  // gfx90a, an 'inreg' argument on gfx940 and gfx950.
+  check_convention(Dyninst::Arch_amdgpu_gfx908, Dyninst::amdgpu_gfx908::s0,
+                   Dyninst::amdgpu_gfx908::s48, Dyninst::amdgpu_gfx908::s40);
+  check_convention(Dyninst::Arch_amdgpu_gfx90a, Dyninst::amdgpu_gfx90a::s0,
+                   Dyninst::amdgpu_gfx90a::s48, Dyninst::amdgpu_gfx90a::s40);
+  check_convention(Dyninst::Arch_amdgpu_gfx940, Dyninst::amdgpu_gfx940::s0,
+                   Dyninst::amdgpu_gfx940::s48, Dyninst::amdgpu_gfx940::s40);
+  check_convention(Dyninst::Arch_amdgpu_gfx950, Dyninst::amdgpu_gfx950::s0,
+                   Dyninst::amdgpu_gfx950::s48, Dyninst::amdgpu_gfx950::s40);
 
   check_return_address(Dyninst::Arch_x86, Dyninst::register_set{});
   check_return_address(Dyninst::Arch_x86_64, Dyninst::register_set{});
