@@ -15,7 +15,7 @@ string(JOIN "|" _sonames ${_sonames})
 # One test for every library, so every configuration has the same tests: skipped without
 # its static variant, or without objdump.
 foreach(l ${_libs})
-  set(_requires objdump static_lib:${l})
+  set(_requires static_exe objdump static_lib:${l})
   dyninst_add_test_executable(
     static_link_${l}
     SOURCE_FILES static_link.cpp
