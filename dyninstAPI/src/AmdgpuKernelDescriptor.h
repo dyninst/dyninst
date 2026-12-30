@@ -288,6 +288,39 @@ public:
   // DON'T USE THIS FOR MODIFYING KDs.
   void *getRawPtr() { return (void *)&kdRepr; }
 
+  // Arch-family / capability predicates. Public so consumers can branch the register model, VGPR/AGPR
+  // granule, and scratch ABI on the KD's architecture (e.g. hasGfx90aComputePgmRsrc3Layout() for the
+  // gfx90a/942/950 architected acc-VGPR file) without re-deriving it from the ELF e_flags mach byte.
+  bool isGfx6() const;
+  bool isGfx7() const;
+  bool isGfx8() const;
+  bool isGfx9() const;
+  bool hasGfx90aComputePgmRsrc3Layout() const;
+  bool isGfx9Plus() const;
+  bool isGfx10() const;
+  bool isGfx10Plus() const;
+  bool isGfx11() const;
+  // gfx940, gfx941, gfx942, gfx950 and gfx9-4-generic: the targets with LLVM's FeatureGFX940Insts.
+  bool hasGfx940Insts() const;
+
+  // How the hardware sets up a kernel of this architecture, as LLVM models it
+  // (llvm/lib/Target/AMDGPU/AMDGPU.td, AMDGPUUsage "Initial Kernel Execution State").
+  //
+  // Architected flat scratch: the hardware sets FLAT_SCRATCH for each wave, so the kernel is given no
+  // flat_scratch_init SGPRs (FeatureArchitectedFlatScratch).
+  bool supportsArchitectedFlatScratch() const;
+  // The work-item IDs arrive packed in v0 (x in bits 9:0, y in 19:10, z in 29:20) instead of in v0, v1
+  // and v2 (FeaturePackedTID).
+  bool usesPackedWorkitemId() const;
+  // 64 lanes per wave: the kernel does not enable wave32.
+  bool isWave64() const;
+  // The unit of COMPUTE_PGM_RSRC1.GRANULATED_WORKITEM_VGPR_COUNT: the kernel is given
+  // (GRANULATED_WORKITEM_VGPR_COUNT + 1) * vgprEncodingGranule() VGPRs (getVGPREncodingGranule).
+  uint32_t vgprEncodingGranule() const;
+
+  // The ELF machine (EF_AMDGPU_MACH_*) this descriptor was read for.
+  unsigned getAmdgpuMach() const { return amdgpuMach; }
+
 private:
   void dumpCOMPUTE_PGM_RSRC3(std::ostream &os) const;
   void dumpCOMPUTE_PGM_RSRC3_Gfx90a(std::ostream &os) const;
@@ -298,18 +331,6 @@ private:
   void dumpCOMPUTE_PGM_RSRC2(std::ostream &os) const;
 
   void dumpKernelCodeProperties(std::ostream &os) const;
-
-  bool isGfx6() const;
-  bool isGfx7() const;
-  bool isGfx8() const;
-  bool isGfx9() const;
-  bool hasGfx90aComputePgmRsrc3Layout() const;
-  bool isGfx9Plus() const;
-  bool isGfx10() const;
-  bool isGfx10Plus() const;
-  bool isGfx11() const;
-
-  bool supportsArchitectedFlatScratch() const;
 
   std::string name;
 

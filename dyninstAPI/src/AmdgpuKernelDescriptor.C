@@ -67,13 +67,15 @@ bool AmdgpuKernelDescriptor::isGfx9() const {
 // Does COMPUTE_PGM_RSRC3 use the GFX90A field layout (ACCUM_OFFSET + TG_SPLIT), i.e. the architected
 // acc-VGPR / unified VGPR+AGPR file? This is what guards getCOMPUTE_PGM_RSRC3_AccumOffset()/TgSplit()
 // and selects the GFX90A (vs GFX10+) RSRC3 dump format -- a capability, not an arch range.
-//
-// It MUST be an explicit set, not a `>= GFX90A && <= GFX942` range: the AMDGPU mach IDs interleave CDNA
-// and RDNA (e.g. gfx1100=0x41 .. gfx1250=0x49 sit between gfx90a=0x3f and gfx942=0x4c), so a range would
-// wrongly match RDNA parts. Add a mach here when a new CDNA arch with this RSRC3 layout gains support.
 bool AmdgpuKernelDescriptor::hasGfx90aComputePgmRsrc3Layout() const {
+  return amdgpuMach == EF_AMDGPU_MACH_AMDGCN_GFX90A || hasGfx940Insts();
+}
+
+// It MUST be an explicit set, not a `>= GFX940 && <= GFX950` range: the AMDGPU mach IDs interleave CDNA
+// and RDNA (e.g. gfx1100=0x41 .. gfx1250=0x49 sit between gfx90a=0x3f and gfx942=0x4c), so a range would
+// wrongly match RDNA parts. Add a mach here when a new CDNA arch of this family gains support.
+bool AmdgpuKernelDescriptor::hasGfx940Insts() const {
   switch (amdgpuMach) {
-  case EF_AMDGPU_MACH_AMDGCN_GFX90A:         // 0x3f, CDNA2
   case 0x040:                                // gfx940, CDNA3 (no named enum; removed from LLVM, kept for old objects)
   case 0x04b:                                // gfx941, CDNA3 (no named enum; removed from LLVM, kept for old objects)
   case EF_AMDGPU_MACH_AMDGCN_GFX942:         // 0x4c, CDNA3
@@ -663,17 +665,24 @@ void AmdgpuKernelDescriptor::setKernelCodeProperty_UsesDynamicStack(bool value) 
       INSERT_FIELD_16(kdRepr.kernel_code_properties, value, KERNEL_CODE_PROPERTY_USES_DYNAMIC_STACK);
 }
 
+// The gfx11 and gfx12 parts have architected flat scratch and packed work-item IDs as well; these
+// predicates cover the ones isGfx11() knows.
 bool AmdgpuKernelDescriptor::supportsArchitectedFlatScratch() const {
-  switch (amdgpuMach) {
-  case EF_AMDGPU_MACH_AMDGCN_GFX942:
-  case EF_AMDGPU_MACH_AMDGCN_GFX1100:
-  case EF_AMDGPU_MACH_AMDGCN_GFX1101:
-  case EF_AMDGPU_MACH_AMDGCN_GFX1102:
-  case EF_AMDGPU_MACH_AMDGCN_GFX1103:
-    return true;
-  default:
-    return false;
-  }
+  return hasGfx940Insts() || isGfx11();
+}
+
+bool AmdgpuKernelDescriptor::usesPackedWorkitemId() const {
+  return amdgpuMach == EF_AMDGPU_MACH_AMDGCN_GFX90A || hasGfx940Insts() || isGfx11();
+}
+
+bool AmdgpuKernelDescriptor::isWave64() const { return !getKernelCodeProperty_EnableWavefrontSize32(); }
+
+// 8 on the targets with gfx90a instructions (gfx90a and the gfx940 family), else 8 for wave32 and 4 for
+// wave64.
+uint32_t AmdgpuKernelDescriptor::vgprEncodingGranule() const {
+  if (amdgpuMach == EF_AMDGPU_MACH_AMDGCN_GFX90A || hasGfx940Insts())
+    return 8;
+  return isWave64() ? 4 : 8;
 }
 
 //
