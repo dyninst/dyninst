@@ -138,15 +138,6 @@ void emitJcc(int condition, int offset,
 /****************************************************************************/
 /****************************************************************************/
 
-/**
- * tramp_pre_frame_size is the amount of space the base trampoline allocates
- * on the stack before setting up a stack frame.  It's needed to stack
- * walk out of base tramps.  Should be treated as a constant, but the
- * C++ scoping rules for const are stupid.
- **/
-
-int tramp_pre_frame_size_32 = 36; //Stack space allocated by 'pushf; pusha'
-
 /**************************************************************
  *
  *  code generator for x86
