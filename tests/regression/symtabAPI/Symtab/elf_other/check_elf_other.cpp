@@ -11,8 +11,10 @@
  * dyninst_toc_function reads a global variable, which normally goes through
  * the TOC; code built for PC-relative addressing needs no TOC.
  *
- * Writing the program with Symtab must keep the whole byte.  The test sets
- * bits above the visibility first, so this is checked on every architecture.
+ * Writing the program with Symtab must keep the whole byte.  With the argument
+ * 'write', the program sets bits above the visibility, writes itself, and
+ * checks the copy, so this is checked on every architecture.  Writing needs
+ * code generation for the host, so that runs as a test of its own.
  */
 #include "Symbol.h"
 #include "Symtab.h"
@@ -145,12 +147,21 @@ int checkWritten(st::Symtab *self, std::string const &path)
 
 }
 
-int main(int, char **argv)
+int main(int argc, char **argv)
 {
   st::Symtab *self{nullptr};
   if (!st::Symtab::openFile(self, argv[0]))  {
     std::fprintf(stderr, "cannot open %s\n", argv[0]);
     return EXIT_FAILURE;
+  }
+  if (argc > 1)  {
+    if (std::string{argv[1]} != "write")  {
+      std::fprintf(stderr, "usage: %s [write]\n", argv[0]);
+      return EXIT_FAILURE;
+    }
+    int const failures{checkWritten(self, std::string{argv[0]} + ".written")};
+    std::printf("%s\n", failures ? "FAILED" : "PASSED");
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
   }
   int failures{0};
 
@@ -179,8 +190,6 @@ int main(int, char **argv)
                  made.getElfOther());
     ++failures;
   }
-
-  failures += checkWritten(self, std::string{argv[0]} + ".written");
 
   std::printf("%s\n", failures ? "FAILED" : "PASSED");
   return failures ? EXIT_FAILURE : EXIT_SUCCESS;
