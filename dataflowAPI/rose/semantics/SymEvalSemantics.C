@@ -267,14 +267,17 @@ Dyninst::Absloc SymEvalSemantics::RegisterStateASTARM64::convert(const RegisterD
     unsigned int size = reg.get_nbits();
 
     switch (major) {
+        // A 32-bit access to a general-purpose register or the stack pointer
+        // names the same location as the 64-bit access, as in
+        // AbsRegionConverter::convert. The width of the access is carried by
+        // the semantic value, not by the location.
         case armv8_regclass_gpr: {
             unsigned int minor = reg.get_minor();
 
             if (minor == armv8_gpr_zr) {
-                mreg = Dyninst::MachRegister((size == 32) ? Dyninst::aarch64::wzr : Dyninst::aarch64::xzr);
+                mreg = Dyninst::aarch64::xzr;
             } else {
-                Dyninst::MachRegister base = (size == 32) ? Dyninst::aarch64::w0 : Dyninst::aarch64::x0;
-                mreg = Dyninst::MachRegister(base.val() + (minor - armv8_gpr_r0));
+                mreg = Dyninst::MachRegister(Dyninst::aarch64::x0.val() + (minor - armv8_gpr_r0));
             }
         }
             break;
@@ -309,7 +312,7 @@ Dyninst::Absloc SymEvalSemantics::RegisterStateASTARM64::convert(const RegisterD
             mreg = Dyninst::MachRegister(Dyninst::aarch64::pc);
             break;
         case armv8_regclass_sp:
-            mreg = Dyninst::MachRegister((size == 32) ? Dyninst::aarch64::wsp : Dyninst::aarch64::sp);
+            mreg = Dyninst::aarch64::sp;
             break;
         case armv8_regclass_pstate: {
             unsigned int offset = reg.get_offset();
