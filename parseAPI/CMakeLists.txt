@@ -23,6 +23,8 @@ set(
   src/IA_x86.C
   src/IdiomModelDesc.C
   src/IndirectAnalyzer.C
+  src/JumpTableBases.C
+  src/JumpTableBases-x86_64.C
   src/IndirectASTVisitor.C
   src/InstructionAdapter.C
   src/JumpTableFormatPred.C
@@ -71,6 +73,7 @@ set(
   src/IA_x86.h
   src/IndirectAnalyzer.h
   src/IndirectASTVisitor.h
+  src/JumpTableBases.h
   src/JumpTableFormatPred.h
   src/JumpTableIndexPred.h
   src/LoopAnalyzer.h

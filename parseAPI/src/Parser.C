@@ -79,6 +79,7 @@ Parser::Parser(CodeObject & obj, CFGFactory & fact, ParseCallbackManager & pcb) 
     _cfgfact(fact),
     _pcb(pcb),
     _parse_data(NULL),
+    _table_bases(*obj.cs()),
     _parse_state(UNPARSED)
 {
     // cache plt entries for fast lookup
