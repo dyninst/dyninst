@@ -73,6 +73,8 @@ struct eh_frame_cie {
     unsigned char address_encoding{DW_EH_PE_absptr};
     unsigned char lsda_encoding{DW_EH_PE_omit};
     bool signal_frame{false};
+    // The unit of the DW_CFA_advance_loc operands, in bytes of code.
+    Address code_alignment_factor{0};
     // The rules in effect at the start of each of its FDEs.
     const unsigned char *initial_instructions{nullptr};
     const unsigned char *initial_instructions_end{nullptr};

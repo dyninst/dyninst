@@ -3351,6 +3351,7 @@ static bool read_stays_before(unsigned char encoding, int word_size, const unsig
 static eh_frame_cie read_eh_frame_cie(Dwarf_CIE const &cie, mach_relative_info mi,
                                       const unsigned char *section, Address section_addr) {
     eh_frame_cie info{};
+    info.code_alignment_factor = cie.code_alignment_factor;
     info.initial_instructions = cie.initial_instructions;
     info.initial_instructions_end = cie.initial_instructions_end;
     char const *augmentation{cie.augmentation};
@@ -3525,6 +3526,58 @@ std::vector<AddressRange> ObjectELF::getEHFrameRanges() const {
                *op != DW_CFA_advance_loc1 && *op != DW_CFA_advance_loc2 &&
                *op != DW_CFA_advance_loc4;
     };
+    // On x86 and x86_64, the largest CFA offset that the first byte of a
+    // function can leave; 0 on other architectures, where no such bound is
+    // used. At a function's entry the CFA is the stack pointer plus the return
+    // address that the call pushed, one stack slot. Of the one-byte
+    // instructions that move the stack pointer, only a push (of a register or
+    // of the flags) grows the frame, by one slot. Pop, popf and ret shrink it,
+    // and leave sets the stack pointer from the frame pointer, which at an
+    // entry is the caller's, above it.
+    Address const max_cfa_offset_after_one_byte{[](Dyninst::Architecture arch) -> Address {
+        constexpr Address x86_stack_slot{4};
+        constexpr Address x86_64_stack_slot{8};
+        // The return address and one push.
+        constexpr Address slots_after_one_push{2};
+        switch (arch) {
+            case Dyninst::Arch_x86:
+                return slots_after_one_push * x86_stack_slot;
+            case Dyninst::Arch_x86_64:
+                return slots_after_one_push * x86_64_stack_slot;
+            default:
+                return 0;
+        }
+    }(getArch())};
+    // GCC 8 begins a split-off part that only an exception handler enters with
+    // a one-byte nop, so the rules that describe the function's frame come
+    // after that byte, where rules_at_start does not look. A CFA offset there
+    // that one byte at an entry cannot reach shows that the frame was already
+    // built. Only the DW_CFA_advance_loc and DW_CFA_def_cfa_offset that GCC
+    // emits there are recognized.
+    auto frame_before_first_byte = [&](eh_frame_fde const &fde) {
+        constexpr Address one_byte{1};
+        if (max_cfa_offset_after_one_byte == 0) {
+            return false;
+        }
+        auto const *op{std::find_if(fde.instructions, fde.instructions_end,
+                                    [](unsigned char c) { return c != DW_CFA_nop; })};
+        if (op == fde.instructions_end || (*op & DW_CFA_primary_mask) != DW_CFA_advance_loc) {
+            return false;
+        }
+        Address const advance{(*op & static_cast<unsigned char>(~DW_CFA_primary_mask)) *
+                              fde.cie.code_alignment_factor};
+        ++op;
+        if (advance != one_byte || op == fde.instructions_end || *op != DW_CFA_def_cfa_offset) {
+            return false;
+        }
+        ++op;
+        if (!read_stays_before(DW_EH_PE_uleb128, mi.word_size, op, fde.instructions_end)) {
+            return false;
+        }
+        unsigned long cfa_offset{0};
+        read_val_of_type(DW_EH_PE_uleb128, &cfa_offset, op, mi);
+        return cfa_offset > max_cfa_offset_after_one_byte;
+    };
     // Nops pad the initial instructions to the CIE's alignment.
     auto initial_state = [](eh_frame_cie const &cie) {
         using reverse = std::reverse_iterator<const unsigned char *>;
@@ -3548,7 +3601,7 @@ std::vector<AddressRange> ObjectELF::getEHFrameRanges() const {
         // its start is not the start of code.
         if (fde.low_pc == 0 || fde.length == 0 || fde.cie.signal_frame ||
             fde.low_pc + fde.length < fde.low_pc || fde.instructions == nullptr ||
-            rules_at_start(fde)) {
+            rules_at_start(fde) || frame_before_first_byte(fde)) {
             return;
         }
         candidates.push_back({AddressRange(fde.low_pc, fde.low_pc + fde.length),
