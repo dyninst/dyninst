@@ -320,11 +320,6 @@ class image : public codeRange {
    const std::vector <image_variable *> *findVarVectorByPretty(const std::string &name);
    const std::vector <image_variable *> *findVarVectorByMangled(const std::string &name);
 
-   // Find the vector of functions determined by a filter function
-   std::vector <parse_func *> *findFuncVectorByPretty(functionNameSieve_t bpsieve, 
-                                                    void *user_data, 
-                                                    std::vector<parse_func *> *found);
-
    /*********************************************************************/
    /**** Function lookup (by name or address) routines               ****/
    /****                                                             ****/
