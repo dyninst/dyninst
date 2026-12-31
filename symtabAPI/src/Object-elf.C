@@ -3494,7 +3494,11 @@ bool Dyninst::SymtabAPI::walk_eh_frame(const unsigned char e_ident[], mach_relat
 
 std::vector<AddressRange> ObjectELF::getEHFrameRanges() const {
     std::vector<AddressRange> ranges;
-    if (eh_frame_scn_ == nullptr) {
+    // In an object file the initial locations are not final: the linker fills
+    // them in from the relocations of .eh_frame, which are not applied here.
+    // What the field holds before that depends on the target (zero with RELA
+    // on x86_64, the addend with REL on i386), so no range can be trusted.
+    if (eh_frame_scn_ == nullptr || isUnlinkedObjectFile()) {
         return ranges;
     }
     mach_relative_info mi{};

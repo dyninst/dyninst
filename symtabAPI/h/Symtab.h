@@ -208,7 +208,8 @@ class DYNINST_EXPORT Symtab : public LookupInterface,
    // function, in section order; a stripped file keeps them. Leaves out the
    // FDEs of discarded code, of signal trampolines, and of the parts that a
    // compiler split off from a function (foo.cold), which are entered inside
-   // the function's frame. Empty for a file with no .eh_frame.
+   // the function's frame. Empty for a file with no .eh_frame, and for an
+   // object file, whose .eh_frame addresses the linker has yet to fill in.
    std::vector<AddressRange> getEHFrameRanges() const;
    bool findCatchBlock(ExceptionBlock &excp, Offset addr, 
          unsigned size = 0);
