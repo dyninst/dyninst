@@ -418,12 +418,11 @@ class DYNINST_EXPORT typeFunction : public Type {
    typeFunction(boost::shared_ptr<Type> retType, std::string name = "");
    typeFunction(Type* retType, std::string name = "")
       : typeFunction(retType->reshare(), name) {}
-   // The Symtab parameter is not used. It is deprecated and will be removed.
    static typeFunction *create(std::string &name, boost::shared_ptr<Type> retType, 
-                               dyn_c_vector<boost::shared_ptr<Type>> &paramTypes, Symtab *obj = NULL);
-   static typeFunction *create(std::string &n, Type* rt, dyn_c_vector<Type*> &p, Symtab* o = NULL) {
+                               dyn_c_vector<boost::shared_ptr<Type>> &paramTypes, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
+   static typeFunction *create(std::string &n, Type* rt, dyn_c_vector<Type*> &p, DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
      dyn_c_vector<boost::shared_ptr<Type>> pp;
-     auto r = create(n, rt->reshare(), pp, o);
+     auto r = create(n, rt->reshare(), pp);
      for(auto it = pp.begin(); it != pp.end(); ++it) p.push_back(it->get());
      return r;
    }
@@ -489,8 +488,7 @@ public:
         props.is_signed = isSigned;
     }
 
-  // The Symtab parameter is not used. It is deprecated and will be removed.
-  static typeScalar *create(std::string &name, int size, Symtab *obj = NULL);
+  static typeScalar *create(std::string &name, int size, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
   bool isSigned() const { return props.is_signed; }
   properties_t const& properties() const { return props; }
   bool isCompatible(boost::shared_ptr<Type> x) {return isCompatible(x.get());}
@@ -508,8 +506,7 @@ class DYNINST_EXPORT typeCommon : public fieldListType {
    typeCommon();
    typeCommon(typeId_t ID, std::string name = "");
    typeCommon(std::string name);
-   // The Symtab parameter is not used. It is deprecated and will be removed.
-   static typeCommon *create(std::string &name, Symtab *obj = NULL);
+   static typeCommon *create(std::string &name, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    dyn_c_vector<CBlock *> *getCblocks() const;
    void beginCommonBlock();
    void endCommonBlock(Symbol *, void *baseAddr);
@@ -545,21 +542,20 @@ class DYNINST_EXPORT typeStruct : public fieldListType {
    typeStruct();
    typeStruct(typeId_t ID, std::string name = "");
    typeStruct(std::string name);
-   // The Symtab parameter is not used. It is deprecated and will be removed.
    static typeStruct *create(std::string &name, dyn_c_vector< std::pair<std::string, boost::shared_ptr<Type> > *> &flds,
-                             Symtab *obj = NULL);
+                             DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    static typeStruct *create(std::string &n, dyn_c_vector<std::pair<std::string, Type*>*> &f,
-        Symtab *o = NULL) {
+        DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
      dyn_c_vector<std::pair<std::string, boost::shared_ptr<Type>>*> fp(f.size());
      for(auto it = f.begin(); it != f.end(); ++it)
        fp[it - f.begin()] = new std::pair<std::string, boost::shared_ptr<Type>>(
            (*it)->first, (*it)->second->reshare());
-     auto r = create(n, fp, o);
+     auto r = create(n, fp);
      for(auto it = fp.begin(); it != fp.end(); ++it) delete *it;
      return r;
    }
    static typeStruct *create(std::string &name, dyn_c_vector<Field *> &fields,
-                             Symtab *obj = NULL);
+                             DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
 
    bool isCompatible(boost::shared_ptr<Type> x) { return isCompatible(x.get()); }
    bool isCompatible(Type *otype);
@@ -576,21 +572,20 @@ class DYNINST_EXPORT typeUnion : public fieldListType {
    typeUnion();
    typeUnion(typeId_t ID, std::string name = "");
    typeUnion(std::string name);
-   // The Symtab parameter is not used. It is deprecated and will be removed.
    static typeUnion *create(std::string &name, dyn_c_vector<std::pair<std::string, boost::shared_ptr<Type>> *> &fieldNames,
-   							Symtab *obj = NULL);
+   							DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    static typeUnion *create(std::string &n, dyn_c_vector<std::pair<std::string, Type*>*> &f,
-        Symtab *o = NULL) {
+        DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
      dyn_c_vector<std::pair<std::string, boost::shared_ptr<Type>>*> fp(f.size());
      for(auto it = f.begin(); it != f.end(); ++it)
        fp[it - f.begin()] = new std::pair<std::string, boost::shared_ptr<Type>>(
            (*it)->first, (*it)->second->reshare());
-     auto r = create(n, fp, o);
+     auto r = create(n, fp);
      for(auto it = fp.begin(); it != fp.end(); ++it) delete *it;
      return r;
    }
    static typeUnion *create(std::string &name, dyn_c_vector<Field *> &fields, 
-							Symtab *obj = NULL);
+							DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    bool isCompatible(boost::shared_ptr<Type> x) { return isCompatible(x.get()); }
    bool isCompatible(Type *otype);
 };
@@ -606,16 +601,15 @@ class DYNINST_EXPORT typePointer : public derivedType {
    typePointer(boost::shared_ptr<Type> ptr, std::string name = "");
    typePointer(Type* p, std::string n = "")
      : typePointer(p->reshare(), n) {}
-   // The Symtab parameter is not used. It is deprecated and will be removed.
-   static typePointer *create(std::string &name, boost::shared_ptr<Type> ptr, Symtab *obj = NULL);
-   static typePointer *create(std::string &n, Type* p, Symtab *o = NULL) {
-     return create(n, p->reshare(), o);
+   static typePointer *create(std::string &name, boost::shared_ptr<Type> ptr, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
+   static typePointer *create(std::string &n, Type* p, DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
+     return create(n, p->reshare());
    }
    static typePointer *create(std::string &name, boost::shared_ptr<Type> ptr, int size, 
-   							Symtab *obj = NULL);
+   							DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    static typePointer *create(std::string &n, Type* p, int s, 
-   							Symtab *o = NULL) {
-     return create(n, p->reshare(), s, o);
+   							DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
+     return create(n, p->reshare(), s);
    }
    bool isCompatible(boost::shared_ptr<Type> x) { return isCompatible(x.get()); }
    bool isCompatible(Type *otype);
@@ -640,10 +634,9 @@ class DYNINST_EXPORT typeTypedef: public derivedType {
    typeTypedef(Type* b, std::string n, unsigned int s = 0)
      : typeTypedef(b->reshare(), n, s) {}
    
-   // The Symtab parameter is not used. It is deprecated and will be removed.
-   static typeTypedef *create(std::string &name, boost::shared_ptr<Type> ptr, Symtab *obj = NULL);
-   static typeTypedef *create(std::string &n, Type* p, Symtab *o = NULL) {
-     return create(n, p->reshare(), o);
+   static typeTypedef *create(std::string &name, boost::shared_ptr<Type> ptr, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
+   static typeTypedef *create(std::string &n, Type* p, DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
+     return create(n, p->reshare());
    }
    bool isCompatible(boost::shared_ptr<Type> x) { return isCompatible(x.get()); }
    bool isCompatible(Type *otype);
@@ -667,10 +660,9 @@ class DYNINST_EXPORT typeRef : public derivedType {
    typeRef(boost::shared_ptr<Type> refType, std::string name);
    typeRef(Type* r, std::string n)
      : typeRef(r->reshare(), n) {}
-   // The Symtab parameter is not used. It is deprecated and will be removed.
-   static typeRef *create(std::string &name, boost::shared_ptr<Type> ptr, Symtab * obj = NULL);
-   static typeRef *create(std::string &n, Type* p, Symtab * o = NULL) {
-     return create(n, p->reshare(), o);
+   static typeRef *create(std::string &name, boost::shared_ptr<Type> ptr, DYNINST_DEPRECATED("Not used") Symtab * obj = NULL);
+   static typeRef *create(std::string &n, Type* p, DYNINST_DEPRECATED("Not used") Symtab * = NULL) {
+     return create(n, p->reshare());
    }
    bool isCompatible(boost::shared_ptr<Type> x) { return isCompatible(x.get()); }
    bool isCompatible(Type *otype);
@@ -686,8 +678,7 @@ class DYNINST_EXPORT typeSubrange : public rangedType {
    typeSubrange();
    typeSubrange(typeId_t ID, int size, long low, long hi, std::string name);
    typeSubrange( int size, long low, long hi, std::string name);
-   // The Symtab parameter is not used. It is deprecated and will be removed.
-   static typeSubrange *create(std::string &name, int size, long low, long hi, Symtab *obj = NULL);
+   static typeSubrange *create(std::string &name, int size, long low, long hi, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
    bool isCompatible(boost::shared_ptr<Type> x) { return isCompatible(x.get()); }
    bool isCompatible(Type *otype);
 };
@@ -707,10 +698,9 @@ class DYNINST_EXPORT typeArray : public rangedType {
    typeArray(boost::shared_ptr<Type> base, long low, long hi, std::string name, unsigned int sizeHint = 0);
    typeArray(Type* b, long l, long h, std::string n, unsigned int s = 0)
      : typeArray(b->reshare(), l, h, n, s) {}
-   // The Symtab parameter is not used. It is deprecated and will be removed.
-   static typeArray *create(std::string &name, boost::shared_ptr<Type> typ,  long low, long hi, Symtab *obj = NULL);
-   static typeArray *create(std::string &n, Type* t,  long l, long h, Symtab *o = NULL) {
-     return create(n, t->reshare(), l, h, o);
+   static typeArray *create(std::string &name, boost::shared_ptr<Type> typ,  long low, long hi, DYNINST_DEPRECATED("Not used")  Symtab *obj = NULL);
+   static typeArray *create(std::string &n, Type* t,  long l, long h, DYNINST_DEPRECATED("Not used")  Symtab* = NULL) {
+     return create(n, t->reshare(), l, h);
    }
    boost::shared_ptr<Type> getBaseType(Type::do_share_t) const;
    Type* getBaseType() const { return getBaseType(Type::share).get(); }
