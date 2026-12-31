@@ -3526,37 +3526,49 @@ std::vector<AddressRange> ObjectELF::getEHFrameRanges() const {
                *op != DW_CFA_advance_loc1 && *op != DW_CFA_advance_loc2 &&
                *op != DW_CFA_advance_loc4;
     };
-    // On x86 and x86_64, the largest CFA offset that the first byte of a
-    // function can leave; 0 on other architectures, where no such bound is
-    // used. At a function's entry the CFA is the stack pointer plus the return
-    // address that the call pushed, one stack slot. Of the one-byte
-    // instructions that move the stack pointer, only a push (of a register or
-    // of the flags) grows the frame, by one slot. Pop, popf and ret shrink it,
-    // and leave sets the stack pointer from the frame pointer, which at an
-    // entry is the caller's, above it.
-    Address const max_cfa_offset_after_one_byte{[](Dyninst::Architecture arch) -> Address {
+    // What the CFA can be after the first byte of a function, on x86 and
+    // x86_64; on other architectures no bound is used. At a function's entry
+    // the CFA is the stack pointer plus the return address that the call
+    // pushed, one stack slot. Of the one-byte instructions that move the stack
+    // pointer, only a push (of a register or of the flags) grows the frame, by
+    // one slot. Pop, popf and ret shrink it, and leave sets the stack pointer
+    // from the frame pointer, which at an entry is the caller's, above it. No
+    // one-byte instruction makes another register the base of the frame: the
+    // shortest copy of the stack pointer to the frame pointer takes 2 bytes on
+    // i386 and 3 on x86_64.
+    struct one_byte_entry {
+        bool bounded;
+        // The DWARF number of the stack pointer, from the target's psABI.
+        unsigned long stack_pointer;
+        Address max_cfa_offset;
+    };
+    one_byte_entry const after_one_byte{[](Dyninst::Architecture arch) -> one_byte_entry {
         constexpr Address x86_stack_slot{4};
         constexpr Address x86_64_stack_slot{8};
+        constexpr unsigned long x86_esp{4};
+        constexpr unsigned long x86_64_rsp{7};
         // The return address and one push.
         constexpr Address slots_after_one_push{2};
         switch (arch) {
             case Dyninst::Arch_x86:
-                return slots_after_one_push * x86_stack_slot;
+                return {true, x86_esp, slots_after_one_push * x86_stack_slot};
             case Dyninst::Arch_x86_64:
-                return slots_after_one_push * x86_64_stack_slot;
+                return {true, x86_64_rsp, slots_after_one_push * x86_64_stack_slot};
             default:
-                return 0;
+                return {false, 0, 0};
         }
     }(getArch())};
     // GCC 8 begins a split-off part that only an exception handler enters with
     // a one-byte nop, so the rules that describe the function's frame come
-    // after that byte, where rules_at_start does not look. A CFA offset there
-    // that one byte at an entry cannot reach shows that the frame was already
-    // built. Only the DW_CFA_advance_loc and DW_CFA_def_cfa_offset that GCC
-    // emits there are recognized.
+    // after that byte, where rules_at_start does not look. A CFA there that one
+    // byte at an entry cannot produce, based on another register than the
+    // stack pointer or at a larger offset from it, shows that the frame was
+    // already built. Only the forms that GCC emits there are recognized: a
+    // DW_CFA_advance_loc, then DW_CFA_def_cfa_offset, DW_CFA_def_cfa or
+    // DW_CFA_def_cfa_register.
     auto frame_before_first_byte = [&](eh_frame_fde const &fde) {
         constexpr Address one_byte{1};
-        if (max_cfa_offset_after_one_byte == 0) {
+        if (!after_one_byte.bounded) {
             return false;
         }
         auto const *op{std::find_if(fde.instructions, fde.instructions_end,
@@ -3567,16 +3579,32 @@ std::vector<AddressRange> ObjectELF::getEHFrameRanges() const {
         Address const advance{(*op & static_cast<unsigned char>(~DW_CFA_primary_mask)) *
                               fde.cie.code_alignment_factor};
         ++op;
-        if (advance != one_byte || op == fde.instructions_end || *op != DW_CFA_def_cfa_offset) {
+        if (advance != one_byte || op == fde.instructions_end) {
             return false;
         }
+        unsigned char const rule{*op};
         ++op;
-        if (!read_stays_before(DW_EH_PE_uleb128, mi.word_size, op, fde.instructions_end)) {
-            return false;
-        }
+        auto read_uleb = [&](unsigned long &value) {
+            if (!read_stays_before(DW_EH_PE_uleb128, mi.word_size, op, fde.instructions_end)) {
+                return false;
+            }
+            op += read_val_of_type(DW_EH_PE_uleb128, &value, op, mi);
+            return true;
+        };
+        unsigned long reg{after_one_byte.stack_pointer};
         unsigned long cfa_offset{0};
-        read_val_of_type(DW_EH_PE_uleb128, &cfa_offset, op, mi);
-        return cfa_offset > max_cfa_offset_after_one_byte;
+        switch (rule) {
+            case DW_CFA_def_cfa_offset:
+                return read_uleb(cfa_offset) && cfa_offset > after_one_byte.max_cfa_offset;
+            case DW_CFA_def_cfa:
+                return read_uleb(reg) && read_uleb(cfa_offset) &&
+                       (reg != after_one_byte.stack_pointer ||
+                        cfa_offset > after_one_byte.max_cfa_offset);
+            case DW_CFA_def_cfa_register:
+                return read_uleb(reg) && reg != after_one_byte.stack_pointer;
+            default:
+                return false;
+        }
     };
     // Nops pad the initial instructions to the CIE's alignment.
     auto initial_state = [](eh_frame_cie const &cie) {
