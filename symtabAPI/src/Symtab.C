@@ -305,7 +305,6 @@ DYNINST_EXPORT bool Symtab::isBigEndianDataEncoding() const
 
 DYNINST_EXPORT Symtab::Symtab() :
    LookupInterface(),
-   AnnotatableSparse(),
    impl{std::unique_ptr<symtab_impl>(new symtab_impl{})}
 {  
     init_debug_symtabAPI();

@@ -42,7 +42,6 @@
 ************************************************************************/
 
 #include "symutil.h"
-#include "Annotatable.h"
 #include <iosfwd>
 #include <string>
 #include <vector>
@@ -71,7 +70,7 @@ class Symtab;
  * class Symbol
 ************************************************************************/
 
-class DYNINST_EXPORT Symbol : public AnnotatableSparse
+class DYNINST_EXPORT Symbol
 {
    friend class typeCommon;
    friend class Symtab;
