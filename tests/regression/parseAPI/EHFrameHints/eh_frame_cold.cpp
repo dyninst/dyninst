@@ -6,8 +6,9 @@
  * only an exception handler enters: a one-byte nop, then a CFA offset one
  * stack slot larger than a function's first byte can leave. pushes_first is a
  * function whose first byte pushes a register, the largest offset a function
- * can have there. Symtab::getEHFrameRanges must report pushes_first and not
- * cold_part.
+ * can have there. cold_part_fp is like cold_part, but its CFA is based on the
+ * frame pointer, which no single byte at an entry can set up.
+ * Symtab::getEHFrameRanges must report pushes_first and neither cold part.
  *
  * Usage: eh_frame_cold <library>
  */
@@ -47,6 +48,7 @@ int main(int argc, char **argv) {
   std::vector<test_case> const tests{
       {"pushes_first", true},
       {"cold_part", false},
+      {"cold_part_fp", false},
   };
   bool ok{true};
   for (auto const &test : tests) {

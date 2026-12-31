@@ -7,20 +7,26 @@
  * describes the frame that the function had already built. Its CFA offset is
  * one stack slot more than a single byte at a function's entry can reach.
  *
+ * cold_part_fp is the same for a function that keeps a frame pointer: after
+ * the nop, the CFA is based on the frame pointer, which no single byte at a
+ * function's entry can set up.
+ *
  * pushes_first is a function whose first instruction, one byte long, pushes
  * a register: the largest CFA offset a function can have after its first byte.
  */
 #if defined(__x86_64__)
 #define STACK_SLOT 8
 #define SAVED_REG %rbx
+#define FRAME_POINTER %rbp
 #else
 #define STACK_SLOT 4
 #define SAVED_REG %ebx
+#define FRAME_POINTER %ebp
 #endif
 
 .text
-.globl pushes_first, cold_part
-.hidden pushes_first, cold_part
+.globl pushes_first, cold_part, cold_part_fp
+.hidden pushes_first, cold_part, cold_part_fp
 .type pushes_first, %function
 pushes_first:
     .cfi_startproc
@@ -43,5 +49,15 @@ cold_part:
     ud2
     .cfi_endproc
 .size cold_part, .-cold_part
+
+.type cold_part_fp, %function
+cold_part_fp:
+    .cfi_startproc
+    nop
+    .cfi_def_cfa FRAME_POINTER, 2 * STACK_SLOT
+    .cfi_offset FRAME_POINTER, -2 * STACK_SLOT
+    ud2
+    .cfi_endproc
+.size cold_part_fp, .-cold_part_fp
 
 .section .note.GNU-stack,"",%progbits
