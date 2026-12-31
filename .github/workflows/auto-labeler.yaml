@@ -10,16 +10,9 @@ permissions: {}
 
 jobs:
 
-  # Don't run the check if the PR is a draft
-  check-if-needed:
-    runs-on: ubuntu-latest
-    if: ${{ github.event.pull_request.draft == false }}
-    steps:
-      - shell: bash
-        run: true
-
+  # Don't run if the PR is a draft or is from a fork
   labeler:
-    needs: check-if-needed
+    if: ${{ github.event.pull_request.draft == false && github.repository == 'dyninst/dyninst' }}
     permissions:
       contents: read
       pull-requests: write
