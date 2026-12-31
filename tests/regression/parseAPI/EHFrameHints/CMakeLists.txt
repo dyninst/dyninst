@@ -14,3 +14,38 @@ dyninst_add_test(
   DEPS parseAPI ${CMAKE_DL_LIBS}
   ARGS $<TARGET_FILE:eh_frame_hints_fde_only>
 )
+
+# Object files, for the host and, on x86_64, for i386, from which no range
+# may come: their .eh_frame initial locations wait for relocations. Of these
+# targets only i386 (REL relocations) leaves a non-zero value there.
+dyninst_add_test_executable(
+  eh_frame_object
+  SOURCE_FILES eh_frame_object.cpp
+  DEPS symtabAPI
+)
+
+dyninst_add_library(eh_frame_hints_object OBJECT two_functions.c)
+target_compile_options(eh_frame_hints_object PRIVATE -fasynchronous-unwind-tables)
+
+dyninst_add_test(
+  parseAPI_eh_frame_hints_object
+  TYPE regression
+  COMMAND $<TARGET_FILE:eh_frame_object> $<TARGET_OBJECTS:eh_frame_hints_object>
+)
+
+# Compiled only, so no 32-bit C library is needed.
+dyninst_test_skip_reason(_no_i386_object REQUIRES host:x86_64)
+if("${_no_i386_object}" STREQUAL "")
+  dyninst_add_library(eh_frame_hints_object_i386 OBJECT two_functions.c)
+  target_compile_options(
+    eh_frame_hints_object_i386
+    PRIVATE -m32 -fasynchronous-unwind-tables
+  )
+endif()
+
+dyninst_add_test(
+  parseAPI_eh_frame_hints_object_i386
+  TYPE regression
+  COMMAND $<TARGET_FILE:eh_frame_object> $<TARGET_OBJECTS:eh_frame_hints_object_i386>
+  REQUIRES host:x86_64
+)
