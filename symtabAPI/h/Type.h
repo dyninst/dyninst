@@ -35,6 +35,7 @@
 #include <stddef.h>
 #include <string>
 #include <utility>
+#include "compiler_annotations.h"
 #include "symutil.h"
 #include "concurrent.h"
 
