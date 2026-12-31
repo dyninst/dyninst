@@ -75,7 +75,6 @@
 using namespace std;
 using namespace Dyninst;
 
-typedef bool (*functionNameSieve_t)(const char *test,void *data);
 #define RH_SEPERATOR '/'
 
 /* contents of line number field if line is unknown */
