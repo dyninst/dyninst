@@ -172,6 +172,18 @@ static bool checkGeneration(char const *name, Dyninst::Architecture arch, Dynins
     0x01,0x02,0x01,0xbf                      // s_cmp_lg_i32 s1, s2
   }});
 
+  // s5 = scc
+  emitter->emitSccSave(sreg(5), gen);
+  failed |= !verify_emitter(gen, emitter_buffer_t<4>{{
+    0x81,0x80,0x05,0x85                      // s_cselect_b32 s5, 1, 0
+  }});
+
+  // scc = s5 != 0
+  emitter->emitSccRestore(sreg(5), gen);
+  failed |= !verify_emitter(gen, emitter_buffer_t<4>{{
+    0x05,0x81,0x05,0x86                      // s_and_b32 s5, s5, 1
+  }});
+
   // s3 = s1 + s2
   emitter->emitOp(plusOp, sreg(3), sreg(1), sreg(2), gen);
   failed |= !verify_emitter(gen, emitter_buffer_t<4>{{
