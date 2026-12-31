@@ -381,11 +381,11 @@ Function::blocks_int()
         if (link_return) assert(exits_func);
 
         if(exits_func) {
-            if (link_return)
-                delayed_link_return(_obj,cur);
             if(visited[cur->start()] <= 1) {
                 _exitBL[cur->start()] = cur;
                 parsing_printf("Adding block 0x%lx as exit\n", cur->start());
+                // Parser::finalize links the return blocks to the
+                // callers once the function's boundary is settled.
                 if (link_return) {
                     _retBL[cur->start()] = cur;
                 }

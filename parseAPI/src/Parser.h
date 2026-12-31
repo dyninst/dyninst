@@ -149,6 +149,11 @@ namespace Dyninst {
         UNPARSEABLE     // error condition
     };
     ParseState _parse_state;
+
+    // Whether finalize(Function*) links a function's return blocks to its
+    // callers. Parser::finalize() turns it off for its first pass over the
+    // functions.
+    bool _link_returns{true};
         public:
             Parser(CodeObject &obj, CFGFactory &fact, ParseCallbackManager &pcb);
 
