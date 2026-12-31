@@ -324,9 +324,6 @@ class image : public codeRange {
    std::vector <parse_func *> *findFuncVectorByPretty(functionNameSieve_t bpsieve, 
                                                     void *user_data, 
                                                     std::vector<parse_func *> *found);
-   std::vector <parse_func *> *findFuncVectorByMangled(functionNameSieve_t bpsieve, 
-                                                     void *user_data, 
-                                                     std::vector<parse_func *> *found);
 
    /*********************************************************************/
    /**** Function lookup (by name or address) routines               ****/
