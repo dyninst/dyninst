@@ -28,3 +28,11 @@ foreach(_arch x86_64 aarch64)
     REQUIRES test_binaries
   )
 endforeach()
+
+# A system call ends its block like a call; the index is its return value.
+dyninst_add_test(
+  parseAPI_JumpTableCallReturn_syscall_rax
+  TYPE regression
+  COMMAND JumpTableCallReturn "${_fpath}/x86_64/syscall_rax.so" f 4
+  REQUIRES test_binaries
+)
