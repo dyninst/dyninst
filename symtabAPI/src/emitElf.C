@@ -524,10 +524,14 @@ bool emitElf<ElfTypes>::driver(std::string fName, std::set<Symbol *> &allSymbols
     auto moveSecAddrRange = object->getMoveSecAddrRange();
 
     // Region of an old section: by (addr, size), falling back to the name when
-    // that is ambiguous or the match is dirty
+    // that is ambiguous or the match is dirty. A section that is not allocated
+    // has no address, and createSymbolTables adds the new dynamic sections at
+    // address 0, so an (addr, size) match there can be one of those: look such
+    // a section up by name only.
     auto regionForSection = [&](Elf_Shdr *sh) -> Region * {
         Region *r{};
-        if (!obj->findRegion(r, sh->sh_addr, sh->sh_size) || r->isDirty())
+        if (!(sh->sh_flags & SHF_ALLOC) ||
+            !obj->findRegion(r, sh->sh_addr, sh->sh_size) || r->isDirty())
             obj->findRegion(r, getSectionName(sh));
         return r;
     };
