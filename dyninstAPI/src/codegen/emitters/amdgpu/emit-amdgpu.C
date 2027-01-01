@@ -559,6 +559,16 @@ void EmitterAmdgpu::emitLongJump(Register pcPair, Register diffPair, uint64_t fr
   rawSop1(toOpCode(AmdgpuOp::S_SETPC_B64), /* dest = */ 0, pcBase, /* hasLiteral = */ false, /* literal=*/0, gen);
 }
 
+void EmitterAmdgpu::emitPCRelativeAddress(Register pcPair, int64_t offset, codeGen &gen) {
+  auto const bits = static_cast<uint64_t>(offset);
+  auto const low = static_cast<uint32_t>(bits);
+  auto const high = static_cast<uint32_t>(bits >> 32);
+  rawSop1(toOpCode(AmdgpuOp::S_GETPC_B64), /* dest = */ pcPair, /* src0 = */ 0, /* hasLiteral = */ false,
+          /* literal = */ 0, gen);
+  rawSop2WithSrc1Literal(toOpCode(AmdgpuOp::S_ADD_U32), pcPair, pcPair, low, gen);
+  rawSop2WithSrc1Literal(toOpCode(AmdgpuOp::S_ADDC_U32), pcPair + 1, pcPair + 1, high, gen);
+}
+
 void EmitterAmdgpu::emitAddConstantToRegPair(Register reg, int constant, codeGen &gen) {
 
   const uint32_t base = reg;
@@ -610,5 +620,11 @@ EmitterAmdgpu* getAmdgpuEmitter(codeGen& gen, Dyninst::PatchAPI::Point* point) {
   gen.setAddrSpace(obj->proc());
   auto *emitter = dynamic_cast<EmitterAmdgpu *>(gen.emitter());
   assert(emitter && "AMDGPU snippet: expected an EmitterAmdgpu");
+  return emitter;
+}
+
+EmitterAmdgpu *getAmdgpuEmitter(codeGen &gen) {
+  auto *emitter = dynamic_cast<EmitterAmdgpu *>(gen.emitter());
+  assert(emitter && "expected an EmitterAmdgpu on gen");
   return emitter;
 }

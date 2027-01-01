@@ -268,6 +268,10 @@ public:
   void emitLongJump(Register pcPair, Register diffPair, uint64_t fromAddress, uint64_t toAddress,
                     codeGen &gen);
 
+  // s[pcPair:pcPair+1] = a PC-relative address: offset + the address after the first instruction
+  // emitted here. Emitted as s_getpc_b64, then a 64-bit add of offset (s_add_u32, s_addc_u32).
+  void emitPCRelativeAddress(Register pcPair, int64_t offset, codeGen &gen);
+
   void emitScalarDataCacheWriteback(codeGen &gen);
 
   void emitAtomicAdd(Register baseAddrReg, Register src0, codeGen &gen);
@@ -309,6 +313,9 @@ EmitterAmdgpu *amdgpuEmitter(Dyninst::Architecture arch);
 // hand back that EmitterAmdgpu. Shared by the AMDGPU prologue/epilogue snippets, which only need the
 // gen-neutral base interface (emitLoadRelative, emitScalarDataCacheWriteback, ...).
 EmitterAmdgpu* getAmdgpuEmitter(codeGen& gen, Dyninst::PatchAPI::Point* point);
+
+// The emitter already installed on `gen`, for code emitted without a point (base tramps, relocation).
+EmitterAmdgpu *getAmdgpuEmitter(codeGen &gen);
 
 
 #endif

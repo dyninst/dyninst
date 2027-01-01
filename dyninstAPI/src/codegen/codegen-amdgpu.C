@@ -36,6 +36,9 @@
 #include "registers/abi.h"
 #include "dyninstAPI/src/registerSpace/RegisterConversion.h"
 #include "dyninstAPI/src/registerSpace/registerSpace.h"
+#include "dyninstAPI/src/debug.h"
+#include "InstructionDecoder.h"
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <stdlib.h>
@@ -198,8 +201,51 @@ bool insnCodeGen::modifyCall(Dyninst::Address /* target */, NS_amdgpu::instructi
   return false;
 }
 
-bool insnCodeGen::modifyData(Dyninst::Address /* target */, NS_amdgpu::instruction & /* insn */,
-                             codeGen & /* gen */) {
-  assert(!"Not implemented for AMDGPU");
-  return false;
+namespace {
+  bool isGetPC(InstructionAPI::Instruction const &insn) {
+    switch(insn.getOperation().getID()) {
+      case amdgpu_gfx908_op_S_GETPC_B64:
+      case amdgpu_gfx90a_op_S_GETPC_B64:
+      case amdgpu_gfx940_op_S_GETPC_B64:
+      case amdgpu_gfx950_op_S_GETPC_B64:
+        return true;
+      default:
+        return false;
+    }
+  }
+}
+
+// The only AMDGPU instruction that reads the PC as data is s_getpc_b64 s[n:n+1]. It puts the address
+// of the next instruction in the pair, and the code after it adds a fixed offset to that to reach a
+// function or data. Copied as is, the relocated s_getpc_b64 would give its new address, and the offset
+// would miss the target. So the pair gets `target`, the value the original gave, computed from the new
+// PC: it stays PC-relative, so it is correct wherever the loader puts the code object. Unlike the
+// original, this writes SCC. SCC is dead there in the compiler's idiom, where an s_add_u32 that writes
+// SCC follows the s_getpc_b64.
+bool insnCodeGen::modifyData(Dyninst::Address target, NS_amdgpu::instruction &insn, codeGen &gen) {
+  unsigned const raw = insn.asInt();
+  InstructionAPI::InstructionDecoder decoder(&raw, sizeof(raw), gen.getArch());
+  InstructionAPI::Instruction const getpc = decoder.decode();
+  if (!isGetPC(getpc)) {
+    assert(!"insnCodeGen::modifyData: on AMDGPU only s_getpc_b64 reads the PC as data");
+    return false;
+  }
+
+  // It writes s[n] and s[n+1]; the pair is named by s[n].
+  std::set<InstructionAPI::RegisterAST::Ptr> writes;
+  getpc.getWriteSet(writes);
+  auto const first = std::min_element(writes.begin(), writes.end(),
+      [](InstructionAPI::RegisterAST::Ptr const &a, InstructionAPI::RegisterAST::Ptr const &b) {
+        return a->getID().val() < b->getID().val();
+      });
+  assert(first != writes.end());
+  Dyninst::Register const pair = convertRegID((*first)->getID());
+
+  // The s_getpc_b64 emitted here gives the address after it.
+  int64_t const offset = static_cast<int64_t>(target) -
+                         static_cast<int64_t>(gen.currAddr() + NS_amdgpu::instruction::size());
+  relocation_cerr << "\t\t modifyData: s_getpc_b64 at " << std::hex << gen.currAddr() << ", s" << std::dec
+                  << pair << " pair = " << std::hex << target << " (+= " << std::dec << offset << ")" << endl;
+  getAmdgpuEmitter(gen)->emitPCRelativeAddress(pair, offset, gen);
+  return true;
 }
