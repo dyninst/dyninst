@@ -424,6 +424,11 @@ bool Symtab::getAllExceptions(std::vector<ExceptionBlock *> &exceptions)
    return false;
 }
 
+std::vector<AddressRange> Symtab::getEHFrameRanges() const
+{
+   return getObject()->getEHFrameRanges();
+}
+
 
 bool Symtab::findException(ExceptionBlock &excp, Offset addr)
 {

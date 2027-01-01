@@ -498,6 +498,16 @@ Returns \code{false} if there are no exception blocks else returns \code{true} w
 }
 
 \begin{apient}
+std::vector<AddressRange> getEHFrameRanges() const;
+\end{apient}
+\apidesc{
+This method returns the \code{[start, end)} address range of each FDE in the \code{.eh\_frame} section that starts a function, in section order.
+Stripping a binary keeps \code{.eh\_frame}, so the ranges are available for functions that have no symbol.
+The FDEs of discarded code, of signal trampolines and of the parts that a compiler split off from a function (\code{foo.cold}) are left out.
+Returns an empty vector if the file has no \code{.eh\_frame} section, or if it is an object file, whose \code{.eh\_frame} addresses are not final until it is linked.
+}
+
+\begin{apient}
 bool findException(ExceptionBlock& excp,
                    Offset addr);
 \end{apient}

@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <vector>
 #include <map>
+#include <sstream>
 #include <atomic>
 
 #include "common/src/stats.h"
@@ -606,6 +607,8 @@ SymtabCodeSource::init_hints(RegionMap &rmap, hint_filt * filt)
         }
 
         if (cr)  {
+          // Its FDE, if it has one, must not add a second hint.
+          seen.insert(std::make_pair(RegionOffsetPair(sr, entryOffset), true));
 	  const char startFuncName[] = "_start";
 	  // use 0 for function length as length is unknown and value unused
           _hints.push_back(Hint(entryOffset, 0, cr, startFuncName));
@@ -622,6 +625,58 @@ SymtabCodeSource::init_hints(RegionMap &rmap, hint_filt * filt)
         parsing_printf("[%s:%d] Symtab Region for entry point function %lx not found\n",
             FILE__, __LINE__, entryOffset);
       }
+    }
+
+    // A stripped binary keeps .eh_frame, and each FDE that getEHFrameRanges
+    // reports starts a function.  Without these hints, a function that has no
+    // symbol is found only when parsing reaches it through a direct call or a
+    // jump.  A hint takes the name that parsing gives a function found that
+    // way, so a function that was found before keeps its name.
+    //
+    // Where a code symbol starts, the symbols decide: a function symbol has
+    // its hint above or was left out on purpose, and the symbol of a part
+    // split off from a function (Symbol::ST_CODE) is not a function entry.
+    auto has_code_symbol = [this](Offset start) {
+        for (auto const *sym : _symtab->findSymbolByOffset(start)) {
+            auto const type{sym->getType()};
+            if (type == SymtabAPI::Symbol::ST_FUNCTION || type == SymtabAPI::Symbol::ST_CODE ||
+                type == SymtabAPI::Symbol::ST_INDIRECT) {
+                return true;
+            }
+        }
+        return false;
+    };
+    auto is_stub_section = [](SymtabAPI::Region *r) {
+        // A linker gives a section of PLT stubs one FDE for all its stubs.
+        std::string const &name{r->getRegionName()};
+        return name.rfind(".plt", 0) == 0 || name == ".iplt" || name == ".glink";
+    };
+    if (!(filt && filt->filterEHFrameStart())) {
+        for (auto const &range : _symtab->getEHFrameRanges()) {
+            Offset const start{range.first};
+            SymtabAPI::Region *sr{_symtab->findEnclosingRegion(start)};
+            if (sr == nullptr || is_stub_section(sr) || has_code_symbol(start)) {
+                continue;
+            }
+            if (!seen.insert(std::make_pair(RegionOffsetPair(sr, start), true))) {
+                continue;
+            }
+            CodeRegion *cr{nullptr};
+            {
+                RegionMap::const_accessor a;
+                if (rmap.find(a, sr)) {
+                    cr = a->second;
+                }
+            }
+            if (cr == nullptr || !cr->isCode(start)) {
+                continue;
+            }
+            std::ostringstream name;
+            name << "targ" << std::hex << start;
+            _hints.push_back(Hint(start, static_cast<int>(range.second - start), cr, name.str()));
+            parsing_printf("\t<%lx,%s,[%lx,%lx)> from .eh_frame\n", start, name.str().c_str(),
+                           cr->offset(), cr->offset() + cr->length());
+        }
     }
 
     // The parser creates and finalizes the hint functions in the order of

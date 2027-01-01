@@ -97,6 +97,9 @@ namespace {
     bool filterEntryPoint() {
       return true;
     }
+    bool filterEHFrameStart() {
+      return true;
+    }
   } nuke_all;
 }
 

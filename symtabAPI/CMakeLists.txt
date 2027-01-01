@@ -29,6 +29,7 @@ set(
   _private_headers
   src/debug.h
   src/dwarfWalker.h
+  src/eh_frame.h
   src/emitElf.h
   src/emitElfStatic.h
   src/emitWin.h

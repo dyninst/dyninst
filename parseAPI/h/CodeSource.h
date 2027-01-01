@@ -311,6 +311,13 @@ class DYNINST_EXPORT SymtabCodeSource : public CodeSource, public boost::lockabl
         // hint has no SymtabAPI::Function to pass to operator(), so a filter
         // that wants to drop it returns true here.
         virtual bool filterEntryPoint() { return false; }
+
+        // The start of each .eh_frame FDE (SymtabAPI::Symtab::getEHFrameRanges)
+        // that has no function symbol also gets a hint, so a stripped binary's
+        // functions are found when nothing calls them directly.  Such a hint has
+        // no SymtabAPI::Function either; a filter that wants to drop it returns
+        // true here.
+        virtual bool filterEHFrameStart() { return false; }
     };
 
     struct try_block {
