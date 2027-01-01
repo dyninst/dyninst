@@ -2705,7 +2705,13 @@ bool Parser::set_edge_parsing_status(ParseFrame& frame, Address addr, Block* b) 
                     --ait;
                     --iit;
 
+                    // Finish the new block before record_block makes it
+                    // visible. Otherwise the frame of fA could find it
+                    // unparsed and parse it at the same time.
                     Block * ret = factory()._mkblock(fA, b->region(),address);
+                    ret->updateEnd(B->end());
+                    ret->_lastInsn = B->_lastInsn;
+                    ret->_parsed = true;
                     Block * exist = record_block(ret);
                     if (exist != ret) {
                         // A block already starts at the common address. Its
@@ -2736,9 +2742,6 @@ bool Parser::set_edge_parsing_status(ParseFrame& frame, Address addr, Block* b) 
                         a3->second.b = trimmed;
                         break;
                     }
-                    ret->updateEnd(B->end());
-                    ret->_lastInsn = B->_lastInsn;
-                    ret->_parsed = true;
 
                     A->moveTargetEdges(ret);
                     B->moveTargetEdges(ret);
