@@ -6,10 +6,12 @@
 //   - at the entry of bump_static, bump_hidden and bump_global, whose callers
 //     keep their arguments in caller-saved registers across the call;
 //   - before the call to bump in keep_static and keep_global, which keep
-//     values in registers a call doesn't read across that call.
+//     values in registers a call doesn't read across that call;
+//   - before the call to bump in keep_fp_before, and at the entry of bump_fp
+//     and relay, whose callers keep doubles in %xmm0-%xmm15 across the call.
 //
-// Liveness reports those registers dead at both kinds of points, so the tramp
-// must save every caller-saved register the inserted code writes.
+// Liveness reports those registers dead at these points, so the tramp must
+// save every caller-saved register the inserted code writes.
 //
 // Usage: ipa_ra <mutatee> <output directory>
 // DYNINSTAPI_RT_LIB names the runtime library; the rewritten mutatee is run
@@ -119,7 +121,7 @@ int main(int argc, char **argv) {
   std::vector<BPatch_snippet *> no_args;
   BPatch_funcCallExpr call_clobber(*clobber, no_args);
 
-  for (char const *name : {"bump_static", "bump_hidden", "bump_global"}) {
+  for (char const *name : {"bump_static", "bump_hidden", "bump_global", "bump_fp", "relay"}) {
     BPatch_function *func = find_function(image, name);
     if (!func) {
       return EXIT_FAILURE;
@@ -135,7 +137,7 @@ int main(int argc, char **argv) {
     }
   }
 
-  for (char const *name : {"keep_static", "keep_global"}) {
+  for (char const *name : {"keep_static", "keep_global", "keep_fp_before"}) {
     BPatch_function *func = find_function(image, name);
     if (!func) {
       return EXIT_FAILURE;

@@ -120,6 +120,7 @@ private:
     int  stackHeight;
     bool skippedRedZone;
     bool wasFullFPRSave;
+    bool savedAllXMMRegs;
     
     
     bool validOptimizationInfo() const { return optimizationInfo_; }

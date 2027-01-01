@@ -79,7 +79,8 @@ baseTramp::baseTramp() :
    spilledRegisters(false),
    stackHeight(0),
    skippedRedZone(false),
-   wasFullFPRSave(false)
+   wasFullFPRSave(false),
+   savedAllXMMRegs(false)
 {
 }
 
