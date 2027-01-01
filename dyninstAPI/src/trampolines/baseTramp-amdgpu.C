@@ -51,13 +51,6 @@
 //   s_and_b32     sN, sN, 1    ; SCC = (sN != 0)
 
 namespace {
-  // The emitter of the instrumented object's generation, which codegen installed on gen.
-  EmitterAmdgpu *emitterOf(codeGen &gen) {
-    auto *emitter = dynamic_cast<EmitterAmdgpu *>(gen.emitter());
-    assert(emitter && "baseTramp_amdgpu: expected an EmitterAmdgpu");
-    return emitter;
-  }
-
   // SCC in the registers of generation `arch`, the one the point's live set is computed in.
   Dyninst::MachRegister scc(Dyninst::Architecture arch) {
     switch (Dyninst::toAmdgpuArch(arch)) {
@@ -90,7 +83,7 @@ bool baseTramp_amdgpu::generateSaves(codeGen &gen, registerSpace *rs) {
   sccSave_ = rs->allocateRegister(gen, registerSlot::SGPR, /* numRegs */ 1, /* alignment */ 1);
   assert(sccSave_ != Dyninst::Null_Register && "no free SGPR to preserve the live SCC");
 
-  emitterOf(gen)->emitSccSave(sccSave_, gen);
+  getAmdgpuEmitter(gen)->emitSccSave(sccSave_, gen);
   return true;
 }
 
@@ -99,7 +92,7 @@ bool baseTramp_amdgpu::generateRestores(codeGen &gen, registerSpace *rs) {
     return true;
   }
 
-  emitterOf(gen)->emitSccRestore(sccSave_, gen);
+  getAmdgpuEmitter(gen)->emitSccRestore(sccSave_, gen);
   rs->freeRegister(sccSave_);
   sccSave_ = Dyninst::Null_Register;
   return true;

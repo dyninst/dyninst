@@ -33,6 +33,7 @@
 #include "../CFG/RelocTarget.h"
 #include "../CodeBuffer.h"
 #include "CFWidget.h"
+#include "dyninstAPI/src/codegen/codegen.h"
 #include "dyninstAPI/src/debug.h"
 
 using namespace Dyninst;
@@ -41,16 +42,24 @@ using namespace InstructionAPI;
 
 using namespace NS_amdgpu;
 
-bool CFWidget::generateIndirect(CodeBuffer & /* buffer */, Register, const RelocBlock * /* trace */,
-                                Instruction /* insn */) {
-  // Called by CFWidget::generate
+// An indirect branch or call (s_setpc_b64, s_swappc_b64) takes its target from an SGPR pair, so it
+// does not depend on where it is: copy it. s_swappc_b64 saves the address after itself, so a call
+// copied this way returns to the relocated code.
+static void copyInsn(CodeBuffer &buffer, Instruction const &insn, TrackerElement *tracker) {
+  relocation_cerr << "\t\t CFWidget: copied " << insn.format() << endl;
+  codeGen gen(insn.size());
+  gen.copy(insn.ptr(), insn.size());
+  buffer.addPIC(gen, tracker);
+}
+
+bool CFWidget::generateIndirect(CodeBuffer &buffer, Register, const RelocBlock *trace, Instruction insn) {
+  copyInsn(buffer, insn, tracker(trace));
   return true;
 }
 
-bool CFWidget::generateIndirectCall(CodeBuffer & /* buffer */, Register /*reg*/,
-                                    Instruction /* insn */, const RelocBlock * /* trace */,
-                                    Address /*origAddr*/) {
-  // Called by CFWidget::generate
+bool CFWidget::generateIndirectCall(CodeBuffer &buffer, Register /*reg*/, Instruction insn,
+                                    const RelocBlock *trace, Address /*origAddr*/) {
+  copyInsn(buffer, insn, tracker(trace));
   return true;
 }
 
