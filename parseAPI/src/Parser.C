@@ -2705,14 +2705,43 @@ bool Parser::set_edge_parsing_status(ParseFrame& frame, Address addr, Block* b) 
                     --ait;
                     --iit;
 
+                    // Finish the new block before record_block makes it
+                    // visible. Otherwise the frame of fA could find it
+                    // unparsed and parse it at the same time.
                     Block * ret = factory()._mkblock(fA, b->region(),address);
-                    Block * exist = record_block(ret);
-                    if (exist != ret) {
-                        ret = exist;
-                    }
                     ret->updateEnd(B->end());
                     ret->_lastInsn = B->_lastInsn;
                     ret->_parsed = true;
+                    Block * exist = record_block(ret);
+                    if (exist != ret) {
+                        // A block already starts at the common address. Its
+                        // creator may still be parsing it, and will then set
+                        // its end, which may differ from B->end(). So we must
+                        // not change its end or its target edges here.
+                        //
+                        // The block that is not registered at the shared key
+                        // falls through into the existing block. The block
+                        // registered at the key keeps its end and its target
+                        // edges. It overlaps the existing block until the
+                        // creator's own set_edge_parsing_status reaches the key
+                        // and splits it at the common address.
+                        Block * keyed{a2.empty() ? a1->second.b : a2->second.b};
+                        assert(keyed == A || keyed == B);
+                        bool const trimA{keyed == B};
+                        Block * trimmed{trimA ? A : B};
+                        trimmed->moveTargetEdges(keyed);
+                        trimmed->updateEnd(address);
+                        trimmed->_lastInsn = trimA ? ait->first : iit->first;
+                        link_block(trimmed,exist,FALLTHROUGH,false);
+
+                        region_data::edge_data_map::accessor a3;
+                        if (!edm->insert(a3, trimmed->last()))  {
+                            assert(!"edm->insert(a3, trimmed->last())");
+                        }
+                        a3->second.f = trimA ? fA : fB;
+                        a3->second.b = trimmed;
+                        break;
+                    }
 
                     A->moveTargetEdges(ret);
                     B->moveTargetEdges(ret);
