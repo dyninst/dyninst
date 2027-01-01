@@ -171,31 +171,49 @@ bool StackAnalysis::genInsnEffects() {
       return true;
    }
 
-   blockEffects = new BlockEffects();
-   insnEffects = new InstructionEffects();
-   callEffects = new CallEffects();
+   // Owned here until they are cached, so that they are freed if the
+   // analysis throws
+   std::unique_ptr<BlockEffects> newBlockEffects{new BlockEffects()};
+   std::unique_ptr<InstructionEffects> newInsnEffects{new InstructionEffects()};
+   std::unique_ptr<CallEffects> newCallEffects{new CallEffects()};
+   blockEffects = newBlockEffects.get();
+   insnEffects = newInsnEffects.get();
+   callEffects = newCallEffects.get();
 
    stackanalysis_printf("Beginning insn effect generation for function %s\n",
       func->name().c_str());
 
-   // Initial analysis to get register stack heights
-   stackanalysis_printf("\tSummarizing intermediate block effects\n");
-   summarizeBlocks();
-   stackanalysis_printf("\tPerforming intermediate fixpoint analysis\n");
-   fixpoint();
-   stackanalysis_printf("\tCreating intermediate SP interval tree\n");
-   summarize();
+   // The intermediate intervals are needed only to generate the final block
+   // effects
+   std::unique_ptr<Intervals> intermediateIntervals;
+   try {
+      // Initial analysis to get register stack heights
+      stackanalysis_printf("\tSummarizing intermediate block effects\n");
+      summarizeBlocks();
+      stackanalysis_printf("\tPerforming intermediate fixpoint analysis\n");
+      fixpoint();
+      stackanalysis_printf("\tCreating intermediate SP interval tree\n");
+      summarize();
+      intermediateIntervals.reset(intervals_);
 
-   // Clear mappings
-   blockEffects->clear();
-   insnEffects->clear();
-   callEffects->clear();
-   blockInputs.clear();
-   blockOutputs.clear();
+      // Clear mappings
+      blockEffects->clear();
+      insnEffects->clear();
+      callEffects->clear();
+      blockInputs.clear();
+      blockOutputs.clear();
 
-   // Generate final block effects with stack slot tracking
-   stackanalysis_printf("\tGenerating final block effects\n");
-   summarizeBlocks(true);
+      // Generate final block effects with stack slot tracking
+      stackanalysis_printf("\tGenerating final block effects\n");
+      summarizeBlocks(true);
+   } catch (...) {
+      blockEffects = NULL;
+      insnEffects = NULL;
+      callEffects = NULL;
+      if (intermediateIntervals) intervals_ = NULL;
+      throw;
+   }
+   intervals_ = NULL;
 
    // Cache the effects on the function to avoid rework
    {
@@ -203,16 +221,13 @@ bool StackAnalysis::genInsnEffects() {
       StackAnalysisCache &cache = cacheOf(func);
       if (cache.blockEffects && cache.insnEffects && cache.callEffects) {
          // Another analysis of this function finished first; use its results.
-         delete blockEffects;
-         delete insnEffects;
-         delete callEffects;
          blockEffects = cache.blockEffects.get();
          insnEffects = cache.insnEffects.get();
          callEffects = cache.callEffects.get();
       } else {
-         cache.blockEffects.reset(blockEffects);
-         cache.insnEffects.reset(insnEffects);
-         cache.callEffects.reset(callEffects);
+         cache.blockEffects = std::move(newBlockEffects);
+         cache.insnEffects = std::move(newInsnEffects);
+         cache.callEffects = std::move(newCallEffects);
       }
    }
 
@@ -574,8 +589,9 @@ void StackAnalysis::summaryFixpoint() {
 void StackAnalysis::summarize() {
    // Now that we know the actual inputs to each block, we create intervals by
    // replaying the effects of each instruction.
-   if (intervals_ != NULL) delete intervals_;
-   intervals_ = new Intervals();
+   // Built aside and swapped in at the end, so that a throw leaves
+   // intervals_ as it was and frees the new intervals
+   std::unique_ptr<Intervals> newIntervals{new Intervals()};
 
    // Map to record definition addresses as they are resolved.
    std::map<Block *, std::map<Absloc, Address> > defAddrs;
@@ -600,7 +616,7 @@ void StackAnalysis::summarize() {
          const TransferFuncs &xferFuncs = iter->second;
 
          // TODO: try to collapse these in some intelligent fashion
-         (*intervals_)[block][off] = input;
+         (*newIntervals)[block][off] = input;
 
          for (auto iter2 = xferFuncs.begin(); iter2 != xferFuncs.end();
             ++iter2) {
@@ -650,17 +666,17 @@ void StackAnalysis::summarize() {
          //   format(input).c_str());
       }
 
-      (*intervals_)[block][block->end()] = input;
+      (*newIntervals)[block][block->end()] = input;
       //stackanalysis_printf("blockOutputs: %s\n",
       //   format(blockOutputs[block]).c_str());
       STACKANALYSIS_ASSERT(input == blockOutputs[block]);
    }
 
    // Resolve addresses in all propagated definitions using our map.
-   for (auto bIter = intervals_->begin(); bIter != intervals_->end(); bIter++) {
+   for (auto bIter = newIntervals->begin(); bIter != newIntervals->end(); bIter++) {
       Block *block = bIter->first;
-      for (auto aIter = (*intervals_)[block].begin();
-         aIter != (*intervals_)[block].end(); aIter++) {
+      for (auto aIter = (*newIntervals)[block].begin();
+         aIter != (*newIntervals)[block].end(); aIter++) {
          //Address addr = aIter->first;
          AbslocState &as = aIter->second;
          for (auto tIter = as.begin(); tIter != as.end(); tIter++) {
@@ -685,9 +701,12 @@ void StackAnalysis::summarize() {
             as[target] = dhSetNew;
          }
          //stackanalysis_printf("Final defs %lx: %s\n\n", addr,
-         //   format((*intervals_)[block][addr]).c_str());
+         //   format((*newIntervals)[block][addr]).c_str());
       }
    }
+
+   delete intervals_;
+   intervals_ = newIntervals.release();
 }
 
 void StackAnalysis::computeInsnEffects(ParseAPI::Block *block,
