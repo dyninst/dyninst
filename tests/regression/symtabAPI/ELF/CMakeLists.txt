@@ -41,6 +41,23 @@ dyninst_add_test(
   REQUIRES test_binaries native
 )
 
+# An x86_64 library whose .strtab is as large as its .dynsym. Rewriting it must
+# keep the names of .symtab. It is read and rewritten, never run.
+dyninst_add_test_executable(
+  nonalloc_section_lookup
+  SOURCE_FILES nonalloc_section_lookup.cpp
+  DEPS symtabAPI
+)
+dyninst_add_test(
+  symtabAPI_nonalloc_section_lookup
+  TYPE regression
+  COMMAND
+    nonalloc_section_lookup
+    "${DYNINST_TEST_BINARIES_DIR}/symtabAPI/nonalloc_section_lookup/x86_64/libstrtab.so"
+    "${CMAKE_CURRENT_BINARY_DIR}/libstrtab.rewritten.so"
+  REQUIRES test_binaries
+)
+
 # Libraries in test_binaries (symtabAPI/dynsym_version) whose relocations name
 # one of two versions of a function, foo@V1 and foo@@V2, both dynamic symbols
 # named "foo". They are prebuilt, since which relocations a library gets
