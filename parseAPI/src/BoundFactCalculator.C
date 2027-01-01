@@ -491,8 +491,16 @@ void BoundFactsCalculator::CalcTransferFunction(Node::Ptr curNode, BoundFact *ne
 	}
 
     }
+    // The bound is calculated on the expansion that keeps the widths, so that
+    // a value narrower than 64 bits wraps where the instruction wraps it.
+    // Everything else (aliases, relations, the predicate) uses calculation,
+    // whose shape the facts are keyed by.
+    AST::Ptr boundCalculation{se.ExpandAssignmentKeepWidth(node->assign())};
+    if (!boundCalculation) {
+        boundCalculation = calculation;
+    }
     BoundCalcVisitor bcv(*newFact, node->block(), handleOneByteRead, derefSize);
-    calculation->accept(&bcv);
+    boundCalculation->accept(&bcv);
     AST::Ptr outAST;
     // If the instruction writes memory,
     // we need the AST that represents the memory access and the address.
@@ -566,10 +574,10 @@ void BoundFactsCalculator::CalcTransferFunction(Node::Ptr curNode, BoundFact *ne
     }
 
     bool findBound = false;
-    if (bcv.IsResultBounded(calculation)) {
+    if (bcv.IsResultBounded(boundCalculation)) {
         findBound = true;
         parsing_printf("\t\t\tGenerate bound fact for %s\n", outAST->format().c_str());
-	newFact->GenFact(outAST, new StridedInterval(*bcv.GetResultBound(calculation)), false);
+	newFact->GenFact(outAST, new StridedInterval(*bcv.GetResultBound(boundCalculation)), false);
     }
     else {
         parsing_printf("\t\t\tKill bound fact for %s\n", outAST->format().c_str());

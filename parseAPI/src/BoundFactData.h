@@ -58,6 +58,13 @@ struct StridedInterval {
     void Div(const StridedInterval &rhs);
     void ShiftLeft(const StridedInterval &rhs);
     void ShiftRight(const StridedInterval &rhs);
+    // Keep the values modulo 2^bits, as a register write of that many bits
+    // does. An interval that crosses a multiple of 2^bits keeps a low end
+    // below 0, which stands for the values at the top of the width.
+    void Truncate(unsigned bits);
+    // The values of the low bits as signed numbers, as a sign extension from
+    // that width gives them
+    void SignExtend(unsigned bits);
     std::string format();
     void Print();
 

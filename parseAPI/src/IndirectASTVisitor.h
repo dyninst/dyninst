@@ -27,11 +27,12 @@ using namespace Dyninst::DataflowAPI;
 class SimplifyVisitor: public ASTVisitor {
     Address addr;
     bool keepMultiOne;
+    SymbolicExpression::Widths widths;
     SymbolicExpression &se;
 public:
     using ASTVisitor::visit;
     virtual ASTPtr visit(DataflowAPI::RoseAST *ast);
-    SimplifyVisitor(Address a, bool k, SymbolicExpression &sym): addr(a), keepMultiOne(k), se(sym) {}
+    SimplifyVisitor(Address a, bool k, SymbolicExpression::Widths w, SymbolicExpression &sym): addr(a), keepMultiOne(k), widths(w), se(sym) {}
 };
 
 
