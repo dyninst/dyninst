@@ -193,12 +193,19 @@ static int localEntryField(Symbol const *sym)
   return (sym->getElfOther() >> 5) & 7;
 }
 
-// Where code that already has r2 set enters 'sym' at 'func', from the symbol's
-// local entry field.  False if the field is missing or reserved.
-static bool symbolLocalEntry(Symbol const *sym, Offset func, Offset &entry)
+// Where code that already has r2 set enters the function at 'func', 'addend' bytes
+// past 'sym', from the symbol's local entry field.  False if the field is missing,
+// reserved or not about that function: the field of a section symbol, or of a
+// function the addend moves away from, is not the callee's.  Also false if it is 0
+// (one entry point): Symtab used to write 0 for every function, so the code decides.
+static bool symbolLocalEntry(Symbol const *sym, Offset func, Offset addend,
+                             Offset &entry)
 {
+  if (!sym || sym->getType() != Symbol::ST_FUNCTION || addend != 0)  {
+    return false;
+  }
   int const field{localEntryField(sym)};
-  if (field < 0 || field > 6)  {
+  if (field < 1 || field > 6)  {
     return false;
   }
   entry = field >= 2 ? func + (Offset{1} << field) : func;
@@ -206,12 +213,13 @@ static bool symbolLocalEntry(Symbol const *sym, Offset func, Offset &entry)
 }
 
 // Where code that already has r2 set to the callee's TOC enters the target's
-// function 'sym' at 'func': its local entry.  The symbol says where that is; without
-// it, past the global entry's TOC setup if it has one, else at its start.  Used by
-// stubs, which set r2 themselves, and by calls with r2 set.
-static Offset localEntry(Symtab *target, Symbol const *sym, Offset func) {
+// function at 'func', 'addend' bytes past 'sym': its local entry.  The symbol says
+// where that is; without it, past the global entry's TOC setup if it has one, else at
+// its start.  Used by stubs, which set r2 themselves, and by calls with r2 set.
+static Offset localEntry(Symtab *target, Symbol const *sym, Offset func, Offset addend)
+{
   Offset local{};
-  if (symbolLocalEntry(sym, func, local))  {
+  if (symbolLocalEntry(sym, func, addend, local))  {
     return local;
   }
   GlobalEntry entry{};
@@ -224,13 +232,13 @@ static Offset localEntry(Symtab *target, Symbol const *sym, Offset func) {
 // variable, has no TOC setup.  The code of an added object is in the link map's
 // buffer, which starts at 'globalOffset'.
 static Offset callEntry(Symtab *target, LinkMap const &lmap, Symbol const *callee,
-                        Offset func, Offset globalOffset)
+                        Offset func, Offset addend, Offset globalOffset)
 {
   if (callee->getSymtab() == target)  {
-    return localEntry(target, callee, func);
+    return localEntry(target, callee, func, addend);
   }
   Offset local{};
-  if (symbolLocalEntry(callee, func, local))  {
+  if (symbolLocalEntry(callee, func, addend, local))  {
     return local;
   }
   GlobalEntry entry{};
@@ -392,7 +400,7 @@ bool emitElfStatic::archSpecificRelocation(Symtab* targetSymtab, Symtab* srcSymt
 	  relocation_pos = 2;
 	  // The caller has r2 set up, so enter past the callee's TOC setup, if any
 	  relocation = callEntry(targetSymtab, lmap, dynsym, symbolOffset + addend,
-	                         globalOffset) - relOffset;
+	                         addend, globalOffset) - relOffset;
 	  break;
 	case R_PPC64_GOT_TPREL16_DS:
 	  // This is R_PPC64_REL24's old code (a 24-bit branch field entered 8 bytes
@@ -1247,7 +1255,7 @@ bool emitElfStatic::handleInterModuleSpecialCase(Symtab *target,
 
   Symbol *callee{rel.getDynSym()};
   Offset stubOffset = findOrCreateStub(callee, lmap, newTOC, oldTOC, data, globalOffset,
-                                       localEntry(target, callee, callee->getOffset()));
+                                       localEntry(target, callee, callee->getOffset(), 0));
   Offset branchOffset = stubOffset - relOffset;
   rewrite_printf("Handling TOC set stub, using stub offset 0x%lx, curr addr 0x%lx so branch is 0x%lx \n", 
 		 stubOffset, relOffset, branchOffset);

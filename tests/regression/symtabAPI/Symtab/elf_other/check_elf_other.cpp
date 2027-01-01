@@ -10,6 +10,11 @@
  * they set r2 to the TOC, else 0 or 1 (a single entry point).
  * dyninst_toc_function reads a global variable, which normally goes through
  * the TOC; code built for PC-relative addressing needs no TOC.
+ *
+ * Writing the program with Symtab must keep the whole byte.  With the argument
+ * 'write', the program sets bits above the visibility, writes itself, and
+ * checks the copy, so this is checked on every architecture.  Writing needs
+ * code generation for the host, so that runs as a test of its own.
  */
 #include "Symbol.h"
 #include "Symtab.h"
@@ -109,14 +114,54 @@ int checkLocalEntry(st::Symtab *self, std::string const &name)
   return 0;
 }
 
+// Write 'self' to 'path' with the local entry field of dyninst_hidden_function
+// set to 3, read it back, and check that st_other is what was set.
+int checkWritten(st::Symtab *self, std::string const &path)
+{
+  char const *const name{"dyninst_hidden_function"};
+  int const expected{(3 << 5) | STV_HIDDEN};
+  st::Symbol *sym{findStatic(self, name)};
+  if (!sym)  {
+    std::fprintf(stderr, "%s not found\n", name);
+    return 1;
+  }
+  sym->setElfOther(expected);
+  if (!self->emit(path))  {
+    std::fprintf(stderr, "cannot write %s\n", path.c_str());
+    return 1;
+  }
+  st::Symtab *written{nullptr};
+  if (!st::Symtab::openFile(written, path))  {
+    std::fprintf(stderr, "cannot open %s\n", path.c_str());
+    return 1;
+  }
+  st::Symbol *copy{findStatic(written, name)};
+  int const other{copy ? copy->getElfOther() : -1};
+  if (other != expected)  {
+    std::fprintf(stderr, "%s in the written file: st_other %d, expected %d\n",
+                 name, other, expected);
+    return 1;
+  }
+  return 0;
 }
 
-int main(int, char **argv)
+}
+
+int main(int argc, char **argv)
 {
   st::Symtab *self{nullptr};
   if (!st::Symtab::openFile(self, argv[0]))  {
     std::fprintf(stderr, "cannot open %s\n", argv[0]);
     return EXIT_FAILURE;
+  }
+  if (argc > 1)  {
+    if (std::string{argv[1]} != "write")  {
+      std::fprintf(stderr, "usage: %s [write]\n", argv[0]);
+      return EXIT_FAILURE;
+    }
+    int const failures{checkWritten(self, std::string{argv[0]} + ".written")};
+    std::printf("%s\n", failures ? "FAILED" : "PASSED");
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
   }
   int failures{0};
 
