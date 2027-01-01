@@ -1,5 +1,6 @@
 include_guard(GLOBAL)
 
+add_subdirectory(BlockPullRace)
 add_subdirectory(CallFallthrough)
 add_subdirectory(HintOrder)
 add_subdirectory(IndirectControlFlowAnalysis)
