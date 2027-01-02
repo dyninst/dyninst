@@ -42,12 +42,15 @@
 #include "dyninstAPI/src/image.h"
 #include "dyninstAPI/h/BPatch_enums.h"
 #include <list>
+#include <memory>
 #include "dyninstAPI/src/Relocation/DynObject.h"
 #include "PCProcess.h"
 
 class block_instance;
 class func_instance;
 class edge_instance;
+
+namespace Dyninst { namespace DyninstAPI { struct KernelMeta; } }
 
 using namespace std;
 using namespace Dyninst;
@@ -282,6 +285,12 @@ public:
 
     bool  getSymbolInfo(const std::string &n, int_symbol &sym);
 
+    // The kernel descriptor of the AMDGPU kernel kernelName, read from its ".kd" symbol on the
+    // first call and cached. nullptr if this object has no such kernel, as for a device function.
+    Dyninst::DyninstAPI::KernelMeta *getAmdgpuKernelMeta(const std::string &kernelName);
+    // Write every kernel descriptor changed since it was read back to the object.
+    void flushAmdgpuKernelMeta();
+
     // All name lookup functions are vectorized, because you can have
     // multiple overlapping names for all sorts of reasons.
     // Demangled/"pretty": easy overlap (overloaded funcs, etc.).
@@ -406,6 +415,8 @@ public:
     std::map<block_instance *, std::string> calleeNames_;
     std::map<const block_instance *, func_instance *> callees_;
 
+    // By kernel name; an empty pointer records that the name has no kernel descriptor.
+    std::map<std::string, std::unique_ptr<Dyninst::DyninstAPI::KernelMeta>> amdgpuKernelMeta_;
 };
 
 // Aggravation: a mapped object might very well occupy multiple "ranges".

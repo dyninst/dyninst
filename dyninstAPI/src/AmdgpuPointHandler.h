@@ -38,10 +38,12 @@
 #include "ASTs/amdgpu-prologue-epilogue.h"
 
 #include "AmdgpuKernelDescriptor.h"
-#include "external/amdgpu/AMDGPUEFlags.h"
+#include "AmdgpuKernelMeta.h"
 
 #include <string>
 #include <unordered_set>
+
+class mapped_object;
 
 namespace Dyninst { namespace DyninstAPI {
 
@@ -52,13 +54,17 @@ namespace Dyninst { namespace DyninstAPI {
 //    (These functions are called before the rewritten binary is written to disk)
 struct AmdgpuGfx908PointHandler : PointHandler {
 
-  unsigned eflag = EF_AMDGPU_MACH_AMDGCN_GFX908;
-
+  // The kernels whose prologue, epilogue and descriptor have been handled.
   std::unordered_set<BPatch_function *> instrumentedFunctions;
+  // The code objects with an instrumented device function; all their kernels are handled.
+  std::unordered_set<mapped_object *> deviceFunctionObjects;
 
   void handlePoints(std::vector<BPatch_point *> const &points);
+  // Insert the prologue and epilogue in kernel and update its descriptor, once.
+  void handleKernel(BPatch_function *kernel);
 
-  BPatch_variableExpr* getKernelDescriptorVariable(BPatch_function *f);
+  // The cached kernel descriptor of f, or nullptr if f is not a kernel.
+  KernelMeta *getKernelMeta(BPatch_function *f);
   uint32_t getMaxGranulatedWavefrontSgprCount() const;
   uint32_t getMaxUsedSgprId(const AmdgpuKernelDescriptor &kd) const;
 

@@ -36,6 +36,7 @@ set(
   _private_headers
   src/addressSpace.h
   src/AmdgpuKernelDescriptor.h
+  src/AmdgpuKernelMeta.h
   src/AmdgpuPointHandler.h
   ${PROJECT_SOURCE_DIR}/external/amdgpu/AMDHSAKernelDescriptor.h
   ${PROJECT_SOURCE_DIR}/external/amdgpu/AMDGPUEFlags.h
@@ -109,6 +110,7 @@ elseif(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9)
     src/addressSpace-amdgpu.C
     src/inst-amdgpu.C
     src/AmdgpuKernelDescriptor.C
+    src/AmdgpuKernelMeta.C
     src/AmdgpuPointHandler.C
   )
 endif()
