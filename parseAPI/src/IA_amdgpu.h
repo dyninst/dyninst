@@ -54,7 +54,7 @@ class IA_amdgpu : public IA_IAPI {
 	virtual bool isNop() const;
 	virtual bool isThunk() const;
 	virtual bool isTailCall(const ParseAPI::Function* context, ParseAPI::EdgeTypeEnum type,
-							unsigned int, const set<Address>& knownTargets) const;
+							Address target, unsigned int, const set<Address>& knownTargets) const;
 	virtual bool savesFP() const;
 	virtual bool isStackFramePreamble() const;
 	virtual bool cleansStack() const;

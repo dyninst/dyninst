@@ -84,7 +84,8 @@ class IA_power : public IA_IAPI {
     virtual bool isFrameSetupInsn(Dyninst::InstructionAPI::Instruction) const;
 	virtual bool isNop() const;
 	virtual bool isThunk() const;
-	virtual bool isTailCall(const ParseAPI::Function* context, ParseAPI::EdgeTypeEnum type, unsigned int, const set<Address>& knownTargets) const;
+	ParseAPI::Function *tailCallCallee(Address target, ParseAPI::Block *&targetBlock) const override;
+	bool tailCallByInsns(const ParseAPI::Function* context) const override;
 	virtual bool savesFP() const;
 	virtual bool isStackFramePreamble() const;
 	virtual bool cleansStack() const;

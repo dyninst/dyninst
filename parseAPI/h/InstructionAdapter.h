@@ -116,8 +116,11 @@ const;
     virtual bool isInterruptOrSyscall() const = 0;
     virtual bool isCall() const = 0;
     virtual bool isReturnAddrSave(Address &ret_addr) const = 0; // ret_addr holds the return address pushed in the stack using mflr at function entry 
-    virtual bool isTailCall(const ParseAPI::Function *, ParseAPI::EdgeTypeEnum type, unsigned int num_insns,
-                            const std::set<Address> &) const = 0;
+    // Whether the edge of the given type from the current instruction to target is a
+    // tail call. target is Dyninst::ADDRESS_INVALID for an indirect jump whose targets
+    // are not known yet.
+    virtual bool isTailCall(const ParseAPI::Function *, ParseAPI::EdgeTypeEnum type, Address target,
+                            unsigned int num_insns, const std::set<Address> &) const = 0;
 
     virtual bool isSoftwareException() const = 0;
     protected:
