@@ -108,7 +108,7 @@ void emitMovImmToReg(RealRegister dest, int imm, codeGen &gen);
 void emitMovImmToRM(RealRegister base, int disp, int imm, codeGen &gen);
 void emitMovRegToRM(RealRegister base, int disp, RealRegister src, codeGen &gen);
 void emitMovRMToReg(RealRegister dest, RealRegister base, int disp, codeGen &gen);
-void emitMovImmToMem(Dyninst::Address maddr, int imm, codeGen &gen);
+void emitMovImmToMem(Dyninst::Address maddr, int imm, int size, codeGen &gen);
 void emitPushImm(unsigned int imm, codeGen &gen);
 void emitSaveO(codeGen &gen);
 void emitRestoreO(codeGen &gen);

@@ -473,7 +473,8 @@ bool EmitterAmdgpu::emitBTRestores(baseTramp * /* bt */, codeGen & /* gen */) {
   return false;
 }
 
-void EmitterAmdgpu::emitStoreImm(Address /* addr */, int /* imm */, codeGen & /* gen */) {
+void EmitterAmdgpu::emitStoreImm(Address /* addr */, int /* imm */, int /* size */,
+                                 codeGen & /* gen */) {
   assert(!"emitStoreImm not implemented yet");
 }
 

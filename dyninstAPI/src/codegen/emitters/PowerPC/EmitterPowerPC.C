@@ -955,7 +955,7 @@ namespace Dyninst { namespace DyninstAPI {
       assert(0);
     }
 
-    void EmitterPowerPC::emitStoreImm(Address, int, codeGen &) {
+    void EmitterPowerPC::emitStoreImm(Address, int, int, codeGen &) {
       assert(0);
     }
 

@@ -809,7 +809,7 @@ namespace Dyninst { namespace DyninstAPI {
       assert(0);
     }
 
-    void EmitterAarch64::emitStoreImm(Address, int, codeGen &) {
+    void EmitterAarch64::emitStoreImm(Address, int, int, codeGen &) {
       assert(0);
     }
 
