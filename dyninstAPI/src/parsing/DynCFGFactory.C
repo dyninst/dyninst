@@ -35,6 +35,68 @@ namespace {
     }
   };
 
+
+  // ARM, AArch64 and RISC-V put a mapping symbol ($a, $d, $t or $x, optionally
+  // followed by '.' and more) where each run of code or data starts.  RISC-V
+  // can also put the ISA right after $x, as in $xrv64i2p1_m2p0.  A mapping
+  // symbol is untyped and can sit where a function starts, but it is not a
+  // name.
+  bool isMappingSymbol(const std::string &name) {
+    if (name.size() < 2 || name[0] != '$') {
+      return false;
+    }
+    if (name[1] != 'a' && name[1] != 'd' && name[1] != 't' && name[1] != 'x') {
+      return false;
+    }
+    return name.size() == 2 || name[2] == '.' || name.compare(0, 4, "$xrv") == 0;
+  }
+
+
+  // Whether a function can take this symbol's name.
+  //
+  // Usually the symbol is untyped (ST_NOTYPE): hand-written assembly often
+  // labels an entry point without a type.  An ST_FUNCTION symbol would already
+  // have been found by the caller's lookup, except in a relocatable file, so
+  // it is accepted too.
+  //
+  // ST_CODE is the cold part GCC splits off a function, such as foo.cold.  It
+  // is entered by a jump, so it is parsed as a function only if the parser
+  // takes that jump for a tail call.  That is rare, but then the symbol's name
+  // says more than targ<addr>.
+  bool namesAFunction(Dyninst::SymtabAPI::Symbol *sym) {
+    using Dyninst::SymtabAPI::Symbol;
+    Symbol::SymbolType t{sym->getType()};
+    if (t != Symbol::ST_FUNCTION && t != Symbol::ST_NOTYPE && t != Symbol::ST_CODE) {
+      return false;
+    }
+    return !sym->getMangledName().empty() && !isMappingSymbol(sym->getMangledName());
+  }
+
+
+  // Several symbols can share an address, and findSymbolByOffset returns
+  // them in no fixed order.  So the choice is fixed here: a typed symbol
+  // first, then global before weak before local, then the name that sorts
+  // first.
+  bool outranks(Dyninst::SymtabAPI::Symbol *lhs, Dyninst::SymtabAPI::Symbol *rhs) {
+    using Dyninst::SymtabAPI::Symbol;
+    auto rank = [](Symbol *s) {
+      int r{0};
+      if (s->getType() == Symbol::ST_FUNCTION) {
+        r += 3;
+      }
+      if (s->getLinkage() == Symbol::SL_GLOBAL) {
+        r += 2;
+      } else if (s->getLinkage() == Symbol::SL_WEAK) {
+        r += 1;
+      }
+      return r;
+    };
+    if (rank(lhs) != rank(rhs)) {
+      return rank(lhs) > rank(rhs);
+    }
+    return lhs->getMangledName() < rhs->getMangledName();
+  }
+
 }
 
 namespace Dyninst { namespace DyninstAPI {
@@ -85,6 +147,28 @@ namespace Dyninst { namespace DyninstAPI {
       }
     }
     if (!st->findFuncByEntryOffset(stf, addr)) {
+      // A function found by following a call, not from a hint, gets a made-up
+      // name, targ<addr>.  An excluded object is parsed with no hints, so
+      // every function an on-demand parse finds arrives here with such a
+      // name.  If the symbol table has a name for the address, use it.
+      //
+      // Only for an excluded object.  A normal parse gets no hint from an
+      // untyped symbol either, so there the function keeps its targ<addr>
+      // name; renaming it would change what existing callers see.
+      SymtabAPI::Symbol *best{};
+      if (_img->analysisExcluded()) {
+        for (auto *sym : st->findSymbolByOffset(addr)) {
+          if (!namesAFunction(sym)) {
+            continue;
+          }
+          if (!best || outranks(sym, best)) {
+            best = sym;
+          }
+        }
+      }
+      if (best) {
+        name = best->getMangledName();
+      }
       stf = st->createFunction(name, addr, 0, pdmod->mod());
     } else {
       pdmod = _img->getOrCreateModule(stf->getModule());
