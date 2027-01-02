@@ -39,9 +39,12 @@
 #include "registers/x86_64_regs.h"
 #include "registers/x86_regs.h"
 
+#include <boost/functional/hash.hpp>
 #include <boost/make_shared.hpp>
+#include <cstddef>
 #include <map>
 #include <mutex>
+#include <vector>
 
 using namespace NS_x86;
 
@@ -58,30 +61,25 @@ namespace Dyninst { namespace InstructionAPI {
     return boost::make_shared<RegisterAST>(regID, 0, regID.size() * 8);
   }
 
-  Operation::Operation(const Operation& o) {
-    operationID = o.operationID;
-    archDecodedFrom = o.archDecodedFrom;
-    prefixID = o.prefixID;
-    addrWidth = o.addrWidth;
-    segPrefix = o.segPrefix;
-    isVectorInsn = o.isVectorInsn;
-    mnemonic = o.mnemonic;
-  }
-
-  const Operation& Operation::operator=(const Operation& o) {
-    operationID = o.operationID;
-    archDecodedFrom = o.archDecodedFrom;
-    prefixID = o.prefixID;
-    addrWidth = o.addrWidth;
-    segPrefix = o.segPrefix;
-    isVectorInsn = o.isVectorInsn;
-    mnemonic = o.mnemonic;
-    return *this;
-  }
-
   namespace {
     Operation::registerSet const& undecoded_registers(Architecture arch);
     Operation::registerSet build_undecoded_registers(Architecture arch);
+
+    // The registers and memory an x86 instruction reads or writes besides its
+    // decoded operands.  They depend on the architecture and the opcode, and
+    // for a few instructions also on a REP/REPNZ prefix, a segment prefix or,
+    // for push, the address width.  They are built once and shared, like
+    // undecoded_registers(), so an Operation keeps no copy of its own that
+    // could go stale when it is copied or assigned.
+    struct implicit_operands {
+      Operation::registerSet reads{};
+      Operation::registerSet writes{};
+      Operation::VCSet mem_reads{};
+      Operation::VCSet mem_writes{};
+    };
+
+    implicit_operands const& implicit_operands_of(Architecture arch, entryID id, prefixEntryID prefix,
+                                                  int segPrefix, Result_Type addrWidth);
   }
 
   // An e_undecoded instruction reads and writes the same registers as every
@@ -91,18 +89,14 @@ namespace Dyninst { namespace InstructionAPI {
     if(operationID == e_undecoded) {
       return undecoded_registers(archDecodedFrom);
     }
-    SetUpNonOperandData();
-
-    return otherRead;
+    return implicit_operands_of(archDecodedFrom, operationID, prefixID, segPrefix, addrWidth).reads;
   }
 
   const Operation::registerSet& Operation::implicitWrites() {
     if(operationID == e_undecoded) {
       return undecoded_registers(archDecodedFrom);
     }
-    SetUpNonOperandData();
-
-    return otherWritten;
+    return implicit_operands_of(archDecodedFrom, operationID, prefixID, segPrefix, addrWidth).writes;
   }
 
   bool Operation::isRead(Expression::Ptr candidate) {
@@ -112,7 +106,7 @@ namespace Dyninst { namespace InstructionAPI {
         return true;
       }
     }
-    for(Expression::Ptr const& e : otherEffAddrsRead) {
+    for(Expression::Ptr const& e : getImplicitMemReads()) {
       if(*candidate == *e) {
         return true;
       }
@@ -121,13 +115,11 @@ namespace Dyninst { namespace InstructionAPI {
   }
 
   const Operation::VCSet& Operation::getImplicitMemReads() {
-    SetUpNonOperandData();
-    return otherEffAddrsRead;
+    return implicit_operands_of(archDecodedFrom, operationID, prefixID, segPrefix, addrWidth).mem_reads;
   }
 
   const Operation::VCSet& Operation::getImplicitMemWrites() {
-    SetUpNonOperandData();
-    return otherEffAddrsWritten;
+    return implicit_operands_of(archDecodedFrom, operationID, prefixID, segPrefix, addrWidth).mem_writes;
   }
 
   bool Operation::isWritten(Expression::Ptr candidate) {
@@ -137,7 +129,7 @@ namespace Dyninst { namespace InstructionAPI {
         return true;
       }
     }
-    for(Expression::Ptr const& e : otherEffAddrsWritten) {
+    for(Expression::Ptr const& e : getImplicitMemWrites()) {
       if(*candidate == *e) {
         return true;
       }
@@ -361,14 +353,16 @@ namespace Dyninst { namespace InstructionAPI {
     }
   }
 
-  void Operation::SetUpNonOperandData() {
-    // e_undecoded uses the shared set from undecoded_registers().
-    if (operationID == e_undecoded)  {
-      return;
-    }
-    if(archDecodedFrom != Arch_x86 && archDecodedFrom != Arch_x86_64)
-      return;
-    std::call_once(data_initialized, [&]() {
+  namespace {
+    implicit_operands build_implicit_operands(Architecture archDecodedFrom, entryID operationID,
+                                              prefixEntryID prefixID, int segPrefix, Result_Type addrWidth)
+    {
+      implicit_operands built{};
+      Operation::registerSet& otherRead = built.reads;
+      Operation::registerSet& otherWritten = built.writes;
+      Operation::VCSet& otherEffAddrsRead = built.mem_reads;
+      Operation::VCSet& otherEffAddrsWritten = built.mem_writes;
+
       if(prefixID == prefix_rep || prefixID == prefix_repnz) {
         otherRead.insert(makeRegFromID((archDecodedFrom == Arch_x86) ? x86::df : x86_64::df));
         otherRead.insert(makeRegFromID((archDecodedFrom == Arch_x86) ? x86::ecx : x86_64::rcx));
@@ -509,8 +503,110 @@ namespace Dyninst { namespace InstructionAPI {
             break;
         }
       }
-    });
-    return;
+      return built;
+    }
+
+    // The fields of an x86 instruction that decide its implicit operands.
+    // A field that does not change them for this opcode holds its "none"
+    // value, so instructions that differ only there share one entry.
+    struct implicit_operands_key {
+      Architecture arch;
+      entryID id;
+      prefixEntryID rep;        // prefix_rep, prefix_repnz or prefix_none
+      int segment;              // a PREFIX_SEG* value, or 0
+      Result_Type push_width;   // a push's non-default width, or Result_Type{}
+
+      bool is_unprefixed() const {
+        return rep == prefix_none && segment == 0 && push_width == Result_Type{};
+      }
+
+      friend bool operator==(implicit_operands_key const& a, implicit_operands_key const& b) {
+        return a.arch == b.arch && a.id == b.id && a.rep == b.rep && a.segment == b.segment &&
+               a.push_width == b.push_width;
+      }
+
+      // Found by boost::hash, which dyn_c_hash_map uses.
+      friend std::size_t hash_value(implicit_operands_key const& k) {
+        std::size_t seed = 0;
+        boost::hash_combine(seed, static_cast<int>(k.arch));
+        boost::hash_combine(seed, static_cast<int>(k.id));
+        boost::hash_combine(seed, static_cast<int>(k.rep));
+        boost::hash_combine(seed, k.segment);
+        boost::hash_combine(seed, static_cast<int>(k.push_width));
+        return seed;
+      }
+    };
+
+    implicit_operands_key make_implicit_operands_key(Architecture arch, entryID id, prefixEntryID prefix,
+                                                     int segPrefix, Result_Type addrWidth)
+    {
+      bool const rep = (prefix == prefix_rep || prefix == prefix_repnz);
+      bool const segment = (segPrefix == PREFIX_SEGCS || segPrefix == PREFIX_SEGDS || segPrefix == PREFIX_SEGES ||
+                            segPrefix == PREFIX_SEGFS || segPrefix == PREFIX_SEGGS || segPrefix == PREFIX_SEGSS);
+      Result_Type const default_width = (arch == Arch_x86) ? u32 : u64;
+      bool const other_width = (id == e_push && addrWidth != Result_Type{} && addrWidth != default_width);
+      return {arch, id, rep ? prefix : prefix_none, segment ? segPrefix : 0,
+              other_width ? addrWidth : Result_Type{}};
+    }
+
+    // x86 opcodes come first in entryID, before the first Power opcode.
+    constexpr std::size_t x86_entry_count = static_cast<std::size_t>(power_op_INVALID);
+
+    // The implicit operands of every x86 opcode with no prefix that changes
+    // them, built for one architecture the first time it is used.
+    std::vector<implicit_operands> build_unprefixed_table(Architecture arch)
+    {
+      std::vector<implicit_operands> table(x86_entry_count);
+      Result_Type const width = (arch == Arch_x86) ? u32 : u64;
+      for (std::size_t id = 0; id < x86_entry_count; ++id)  {
+        table[id] = build_implicit_operands(arch, static_cast<entryID>(id), prefix_none, 0, width);
+      }
+      return table;
+    }
+
+    implicit_operands const& implicit_operands_of(Architecture arch, entryID id, prefixEntryID prefix,
+                                                  int segPrefix, Result_Type addrWidth)
+    {
+      // Other architectures decode every operand.  e_undecoded, which every
+      // architecture uses, gets its registers from undecoded_registers() and
+      // has no implicit memory operands.  A nop or an instruction the decoder
+      // could not identify has none, whatever prefixes it carries.
+      static implicit_operands const none{};
+      if ((arch != Arch_x86 && arch != Arch_x86_64) || id == e_undecoded || id == e_nop || id == e_No_Entry ||
+          static_cast<std::size_t>(id) >= x86_entry_count)  {
+        return none;
+      }
+
+      implicit_operands_key const key = make_implicit_operands_key(arch, id, prefix, segPrefix, addrWidth);
+      if (key.is_unprefixed())  {
+        if (arch == Arch_x86)  {
+          static std::vector<implicit_operands> const table = build_unprefixed_table(Arch_x86);
+          return table[id];
+        }
+        static std::vector<implicit_operands> const table = build_unprefixed_table(Arch_x86_64);
+        return table[id];
+      }
+
+      // An instruction with a prefix that adds implicit operands.  Each
+      // combination is built the first time it is seen.
+      static dyn_c_hash_map<implicit_operands_key, implicit_operands> prefixed{};
+      {
+        // An entry is never changed or erased once built, and the map keeps
+        // its elements in place, so the reference stays valid after the
+        // accessor is released.
+        dyn_c_hash_map<implicit_operands_key, implicit_operands>::const_accessor ca;
+        if (prefixed.find(ca, key))  {
+          return ca->second;
+        }
+      }
+      // The first thread to insert the key builds the entry while it holds
+      // the entry's lock; the others wait for it instead of building another.
+      dyn_c_hash_map<implicit_operands_key, implicit_operands>::accessor a;
+      if (prefixed.insert(a, key))  {
+        a->second = build_implicit_operands(key.arch, key.id, key.rep, key.segment, key.push_width);
+      }
+      return a->second;
+    }
   }
 
   bool Operation::operator==(Operation const &rhs) const {

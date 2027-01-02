@@ -53,7 +53,7 @@ namespace {
   // fallthrough and lose its targets.  Any other instruction is returned as a
   // valid instruction of the right length with entry ID e_undecoded, so a
   // parse continues past it.  It has no operands.  Instead it reads and
-  // writes every register (see Operation::SetUpNonOperandData), and
+  // writes every register (see Operation::implicitReads), and
   // dyninstAPI won't instrument a function that contains one.  The mnemonic
   // is Zydis's, for display.
   bool zydis_transfers_control(ZydisDecodedInstruction const& insn) {
