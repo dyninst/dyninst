@@ -363,21 +363,19 @@ namespace {
     return static_cast<Dyninst::Address>(df::ConstantAST::convert(result)->val().val);
   }
 
-  // How far after the entry point __wrap_main may lie. It follows _start
-  // directly, and glibc's _start is about 14 instructions; the limit leaves room
-  // for alignment padding while keeping a main that starts with a tail call,
-  // further away, from being taken for the stub.
-  constexpr Dyninst::Address wrap_main_max_distance{256};
-
-  // If addr is a __wrap_main stub close behind the entry point, where it
-  // branches; otherwise addr.
-  Dyninst::Address follow_wrap_main(st::Symtab *linkedFile, Dyninst::Address entry,
-                                    Dyninst::Address addr) {
-    if(addr <= entry || addr - entry > wrap_main_max_distance) {
+  // If addr is the __wrap_main stub of the _start whose call to
+  // __libc_start_main ends block b, where the stub branches; otherwise addr.
+  // start.S puts the stub right after that call and the bl abort that follows
+  // it, so it can only be 8 bytes past the call. A main that is only a tail
+  // call (b run) is not taken for the stub, wherever it lies.
+  Dyninst::Address follow_wrap_main(st::Symtab *linkedFile, pa::Block *b,
+                                    Dyninst::Address addr)
+  {
+    constexpr unsigned insn_size{4};
+    if (addr != b->last() + 2 * insn_size)  {
       return addr;
     }
     // two instructions at most: an optional hint, then the branch
-    constexpr unsigned insn_size{4};
     constexpr unsigned max_len{2 * insn_size};
     unsigned len{max_len};
     void const *code{file_bytes(linkedFile, addr, len)};
@@ -441,9 +439,10 @@ namespace Dyninst { namespace DyninstAPI { namespace aarch64 {
       if(cand == Dyninst::ADDRESS_INVALID) {
         continue;
       }
-      cand = follow_wrap_main(linkedFile, f->addr(), cand);
-      if(!scs.isValidAddress(cand) || !is_code_address(linkedFile, cand) ||
-         (plt != nullptr && plt->isOffsetInRegion(cand))) {
+      cand = follow_wrap_main(linkedFile, b, cand);
+      bool const in_plt{plt != nullptr && cand >= plt->getMemOffset() &&
+                        cand - plt->getMemOffset() < plt->getMemSize()};
+      if (!scs.isValidAddress(cand) || !is_code_address(linkedFile, cand) || in_plt)  {
         startup_printf("find_main: aarch64: 0x%lx is not code\n", cand);
         continue;
       }
