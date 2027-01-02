@@ -124,11 +124,11 @@ jobs:
       - name: Build libabigail
         run: |
           set -ex
-          git clone --depth=1 git://sourceware.org/git/libabigail.git
+          git clone --depth=1 --branch=libabigail-2.9 git://sourceware.org/git/libabigail.git
           cd libabigail
           autoreconf -i
           mkdir build; cd build
-          ../configure --prefix=/libabigail/install
+          ../configure --prefix=/libabigail/install --disable-static
           make -j${{ env.NUM_BUILD_JOBS }}
           make install
 
