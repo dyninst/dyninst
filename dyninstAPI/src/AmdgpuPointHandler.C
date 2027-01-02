@@ -31,16 +31,15 @@
 #include "AmdgpuPointHandler.h"
 
 #include "BPatch_addressSpace.h"
-#include "BPatch_module.h"
+#include "BPatch_image.h"
 #include "registerSpace/RegisterConversion.h"
 #include "patching/instPoint.h"
 #include "liveness.h"
 
-// The raw kernel descriptor
-#include "external/amdgpu/AMDHSAKernelDescriptor.h"
-
-// Our wrapper around it
 #include "AmdgpuKernelDescriptor.h"
+#include "AmdgpuKernelMeta.h"
+#include "mapped_object.h"
+#include "patching/function.h"
 
 #include "ASTs/ast.h"
 #include "debug.h"
@@ -53,30 +52,40 @@ namespace Dyninst { namespace DyninstAPI {
 void AmdgpuGfx908PointHandler::handlePoints(std::vector<BPatch_point *> const &points) {
   for (BPatch_point *point : points) {
     BPatch_function *f = point->getFunction();
-    auto result = instrumentedFunctions.insert(f);
-    if (result.second) {
-      insertPrologueIfKernel(f);
-      insertEpilogueIfKernel(f);
-      maximizeSgprAllocationIfKernel(f);
+    if (getKernelMeta(f)) {
+      handleKernel(f);
+      continue;
+    }
+    // A device function has no register allocation of its own: it runs with the
+    // registers of the kernel that called it, and its instrumentation relies on what
+    // handleKernel does for that kernel (the SGPR grant, the prologue's s[94:95]).
+    // Which kernels reach it is not always known (indirect calls), so handle every
+    // kernel of its code object.
+    mapped_object *obj = f->lowlevel_func()->obj();
+    if (!deviceFunctionObjects.insert(obj).second) {
+      continue;
+    }
+    std::vector<BPatch_function *> procs;
+    f->getAddSpace()->getImage()->getProcedures(procs);
+    for (BPatch_function *k : procs) {
+      if (k->lowlevel_func()->obj() == obj && getKernelMeta(k)) {
+        handleKernel(k);
+      }
     }
   }
 }
 
-BPatch_variableExpr* AmdgpuGfx908PointHandler::getKernelDescriptorVariable(BPatch_function *f) {
-  // The kernel descriptor symbols have global visibility. So Dyninst will see them as global
-  // variables.
-
-  std::string kdName = f->getMangledName() + std::string(".kd");
-
-  BPatch_module *m = f->getModule();
-  BPatch_variableExpr* kernelDescriptorVariable = m->findVariable(kdName.c_str());
-
-  if (kernelDescriptorVariable) {
-      // FIXME : getSize is broken. Returns 4 instead of 64.
-      // && kernelDescriptorVariable->getSize() == sizeof(llvm::amdhsa::kernel_descriptor_t)) {
-    return kernelDescriptorVariable;
+void AmdgpuGfx908PointHandler::handleKernel(BPatch_function *kernel) {
+  if (!instrumentedFunctions.insert(kernel).second) {
+    return;
   }
-  return nullptr;
+  insertPrologueIfKernel(kernel);
+  insertEpilogueIfKernel(kernel);
+  maximizeSgprAllocationIfKernel(kernel);
+}
+
+KernelMeta *AmdgpuGfx908PointHandler::getKernelMeta(BPatch_function *f) {
+  return f->lowlevel_func()->obj()->getAmdgpuKernelMeta(f->getMangledName());
 }
 
 uint32_t AmdgpuGfx908PointHandler::getMaxGranulatedWavefrontSgprCount() const {
@@ -129,16 +138,11 @@ void AmdgpuGfx908PointHandler::insertPrologueIfKernel(BPatch_function *function)
   // for instrumentation variables. This address is at address [kernargPtrRegister] + kernargBufferSize.
   // We get this information from the kernel descriptor. Each kernel has a kernel descriptor.
 
-  BPatch_variableExpr *kdVariable = getKernelDescriptorVariable(function);
-  if (!kdVariable) {
+  KernelMeta *meta = getKernelMeta(function);
+  if (!meta) {
     return;
   }
-
-  llvm::amdhsa::kernel_descriptor_t rawKd;
-  bool success = kdVariable->readValue(&rawKd, sizeof rawKd);
-  assert(success);
-
-  AmdgpuKernelDescriptor kd(rawKd, this->eflag);
+  AmdgpuKernelDescriptor &kd = meta->kd;
 
   if (!canInstrument(kd)) {
     std::cerr << "Can't instrument " << function->getMangledName() << '\n' << "exiting...\n";
@@ -157,7 +161,7 @@ void AmdgpuGfx908PointHandler::insertPrologueIfKernel(BPatch_function *function)
   function->getEntryPoints(entryPoints);
 
   auto prologuePtr =
-      boost::make_shared<AmdgpuPrologue>(regPair, kd.getKernargPtrRegisterPair(), kd.getKernargSize());
+      boost::make_shared<AmdgpuPrologue>(regPair, kd.getKernargPtrRegisterPair(), meta->originalKernargSize);
 
   DyninstAPI::codeGenASTPtr prologueNodePtr =
         boost::make_shared<AmdgpuPrologueNode>(prologuePtr);
@@ -170,8 +174,7 @@ void AmdgpuGfx908PointHandler::insertEpilogueIfKernel(BPatch_function *function)
   // If this function is a kernel, insert a s_dcache_wb instruction at its exit points.
   // TODO : A s_dcache_wb must be inserted before every s_endpgm instruction on an instrumented path
   // from a kernel.
-  BPatch_variableExpr *kdVariable = getKernelDescriptorVariable(function);
-  if (!kdVariable)
+  if (!getKernelMeta(function))
     return;
 
   std::vector<BPatch_point *> exitPoints;
@@ -190,17 +193,10 @@ static constexpr uint32_t roundUpTo8(uint32_t x) {
 }
 
 void AmdgpuGfx908PointHandler::maximizeSgprAllocationIfKernel(BPatch_function *function) {
-  BPatch_variableExpr *kdVariable = getKernelDescriptorVariable(function);
-  assert(kdVariable);
-
-  llvm::amdhsa::kernel_descriptor_t rawKd;
-  bool success = kdVariable->readValue(&rawKd, sizeof rawKd);
-  if(!success) {
-    inst_printf("Unable to read kernel descriptor for %s\n", kdVariable->getName());
-    assert(0);
-  }
-
-  AmdgpuKernelDescriptor kd(rawKd, this->eflag);
+  KernelMeta *meta = getKernelMeta(function);
+  if (!meta)
+    return;
+  AmdgpuKernelDescriptor &kd = meta->kd;
 
   uint32_t newValue = this->getMaxGranulatedWavefrontSgprCount();
   kd.setCOMPUTE_PGM_RSRC1_GranulatedWavefrontSgprCount(newValue);
@@ -209,17 +205,8 @@ void AmdgpuGfx908PointHandler::maximizeSgprAllocationIfKernel(BPatch_function *f
   uint32_t newKernargSize = roundUpTo8(kernargSize) + 8;
   kd.setKernargSize(newKernargSize);
 
-  // We have modified the kernel descriptor. Now overwrite the original one with it.
-  success = kdVariable->writeValue(kd.getRawPtr(), sizeof(rawKd), false);
-  // false is passed explicitly only so the compiler can do overload resolution between:
-  // writeValue(const void *src, bool saveWorld=false)
-  //      and
-  // writeValue(const void *src, int len,bool saveWorld=false)
-
-  if(!success) {
-    inst_printf("Unable to write kernel descriptor for %s\n", kdVariable->getName());
-    assert(0);
-  }
+  // Written back to the object with the binary (mapped_object::flushAmdgpuKernelMeta).
+  meta->dirty = true;
 }
 
 void AmdgpuGfx908PointHandler::insertPrologueAtPoints(AmdgpuPrologueSnippet &snippet,
@@ -244,16 +231,11 @@ void AmdgpuGfx908PointHandler::writeInstrumentedKernelNames(const std::string &f
   std::ofstream outFile(filePath);
 
   for (auto *function : instrumentedFunctions) {
-    BPatch_variableExpr *kdVar = getKernelDescriptorVariable(function);
-    if(!kdVar)
+    KernelMeta *meta = getKernelMeta(function);
+    if (!meta)
       continue;
 
-    llvm::amdhsa::kernel_descriptor_t rawKd;
-    bool success = kdVar->readValue(&rawKd, sizeof rawKd);
-    assert(success);
-
-    AmdgpuKernelDescriptor kd(rawKd, this->eflag);
-    outFile << function->getMangledName() << ' ' << kd.getKernargSize() << '\n';
+    outFile << function->getMangledName() << ' ' << meta->kd.getKernargSize() << '\n';
   }
 
   outFile.close();

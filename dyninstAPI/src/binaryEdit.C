@@ -471,6 +471,11 @@ bool BinaryEdit::writeFile(const std::string &newFileName)
 
       inst_printf(" writing %s ... \n", newFileName.c_str());
 
+#if defined(DYNINST_CODEGEN_ARCH_AMDGPU_GFX9_CODEGEN)
+      // Instrumentation changed the kernel descriptors in memory; put them in the object.
+      mobj->flushAmdgpuKernelMeta();
+#endif
+
       Symtab *symObj = mobj->parse_img()->getObject();
 
       // link to the runtime library if tramp guards are currently enabled

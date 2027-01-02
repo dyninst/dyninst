@@ -52,6 +52,8 @@
 #include "compiler_annotations.h"
 #include "common/h/util.h"
 
+#include "AmdgpuKernelMeta.h" // complete type for amdgpuKernelMeta_'s destructor
+
 using namespace Dyninst;
 using namespace Dyninst::ParseAPI;
 using namespace Dyninst::ProcControlAPI;
