@@ -607,6 +607,10 @@ void EmitterAmdgpu::emitSccRestore(Register sgpr, codeGen &gen) {
   rawSop2(toOpCode(AmdgpuOp::S_AND_B32), sgpr, sgpr, inlineConstant1, gen);
 }
 
+void EmitterAmdgpu::emitTTraceData(codeGen &gen) {
+  rawSopP(toOpCode(AmdgpuOp::S_TTRACEDATA), /* simm16 = */ 0, gen);
+}
+
 // ===== end EmitterAmdgpu (arch-common) implementation =====
 
 // Install the instrumented object's arch-correct emitter on `gen` and hand it back. setAddrSpace routes
