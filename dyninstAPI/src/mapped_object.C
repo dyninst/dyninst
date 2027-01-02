@@ -115,6 +115,7 @@ mapped_object::mapped_object(fileDescriptor fileDesc,
        analysisMode_ = BPatch_normalMode;
    }
    tocBase = 0;
+   powerPairedLinked_ = 0;
 }
 
 mapped_object *mapped_object::createMappedObject(Library::const_ptr lib,
@@ -218,6 +219,7 @@ mapped_object::mapped_object(const mapped_object *s, AddressSpace *child) :
 
    image_ = s->image_->clone();
    tocBase = s->tocBase;
+   powerPairedLinked_ = 0;
 }
 
 
@@ -401,6 +403,7 @@ const std::vector<func_instance *> *mapped_object::findFuncVectorByPretty(const 
        // A function parsed on demand missed the pass in createMappedObject.
        linkPowerPreamble(func);
    }
+   linkPendingPowerPreambles();
    delete img_funcs;
    return allFunctionsByPrettyName[funcname];
 }
@@ -441,6 +444,7 @@ const std::vector <func_instance *> *mapped_object::findFuncVectorByMangled(cons
        // A function parsed on demand missed the pass in createMappedObject.
        linkPowerPreamble(func);
     }
+    linkPendingPowerPreambles();
     delete img_funcs;
     return allFunctionsByMangledName[funcname];
 }
@@ -672,6 +676,26 @@ void mapped_object::linkPowerPreamble(parse_func *f)
    }
    preambleFunc->setNoPowerPreambleFunc(noPreambleFunc);
    noPreambleFunc->setPowerPreambleFunc(preambleFunc);
+}
+
+
+// Link the entry pairs the image found during on-demand parses.  A lookup by
+// name links the function it returns, but not the functions that one calls:
+// a call inside an excluded object goes to a local entry nobody looks up by
+// name.  Without this, BPatch_point::getCalledFunction reports the nameless
+// local entry.
+//
+// The image's list only grows and can serve several mapped objects, so this
+// continues from where it stopped last time.
+void mapped_object::linkPendingPowerPreambles()
+{
+   if (parse_img()->codeObject()->cs()->getArch() != Arch_ppc64)  {
+      return;
+   }
+   const vector<parse_func *> &paired = parse_img()->powerPairedFuncs();
+   while (powerPairedLinked_ < paired.size())  {
+      linkPowerPreamble(paired[powerPairedLinked_++]);
+   }
 }
 
 

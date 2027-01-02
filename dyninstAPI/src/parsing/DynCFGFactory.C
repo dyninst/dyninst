@@ -85,6 +85,18 @@ namespace Dyninst { namespace DyninstAPI {
       }
     }
     if (!st->findFuncByEntryOffset(stf, addr)) {
+      // On ppc64, a call inside an excluded object reaches the callee's local
+      // entry, which has no symbol; the symbol is on the global entry 8 bytes
+      // earlier.  Note that function so the image can parse it and link the
+      // two entries, as a full parse would.
+      if (_img->analysisExcluded() && addr > 8 &&
+          obj->cs()->getArch() == Arch_ppc64 &&
+          st->findSymbolByOffset(addr).empty()) {
+        SymtabAPI::Function *gep{};
+        if (st->findFuncByEntryOffset(gep, addr - 8)) {
+          _img->notePowerGlobalEntry(gep);
+        }
+      }
       stf = st->createFunction(name, addr, 0, pdmod->mod());
     } else {
       pdmod = _img->getOrCreateModule(stf->getModule());
