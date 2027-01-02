@@ -361,6 +361,24 @@ namespace Dyninst { namespace InstructionAPI {
     }
   }
 
+  namespace {
+    bool isCompareString(entryID id) {
+      switch(id) {
+        case e_cmpsb:
+        case e_cmpsw:
+        case e_cmpsd:
+        case e_cmpsq:
+        case e_scasb:
+        case e_scasw:
+        case e_scasd:
+        case e_scasq:
+          return true;
+        default:
+          return false;
+      }
+    }
+  }
+
   void Operation::SetUpNonOperandData() {
     // e_undecoded uses the shared set from undecoded_registers().
     if (operationID == e_undecoded)  {
@@ -373,7 +391,8 @@ namespace Dyninst { namespace InstructionAPI {
         otherRead.insert(makeRegFromID((archDecodedFrom == Arch_x86) ? x86::df : x86_64::df));
         otherRead.insert(makeRegFromID((archDecodedFrom == Arch_x86) ? x86::ecx : x86_64::rcx));
         otherWritten.insert(makeRegFromID((archDecodedFrom == Arch_x86) ? x86::ecx : x86_64::rcx));
-        if(prefixID == prefix_repnz) {
+        // repe/repne cmps and scas also stop on zf; F3 on them is REPE
+        if(prefixID == prefix_repnz || isCompareString(operationID)) {
           otherRead.insert(makeRegFromID((archDecodedFrom == Arch_x86) ? x86::zf : x86_64::zf));
         }
       }
@@ -621,6 +640,8 @@ namespace Dyninst { namespace InstructionAPI {
       case e_arpl: return {x86::zf};
       case e_bsf: return standardFlags;
       case e_bsr: return standardFlags;
+      case e_lzcnt: return standardFlags;
+      case e_tzcnt: return standardFlags;
       case e_bt: return standardFlags;
       case e_bts: return standardFlags;
       case e_btr: return standardFlags;
